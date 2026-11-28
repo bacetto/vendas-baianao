@@ -136,13 +136,11 @@ export function soEdnilson(item) {
   if (item?.decision?.canDecide === false) return false;
   const gs = item?.evaluation?.approverGroups;
   if (!Array.isArray(gs) || !gs.length) return false;
-  const ed = (g) => /apenas\s+ednilson/i.test(String(g));
-  if (gs.every(ed)) return true;
-  // 25/11 (Gabriel): o limite do gerente (nível 1) é 10% e o do regional (níveis 2 e 3) é 20%.
-  // Desconto ACIMA de 20% passa do limite de todos eles -> só o Ed pode aprovar (entra), mesmo com gerente/regional na lista.
-  // Até 20%: gerente ou regional ainda pode aprovar -> fora (nem aprova, nem avisa).
+  // 28/11 (Gabriel): desconto ATÉ 20% é sempre do regional/gerente -> NUNCA entra no robô (nem aprova, nem avisa),
+  // mesmo que o portal mande só pro Ed. Só entra desconto ACIMA de 20% (com 2 casas, igual ao aviso).
+  // 25/11: acima de 20% passa do limite de gerente (10%) e regional (20%) -> só o Ed pode aprovar (entra), mesmo com eles na lista.
   const desc = Number(item?.discountPercentage);
-  return Number.isFinite(desc) && desc > 20;
+  return Number.isFinite(desc) && Math.round(desc * 100) / 100 > 20;
 }
 
 // 25/11 (Gabriel): pedido COM serviço vendido junto pode ter desconto até o "D com serviço" (maxServ, ex.: 27%);
