@@ -159,7 +159,10 @@ const REGRAS_DIA = { "2026-11-27": R_BLACK, "2026-11-28": { ...R_BLACK, servServ
 const LIVRE_DIA = { "2026-11-27": 25, "2026-11-28": 25 };
 // 27/11: desconto, margem e serviços comparados com 2 casas (o que aparece no aviso): 30,004% conta como 30%, 37,996% conta como 38%
 const r2 = (n) => Math.round(Number(n) * 100) / 100;
-export function livreHoje() { return LIVRE_DIA[new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)]; }
+// 29/11 (Gabriel): virou regra fixa — desconto até 25% aprova mesmo sem cumprir M/S (aviso normal no grupo, sem citar a regra).
+// Como até 20% nunca entra no robô, na prática vale pros pedidos entre 20,01% e 25%.
+const LIVRE_PADRAO = 25;
+export function livreHoje() { const d = LIVRE_DIA[new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)]; return typeof d === "number" ? d : LIVRE_PADRAO; }
 export function regraHoje(regra) {
   const dia = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), x = REGRAS_DIA[dia];
   if (!x || !regra || ![regra.min, regra.max, regra.serv].every((n) => typeof n === "number")) return regra;
