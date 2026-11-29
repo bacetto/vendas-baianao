@@ -48,6 +48,8 @@ const AJUSTES = [
   { id: "2026-11-25-dserv27", aplicar: (e) => { let n = 0; for (const r of Object.keys(e.regras)) if (typeof e.regras[r]?.max === "number") { e.regras[r].maxServ = 27; n++; } return n; } },
   // 24/11: Gabriel pediu desconto máximo de 20% -> 25% (sem mexer pelo grupo)
   { id: "2026-11-24-d20-d25", aplicar: (e) => { let n = 0; for (const r of Object.keys(e.regras)) if (e.regras[r]?.max === 20) { e.regras[r].max = 25; e.regras[r].em = new Date().toISOString(); n++; } return n; } },
+  // (aplicado por último) 29/11: Gabriel pediu a exceção de serviço permanente em 30% (era 27%): com serviço na venda, desconto até 30% (M e S iguais)
+  { id: "2026-11-29-dserv30", aplicar: (e) => { let n = 0; for (const r of Object.keys(e.regras)) if (typeof e.regras[r]?.maxServ === "number") { e.regras[r].maxServ = 30; e.regras[r].em = new Date().toISOString(); n++; } return n; } },
 ];
 let ajustouAgora = false;
 for (const a of AJUSTES) if (!est.ajustes.includes(a.id)) { const n = a.aplicar(est); est.ajustes.push(a.id); ajustouAgora = true; console.log(`✅ Ajuste ${a.id}: ${n} regional(is)`); }
