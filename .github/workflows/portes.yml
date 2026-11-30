@@ -1,0 +1,133 @@
+name: Portes das lojas
+
+# Gera a página "Portes das Lojas" (portes/index.html): lojas separadas por porte pela média mensal do ano
+# (01/01 até ONTEM), o que as porte 4 fazem diferente, quanto falta para cada loja subir e o plano.
+# Roda 1x por dia de madrugada, DEPOIS da Análise de Vendas e das Vendas por Categoria (nunca usa o portal junto
+# com elas): agenda 01:10 e reserva 01:50; se alguma delas ainda estiver rodando, espera terminar.
+# Para de ler o portal às 02:40 (PRAZO) para nunca encostar na carga das 03h do painel. O progresso é guardado
+# (ramo "portes-base") mesmo se a leitura não terminar: a noite seguinte continua de onde parou.
+# Isolado: grupo de concorrência próprio, ramos próprios ("portes" e "portes-base"). Não mexe no painel, nos
+# relatórios, no robô, na análise nem nas categorias. Repositório público = minutos grátis.
+# Dados sempre CRIPTOGRAFADOS (mesma senha do painel); o registro só mostra contagens.
+on:
+  schedule:
+    - cron: "10 4 * * *"    # 01:10 de Salvador
+    - cron: "50 4 * * *"    # 01:50 (reserva: só roda se a das 01:10 não publicou)
+  workflow_dispatch:
+    inputs:
+      agenda:
+        description: "1 = chamada do Guardião (pula se já publicou hoje); vazio = gerar de novo agora"
+        required: false
+        default: ""
+      teste:
+        description: "1 = só testa o login e 1 consulta de ontem (não publica)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: portes
+  cancel-in-progress: false
+
+jobs:
+  portes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      SENHA: ${{ secrets.PAINEL_SENHA }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Já gerou hoje?
+        id: vez
+        run: |
+          [ -n "$SENHA" ] || { echo "Falta o secret PAINEL_SENHA"; exit 1; }
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.agenda }}" = "1" ]; then
+            ULT=$(gh api "repos/$REPO/commits/portes" --jq .commit.committer.date 2>/dev/null || echo "")
+            if [ -n "$ULT" ] && [ "$(TZ=America/Bahia date -d "$ULT" +%F)" = "$(TZ=America/Bahia date +%F)" ]; then echo "Portes de hoje já publicados"; echo "seguir=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          fi
+          echo "seguir=1" >> "$GITHUB_OUTPUT"
+
+      - name: Esperar Análise de Vendas e Vendas por Categoria terminarem (não usa o portal junto)
+        if: steps.vez.outputs.seguir == '1' && github.event.inputs.teste != '1'
+        run: |
+          for i in $(seq 1 70); do
+            N=0
+            for w in analise.yml categorias.yml; do
+              X=$(gh run list -R "$REPO" -w "$w" -L 5 --json status --jq '[.[]|select(.status!="completed")]|length' 2>/dev/null || echo 0)
+              N=$((N + X))
+            done
+            [ "$N" = "0" ] && { echo "portal livre"; exit 0; }
+            H=$((10#$(TZ=America/Bahia date +%H)*60 + 10#$(TZ=America/Bahia date +%M)))
+            [ "$H" -ge 150 ] && [ "$H" -lt 720 ] && { echo "passou das 02:30 com o portal ocupado — fica para a próxima"; exit 1; }
+            echo "outra leitura do portal rodando — aguardando ($i)"; sleep 60
+          done
+          echo "portal ocupado há 70 min — fica para a próxima"; exit 1
+
+      - uses: actions/checkout@v4
+        if: steps.vez.outputs.seguir == '1'
+      - uses: actions/setup-node@v4
+        if: steps.vez.outputs.seguir == '1'
+        with: { node-version: 22 }
+      - if: steps.vez.outputs.seguir == '1'
+        run: npm install --no-audit --no-fund > /dev/null 2>&1
+
+      - name: Teste leve (login + 1 consulta)
+        if: steps.vez.outputs.seguir == '1' && github.event.inputs.teste == '1'
+        env:
+          PORTAL_CPF: ${{ secrets.PORTAL_CPF }}
+          PORTAL_SENHA: ${{ secrets.PORTAL_SENHA }}
+          TESTE: "1"
+        run: timeout 300 node portes/coletar.mjs 2>&1 | grep --line-buffered -E '^(✅|⚠️|❌)' | sed -u -E 's/^(.{160}).*/\1/'; exit ${PIPESTATUS[0]}
+
+      - name: Ler o portal (até 3 tentativas, só o que faltar)
+        id: ler
+        if: steps.vez.outputs.seguir == '1' && github.event.inputs.teste != '1'
+        env:
+          PORTAL_CPF: ${{ secrets.PORTAL_CPF }}
+          PORTAL_SENHA: ${{ secrets.PORTAL_SENHA }}
+          PRAZO: "02:40"
+        run: |
+          node portes/abrir.mjs saida/base.json
+          for t in 1 2 3; do
+            rm -f saida/portes.json
+            timeout 3600 node portes/coletar.mjs 2>&1 | grep --line-buffered -E '^(✅|⚠️|❌)' | sed -u -E 's/^(.{160}).*/\1/' || true
+            [ -s saida/portes.json ] && exit 0
+            echo "⚠️ leitura do portal incompleta (tentativa $t)"
+            H=$((10#$(TZ=America/Bahia date +%H)*60 + 10#$(TZ=America/Bahia date +%M)))
+            [ "$H" -ge 150 ] && [ "$H" -lt 720 ] && { echo "passou das 02:30 — para aqui para não encostar na carga das 03h"; exit 1; }
+            sleep 60
+          done
+          exit 1
+
+      - name: Guardar o progresso (mesmo se a leitura não terminou)
+        if: always() && steps.vez.outputs.seguir == '1' && github.event.inputs.teste != '1'
+        run: |
+          [ -s saida/base.json ] || { echo "nada para guardar"; exit 0; }
+          rm -rf base && mkdir base && node painel/cifrar.js saida/base.json base/base.enc
+          cd base && git init -q -b portes-base && git config user.name "bacetto" && git config user.email "bacetto@users.noreply.github.com" \
+            && git add base.enc && git commit -qm "progresso portes $(TZ=America/Bahia date +%F)" \
+            && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}" portes-base && echo "✅ progresso guardado"
+
+      - name: Conferir e publicar
+        if: steps.vez.outputs.seguir == '1' && github.event.inputs.teste != '1'
+        run: |
+          set -e
+          node portes/verificar.mjs saida/portes.json
+          rm -rf pub && mkdir pub && node painel/cifrar.js saida/portes.json pub/portes.enc
+          cd pub && git init -q -b portes && git config user.name "bacetto" && git config user.email "bacetto@users.noreply.github.com" \
+            && git add portes.enc && git commit -qm "portes $(TZ=America/Bahia date +%F)" \
+            && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}" portes && echo "✅ portes das lojas publicados"
+
+      - name: Falhou → avisar no WhatsApp (só na última tentativa da noite ou se rodou à mão)
+        if: failure() && github.event.inputs.teste != '1'
+        run: |
+          A=$((10#$(TZ=America/Bahia date +%H)*60 + 10#$(TZ=America/Bahia date +%M)))
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.agenda }}" != "1" ]; then :;
+          elif [ "$A" -lt 110 ]; then echo "Ainda tem a reserva das 01:50 — sem aviso"; exit 0; fi
+          OCUP=$(gh run list -R "$REPO" -w relatorios.yml -L 10 --json status --jq '[.[]|select(.status!="completed")]|length')
+          [ "$OCUP" = "0" ] || { echo "Relatório em andamento; sem aviso"; exit 0; }
+          gh workflow run relatorios.yml -R "$REPO" --ref main -f acao=alerta -f texto="⚠️ *Portes das Lojas* não atualizou hoje (a página segue no ar com a última atualização; o que já foi lido fica guardado e termina na próxima noite). Veja: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" && echo "aviso pedido"

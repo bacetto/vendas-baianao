@@ -47,6 +47,8 @@ jobs:
             echo "\"analise_dados\":\"$(gh api "repos/$REPO/commits/analise" --jq .commit.committer.date 2>/dev/null || echo "")\","
             echo "\"categorias\":$(lista "$REPO" categorias.yml 3),"
             echo "\"categorias_dados\":\"$(gh api "repos/$REPO/commits/categorias" --jq .commit.committer.date 2>/dev/null || echo "")\","
+            echo "\"portes\":$(lista "$REPO" portes.yml 3),"
+            echo "\"portes_dados\":\"$(gh api "repos/$REPO/commits/portes" --jq .commit.committer.date 2>/dev/null || echo "")\","
             echo "\"fotos\":$(lista bacetto/fotos-baianao publicar.yml 3)"
             echo "}"
           } > pub/status.json

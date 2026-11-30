@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="dados" content="https://raw.githubusercontent.com/bacetto/vendas-baianao/portes/portes.enc">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portes das Lojas · Baianão</title>
+<link rel="icon" href="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f4f8;--card:#fff;--ink:#12172b;--mut:#687087;--line:#e3e6ee;--navy:#00388a;--red:#e3262b;--ok:#0e9f6e;--bad:#d63b3b;--soft:#eef0f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Poppins,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+header{position:sticky;top:0;z-index:5;box-shadow:0 2px 10px #0002}
+.brand{background:#fff;padding:12px 20px;border-bottom:4px solid var(--red)}
+.nav{background:var(--navy);padding:10px 20px}
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;max-width:1180px;margin:0 auto}
+.marca{height:46px;width:auto;display:block}
+.top .sep{width:1px;height:38px;background:var(--line)}
+h1{font-size:18px;margin:0;color:var(--navy);font-weight:700}
+.hsub{font-size:12.5px;color:var(--mut)}
+.filtros{display:flex;gap:6px;flex-wrap:wrap;max-width:1180px;margin:0 auto}
+.filtros span{color:#c9d6f2;font-size:12.5px;align-self:center;margin-right:4px}
+.filtros button{font:inherit;font-size:13px;font-weight:600;border:1px solid #ffffff40;background:transparent;color:#fff;border-radius:99px;padding:5px 13px;cursor:pointer}
+.filtros button.on{background:#fff;color:var(--navy);border-color:#fff}
+main{max-width:1180px;margin:0 auto;padding:18px 20px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+h2{font-size:16px;margin:0 0 4px}
+.sub{color:var(--mut);font-size:12.5px}
+.lead{font-size:15px;margin:0 0 12px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .sub{display:block}
+.kpi b{display:block;font-size:21px;margin:2px 0;line-height:1.25}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;color:var(--mut);font-weight:600;font-size:12px;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--line)}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.tot td{font-weight:700;border-bottom:0}
+.tw{overflow-x:auto}
+.bar{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;min-width:90px}
+.bar div{height:100%;border-radius:99px}
+.cor{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.up{color:var(--ok);font-weight:600}.down{color:var(--bad);font-weight:600}.eq{color:var(--mut);font-weight:600}
+.leg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+.leg button{font:inherit;font-size:12.5px;border:1px solid var(--line);background:#fff;border-radius:99px;padding:4px 11px;cursor:pointer;color:var(--ink)}
+.leg button.on{border-color:var(--ink);font-weight:700}
+.chart svg{width:100%;height:auto;display:block}
+.heat td.n{font-weight:600}
+.ins{margin:0;padding:0;list-style:none;counter-reset:i}
+.ins li{counter-increment:i;padding:10px 0 10px 38px;border-top:1px solid var(--line);position:relative}
+.ins li:first-child{border-top:0}
+.ins li::before{content:counter(i);position:absolute;left:0;top:10px;width:26px;height:26px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
+.ins li.ruim::before{background:var(--bad)}.ins li.bom::before{background:var(--ok)}
+.foot{color:var(--mut);font-size:12px;text-align:center;margin-top:20px}
+.lock{max-width:380px;margin:80px auto;text-align:center}
+.lock .marca{height:52px;margin:0 auto 14px}
+.lock input{width:100%;margin:12px 0 10px;padding:10px;font:inherit;border:1px solid var(--line);border-radius:8px}
+.lock button{width:100%;padding:10px;border:0;border-radius:8px;background:var(--navy);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+@media print{header{position:static}.filtros,.leg{display:none}body{background:#fff}}
+@media(max-width:640px){.marca{height:34px}.top .sep{display:none}main{padding:12px}.kpi b{font-size:18px}}
+.pt{display:inline-block;min-width:26px;text-align:center;font-weight:800;font-size:12px;border-radius:6px;padding:2px 6px;color:#fff}
+.p4{background:#00388a}.p3{background:#2f6fd6}.p2{background:#7d9bd1}.p1{background:#b9c3d9;color:#12172b}
+tr.grp td{background:var(--soft);font-weight:700;color:var(--navy);border-bottom:0;padding-top:12px}
+.kpi.sel{outline:2px solid var(--navy)}
+.mini{font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div id="app"><div class="card lock">Carregando…</div></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const mil=v=>"R$ "+Math.round((v||0)/1000).toLocaleString("pt-BR")+" mil";
+const milUp=v=>"R$ "+Math.max(1,Math.ceil((v||0)/1000)).toLocaleString("pt-BR")+" mil";
+const sinal=v=>(v>0?"+":"")+pc(v,0);
+const brl0=v=>"R$ "+Math.round(v||0).toLocaleString("pt-BR");
+const pc=(v,d=1)=>((v||0)*100).toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d})+"%";
+const var_=v=>v==null?"—":`<span class="${v>0.02?"up":v<-0.02?"down":"eq"}">${v>0?"+":""}${pc(v,0)}</span>`;
+const MESES=["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+const MESES_L=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const COR={"05":"#00388a","04":"#f08a24","01":"#2a9d8f","02":"#e3262b","03":"#8e6fc4"};
+const ORDEM_CAT=["05","04","01","02","03"];          // móveis, estofado, colchões, eletro, portáteis
+const REGS=[["","Rede toda"],["R1","R1 · Uara"],["R2","R2 · Diego"],["R3","R3 · Alexandre"],["R4","R4 · Michel"]];
+const FAIXA={1:[0,200e3],2:[200e3,450e3],3:[450e3,650e3],4:[650e3,Infinity]};
+const FAIXA_TXT={1:"até R$ 200 mil",2:"R$ 200 mil a R$ 450 mil",3:"R$ 450 mil a R$ 650 mil",4:"acima de R$ 650 mil"};
+const porteDe=v=>v<=200e3?1:v<=450e3?2:v<=650e3?3:4;
+const dtBR=s=>s.slice(8,10)+"/"+s.slice(5,7);
+const LOGO="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030";
+let D=null,S={reg:""};
+try{const x=JSON.parse(localStorage.getItem("portes-baianao")||"{}");if(x.reg!=null)S.reg=x.reg}catch(e){}
+
+/* ---------- acesso (mesma senha do painel de vendas) ---------- */
+const URL_DADOS=(document.querySelector('meta[name="dados"]')||{}).content||"";
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function abre(enc,senha){
+  const k0=await crypto.subtle.importKey("raw",new TextEncoder().encode(senha),"PBKDF2",false,["deriveKey"]);
+  const k=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(enc.salt),iterations:enc.iter,hash:"SHA-256"},k0,{name:"AES-GCM",length:256},false,["decrypt"]);
+  const zip=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(enc.iv)},k,b64(enc.dados));
+  return JSON.parse(await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+}
+function pedeSenha(enc,erro){
+  $("#app").innerHTML=`<div class="card lock"><img class="marca" src="${LOGO}" alt="Baianão"><b style="font-size:17px">Portes das Lojas</b><p class="sub">Acesso restrito. Use a mesma senha do painel de vendas.</p>
+  <form id="fS"><input type="password" id="iS" placeholder="Senha" autofocus><button>Entrar</button></form><p class="down" style="min-height:18px">${erro?"Senha incorreta.":""}</p></div>`;
+  $("#fS").onsubmit=async e=>{e.preventDefault();const s=$("#iS").value;try{D=await abre(enc,s);try{localStorage.setItem("painel-baianao-s",s)}catch(x){}render()}catch(x){pedeSenha(enc,true)}};
+}
+async function carrega(){
+  if(window.__PORTES__){D=window.__PORTES__;render();return}
+  try{const r=await fetch(URL_DADOS+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const enc=await r.json();let s="";try{s=localStorage.getItem("painel-baianao-s")||""}catch(x){}
+    if(s){try{D=await abre(enc,s);render();return}catch(x){}}pedeSenha(enc)}
+  catch(e){$("#app").innerHTML=`<div class="card lock"><img class="marca" src="${LOGO}" alt="Baianão"><b>Portes das Lojas</b><p class="sub">A primeira atualização sai de madrugada (depois da 01:00), com os dados até o dia anterior. Volte depois desse horário.</p></div>`}
+}
+
+/* ---------- nomes ---------- */
+const FIX={SIMOES:"Simões",CAMACARI:"Camaçari",CALCADA:"Calçada",SAO:"São",CRISTOVAO:"Cristóvão",SEBASTIAO:"Sebastião",ITAPUA:"Itapuã",PERNAMBUES:"Pernambués",VALERIA:"Valéria",PIRAJA:"Pirajá",TRANCREDO:"Tancredo",BONOCO:"Bonocô",FEIRAO:"Feirão",AVILA:"Ávila",DAS:"das",DE:"de",DA:"da",DO:"do",D:"d'"};
+const nomeBonito=n=>{n=String(n||"").trim().replace(/^S CRISTOVAO$/,"SAO CRISTOVAO").replace(/^AV 7$/,"AVENIDA 7").replace(/^VALE DAS PEDRINHAS$/,"VALE PEDRINHAS");
+  return n.split(/\s+/).map((w,i)=>FIX[w]&&!(i===0&&/^(DAS|DE|DA|DO)$/.test(w))?FIX[w]:w.charAt(0)+w.slice(1).toLowerCase()).join(" ").replace("d' Ávila","d'Ávila")};
+const codLoja=l=>{const m=/LOJA\s*0*(\d+)/i.exec(l);return m?m[1].padStart(2,"0"):l};
+
+/* ---------- contas ---------- */
+const dias=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5)+1;
+const addDias=(s,n)=>{const d=new Date(s);d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+let CACHE=null;
+function calcula(){
+  if(CACHE)return CACHE;
+  const ate=D.ate,ini30=addDias(ate,-30),mesAtual=ate.slice(0,7);
+  const fimMesAtual=new Date(Date.UTC(+ate.slice(0,4),+ate.slice(5,7),0)).toISOString().slice(0,10);
+  const L={};
+  for(const p of [...D.partes].sort((a,b)=>a.ini<b.ini?-1:1)){
+    for(const r of p.lojas){
+      const [loja,nome,reg,venda,lucro,custo,sorte,sorteq,gar,pac,c1,c2,c3,c4,c5]=r;
+      const o=(L[loja]||={loja,cod:codLoja(loja),nome:"",reg:"",venda:0,lucro:0,custo:0,sorte:0,gar:0,pac:0,cat:{"01":0,"02":0,"03":0,"04":0,"05":0},meses:{},ini:null,ult:null,rec:0});
+      if(nome)o.nome=nome;if(reg)o.reg=reg;
+      o.venda+=venda;o.lucro+=lucro;o.custo+=custo;o.sorte+=sorte;o.gar+=gar;o.pac+=pac;
+      o.cat["01"]+=c1;o.cat["02"]+=c2;o.cat["03"]+=c3;o.cat["04"]+=c4;o.cat["05"]+=c5;
+      const m=(o.meses[p.mes]||={venda:0,dias:0});m.venda+=venda;m.dias+=dias(p.ini,p.fim);
+      if(venda>1000){if(!o.ini)o.ini=p.ini;o.ult=p.fim}
+      if(p.fim>ini30)o.rec+=venda;
+    }
+  }
+  const lojas=Object.values(L).map(o=>{
+    o.nomeB=nomeBonito(o.nome)||o.loja;
+    o.diasAt=o.ini?dias(o.ini,ate):0;
+    o.media=o.diasAt?o.venda/o.diasAt*30.4:0;
+    o.mk=o.custo?o.lucro/o.custo:0;
+    o.pSorte=o.venda?o.sorte/o.venda:0;o.pGar=o.venda?o.gar/o.venda:0;o.pPac=o.venda?o.pac/o.venda:0;
+    o.mix=o.venda?(o.cat["05"]+o.cat["04"])/o.venda:0;o.pEle=o.venda?o.cat["02"]/o.venda:0;
+    const ms=Object.entries(o.meses).sort().filter(([m,x])=>x.venda>1000&&(!o.ini||m>=o.ini.slice(0,7)));
+    const cheios=ms.filter(([m])=>m!==mesAtual||ate===fimMesAtual);
+    const best=cheios.reduce((b,x)=>!b||x[1].venda>b[1].venda?x:b,null);
+    o.melhor=best?{mes:best[0],v:best[1].venda}:null;
+    if(ms.length>=4){const n=Math.min(3,Math.floor(ms.length/2)),A=ms.slice(0,n),B=ms.slice(-n);
+      const med=Z=>Z.reduce((s,[,x])=>s+x.venda,0)/Z.reduce((s,[,x])=>s+x.dias,0)*30.4;
+      o.tA=med(A);o.tB=med(B);o.tV=o.tA?o.tB/o.tA-1:null;o.rA=MESES[+A[0][0].slice(5,7)-1]+"–"+MESES[+A[A.length-1][0].slice(5,7)-1];o.rB=MESES[+B[0][0].slice(5,7)-1]+"–"+MESES[+B[B.length-1][0].slice(5,7)-1];}
+    if(!/^R[1-4]$/.test(o.reg))o.fora="sem regional";
+    else if(o.rec<=1000)o.fora="sem venda nos últimos 30 dias (fechada)";
+    else if(o.diasAt<60)o.fora=`nova (vende desde ${dtBR(o.ini)})`;
+    if(!o.fora){o.porte=porteDe(o.media);o.falta=o.porte<4?FAIXA[o.porte][1]-o.media:0;}
+    return o;
+  });
+  const cl=lojas.filter(o=>!o.fora),fora=lojas.filter(o=>o.fora&&o.venda>1000);
+  const grupo=p=>{const g=cl.filter(o=>o.porte===p),V=g.reduce((s,o)=>s+o.venda,0),sum=f=>g.reduce((s,o)=>s+f(o),0);
+    const cat={};for(const c of ORDEM_CAT)cat[c]=V?sum(o=>o.cat[c])/V:0;
+    const tA=sum(o=>o.tA||0),tB=sum(o=>o.tB||0);
+    return{p,n:g.length,media:g.length?sum(o=>o.media)/g.length:0,cat,mix:cat["05"]+cat["04"],mk:sum(o=>o.custo)?sum(o=>o.lucro)/sum(o=>o.custo):0,
+      sorte:V?sum(o=>o.sorte)/V:0,gar:V?sum(o=>o.gar)/V:0,pac:V?sum(o=>o.pac)/V:0,tV:tA?tB/tA-1:null}};
+  const G={1:grupo(1),2:grupo(2),3:grupo(3),4:grupo(4)};
+  const rA=cl.find(o=>o.rA)?.rA,rB=cl.find(o=>o.rB)?.rB;
+  return CACHE={cl,fora,G,rA,rB};
+}
+
+/* ---------- tela ---------- */
+function render(){
+  CACHE=null;
+  const ger=new Date(D.geradoEm).toLocaleString("pt-BR",{timeZone:"America/Bahia",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+  $("#app").innerHTML=`<header><div class="brand"><div class="top"><img class="marca" src="${LOGO}" alt="Baianão"><div class="sep"></div><div style="flex:1;min-width:200px"><h1>Portes das Lojas · ${D.ano}</h1>
+  <div class="hsub">Média mensal de 01/01 até ${dtBR(D.ate)}/${D.ate.slice(0,4)} (o dia de hoje não entra) · atualizado em ${ger}</div></div></div></div>
+  <div class="nav"><div class="filtros"><span>Ver:</span>${REGS.map(([k,t])=>`<button data-r="${k}" class="${S.reg===k?"on":""}">${t}</button>`).join("")}</div></div></header><main id="m"></main>`;
+  document.querySelectorAll(".filtros button").forEach(b=>b.onclick=()=>{S.reg=b.dataset.r;try{localStorage.setItem("portes-baianao",JSON.stringify({reg:S.reg}))}catch(e){}render()});
+  corpo();
+}
+const tag=p=>`<span class="pt p${p}">P${p}</span>`;
+function corpo(){
+  const X=calcula(),{G,rA,rB}=X,ver=o=>!S.reg||o.reg===S.reg;
+  const cl=X.cl.filter(ver),fora=X.fora.filter(ver),alvo=S.reg?REGS.find(r=>r[0]===S.reg)[1]:"A rede";
+  const cnt=p=>cl.filter(o=>o.porte===p).length;
+  const maior=Object.values(G).filter(g=>g.n).sort((a,b)=>b.n-a.n)[0];
+  let h=`<div class="grid">${[4,3,2,1].map(p=>{const g=cl.filter(o=>o.porte===p);const m=g.length?g.reduce((s,o)=>s+o.media,0)/g.length:0;
+    return`<div class="kpi"><span class="sub">${tag(p)} Porte ${p} · ${FAIXA_TXT[p]}</span><b>${g.length} ${g.length===1?"loja":"lojas"}</b><span class="sub">${g.length?"média de "+mil(m)+" por mês":"nenhuma loja"}</span></div>`}).join("")}</div>`;
+  h+=`<div class="card"><h2>Resumo</h2><p class="lead">${alvo==="A rede"?"Das":"Em "+esc(alvo)+", das"} ${cl.length} lojas classificadas, ${cnt(4)} ${cnt(4)===1?"é":"são"} porte 4 e ${cnt(1)} ${cnt(1)===1?"é":"são"} porte 1. Na rede, o que separa as maiores das menores é o mix: o porte 4 vende <b>${pc(G[4].mix,0)}</b> em móveis + estofados e o porte 1, <b>${pc(G[1].mix,0)}</b>.</p>
+  <p class="sub" style="margin:0">Média mensal = venda mercantil de 01/01 até ontem ÷ dias × 30,4 (loja aberta no meio do ano conta só os dias desde a primeira venda). Porte 1 até R$ 200 mil · Porte 2 de R$ 200 mil a R$ 450 mil · Porte 3 de R$ 450 mil a R$ 650 mil · Porte 4 acima de R$ 650 mil.</p></div>`;
+  // o que o porte 4 faz diferente (sempre a rede toda)
+  h+=`<div class="card"><h2>O que as lojas porte 4 fazem diferente</h2><p class="sub" style="margin:0 0 8px">Rede toda (todas as regionais), para comparar com quem já está no topo. Participação de cada categoria na venda de cada porte.</p>
+  <div class="chart">${grafMix(G)}</div>
+  <div class="tw" style="margin-top:10px"><table><thead><tr><th>Indicador (no ano)</th>${[4,3,2,1].map(p=>`<th class="n">${tag(p)}</th>`).join("")}</tr></thead><tbody>
+  <tr><td>Lojas</td>${[4,3,2,1].map(p=>`<td class="n">${G[p].n}</td>`).join("")}</tr>
+  <tr><td>Móveis + estofados (% da venda)</td>${[4,3,2,1].map(p=>`<td class="n"><b>${pc(G[p].mix,0)}</b></td>`).join("")}</tr>
+  <tr><td>Eletro (% da venda)</td>${[4,3,2,1].map(p=>`<td class="n">${pc(G[p].cat["02"],0)}</td>`).join("")}</tr>
+  <tr><td>Margem (lucro sobre o custo)</td>${[4,3,2,1].map(p=>`<td class="n">${pc(G[p].mk)}</td>`).join("")}</tr>
+  <tr><td>Pacote de serviços (% da venda)</td>${[4,3,2,1].map(p=>`<td class="n">${pc(G[p].pac)}</td>`).join("")}</tr>
+  <tr><td>Sorte dobrada (% da venda)</td>${[4,3,2,1].map(p=>`<td class="n">${pc(G[p].sorte)}</td>`).join("")}</tr>
+  <tr><td>Garantia (% da venda)</td>${[4,3,2,1].map(p=>`<td class="n">${pc(G[p].gar)}</td>`).join("")}</tr>
+  ${rA?`<tr><td>Venda/mês: ${rA} → ${rB}</td>${[4,3,2,1].map(p=>`<td class="n">${var_(G[p].tV)}</td>`).join("")}</tr>`:""}
+  </tbody></table></div>${insights(G,rA,rB)}</div>`;
+  // tabela de lojas
+  h+=`<div class="card"><h2>Lojas por porte</h2><p class="sub" style="margin:0 0 8px">"Falta" = quanto a loja precisa vender a mais por mês, na média, para entrar no porte de cima.${rA?` ${rA} → ${rB} compara a média mensal do começo e do fim do ano.`:""}</p>
+  <div class="tw"><table><thead><tr><th>Loja</th><th>Reg.</th><th class="n">Média/mês</th><th class="n">Melhor mês</th>${rA?`<th class="n">${rA} → ${rB}</th>`:""}<th class="n">Móv.+estof.</th><th class="n">Margem</th><th class="n">Falta p/ subir</th></tr></thead><tbody>
+  ${[4,3,2,1].map(p=>{const g=cl.filter(o=>o.porte===p).sort((a,b)=>b.media-a.media);if(!g.length)return"";
+    return`<tr class="grp"><td colspan="${rA?8:7}">${tag(p)} Porte ${p} · ${FAIXA_TXT[p]} · ${g.length} ${g.length===1?"loja":"lojas"}</td></tr>`+g.map(o=>`<tr><td><b>${esc(o.cod)}</b> ${esc(o.nomeB)}</td><td>${esc(o.reg)}</td><td class="n"><b>${mil(o.media)}</b></td><td class="n">${o.melhor?mil(o.melhor.v)+` <span class="mini">(${MESES[+o.melhor.mes.slice(5,7)-1].toLowerCase()})</span>`:"—"}</td>${rA?`<td class="n">${o.tA!=null?`${mil(o.tA)} → ${mil(o.tB)} ${var_(o.tV)}`:"—"}</td>`:""}<td class="n">${pc(o.mix,0)}</td><td class="n">${pc(o.mk)}</td><td class="n">${o.porte<4?`+${milUp(o.falta)} <span class="mini">→ P${o.porte+1}</span>`:"—"}</td></tr>`).join("")}).join("")}
+  </tbody></table></div></div>`;
+  // ganhos rápidos e risco
+  const rap=cl.filter(o=>o.porte<4&&o.falta<=50e3).sort((a,b)=>a.falta-b.falta);
+  h+=`<div class="card"><h2>Ganhos rápidos — a menos de R$ 50 mil/mês do porte de cima</h2>${rap.length?`<div class="tw"><table><thead><tr><th>Loja</th><th>Hoje</th><th class="n">Falta/mês</th><th>Por que dá</th></tr></thead><tbody>
+  ${rap.map(o=>{const lim=FAIXA[o.porte][1];let pq;
+    if(o.tA!=null&&o.tA>=lim)pq=`Vendia ${mil(o.tA)}/mês em ${o.rA}${o.tV<-0.1?`; caiu ${pc(-o.tV,0)}`:""}`;
+    else if(o.melhor&&o.melhor.v>=lim)pq=`Já fez ${mil(o.melhor.v)} em ${MESES_L[+o.melhor.mes.slice(5,7)-1]}`;
+    else if(G[o.porte+1]&&o.mix>=G[o.porte+1].mix-0.02)pq=`Mix já é de porte ${o.porte+1} (${pc(o.mix,0)} em móveis + estofados)`;
+    else pq=`${pc(o.mix,0)} em móveis + estofados; subir o mix é o caminho (porte ${o.porte+1}: ${pc(G[o.porte+1].mix,0)})`;
+    return`<tr><td><b>${esc(o.cod)}</b> ${esc(o.nomeB)} <span class="mini">${esc(o.reg)}</span></td><td>${tag(o.porte)}</td><td class="n"><b>${milUp(o.falta)}</b></td><td>${pq}</td></tr>`}).join("")}</tbody></table></div>`:`<p class="sub">Nenhuma loja a menos de R$ 50 mil/mês do porte de cima.</p>`}</div>`;
+  const risco=cl.filter(o=>o.porte>1&&o.tB!=null&&o.tB<FAIXA[o.porte][0]).sort((a,b)=>(a.tV??0)-(b.tV??0));
+  if(risco.length)h+=`<div class="card"><h2>Risco de cair de porte</h2><p class="sub" style="margin:0 0 8px">Lojas cujo ritmo de ${rB} já está abaixo do piso do porte atual. Se continuar assim, a média do ano desce.</p><div class="tw"><table><thead><tr><th>Loja</th><th>Hoje</th><th class="n">Ritmo ${rB}</th><th class="n">Piso do porte</th><th class="n">Variação no ano</th></tr></thead><tbody>
+  ${risco.map(o=>`<tr><td><b>${esc(o.cod)}</b> ${esc(o.nomeB)} <span class="mini">${esc(o.reg)}</span></td><td>${tag(o.porte)}</td><td class="n">${mil(o.tB)}</td><td class="n">${mil(FAIXA[o.porte][0])}</td><td class="n">${var_(o.tV)}</td></tr>`).join("")}</tbody></table></div></div>`;
+  // plano
+  h+=`<div class="card"><h2>Plano para subir cada loja 1 porte</h2><ol class="ins">
+  <li><b>Copiar o mix do porte 4.</b> Meta por categoria em cada loja: porte 1 chegar a ${pc(G[2].mix,0)} de móveis + estofados (nível do porte 2), porte 2 a ${pc(G[3].mix,0)} (nível do porte 3) e porte 3 a ${pc(G[4].mix,0)} (nível do porte 4). Mais vitrine e montagem para sofás, guarda-roupas, cozinhas e salas; eletro como chamariz, não como venda principal.</li>
+  <li><b>Treinar com quem já faz.</b> Vendedores das lojas porte 4 (${X.cl.filter(o=>o.porte===4).map(o=>esc(o.cod+" "+o.nomeB)).join(", ")||"—"}) passam a técnica de venda de móvel e estofado para as lojas de porte 1 e 2.</li>
+  <li><b>Acompanhar toda semana.</b> Ranking de % de móveis + estofados por loja junto do relatório dos líderes regionais.</li>
+  ${rA?`<li><b>Recuperar o ritmo do começo do ano.</b> Entre ${rA} e ${rB} o porte 1 variou ${sinal(G[1].tV??0)} e o porte 4 ${sinal(G[4].tV??0)}. Cada líder regional explica o que mudou nas lojas que caíram mais de 30% (equipe, estoque, ações locais).</li>`:""}
+  <li><b>Primeiro os ganhos rápidos.</b> As lojas da lista acima precisam de pouco para subir e já mostraram que conseguem.</li></ol>
+  <p class="sub" style="margin:10px 0 0">Em aberto: tamanho da loja (m²), número de vendedores e fluxo de leads não estão nestes dados e podem explicar parte da diferença entre portes.</p></div>`;
+  if(fora.length)h+=`<div class="card"><h2>Fora da classificação</h2><ul style="margin:6px 0 0;padding-left:18px">${fora.map(o=>`<li><b>${esc(o.cod)}</b> ${esc(o.nomeB)} — ${esc(o.fora)} · vendeu ${mil(o.venda)} no ano</li>`).join("")}</ul></div>`;
+  h+=`<p class="foot">Fonte: portal Universo Baianão (BI › Vendas › Vendas Lojas) · venda mercantil · margem = lucro sobre o custo · pacote = sorte dobrada + garantia · atualiza sozinho toda madrugada com os dados até o dia anterior</p>`;
+  $("#m").innerHTML=h;
+}
+function grafMix(G){
+  const W=760,L=70,R=110,T=34,bh=34,gap=16,pw=W-L-R,H=T+4*(bh+gap)+6;
+  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Mix de categorias por porte">`;
+  ORDEM_CAT.forEach((c,i)=>{g+=`<rect x="${L+i*120}" y="8" width="11" height="11" rx="2" fill="${COR[c]}" fill-opacity="${c==="05"||c==="04"?1:.35}"/><text x="${L+i*120+16}" y="18" font-size="12" fill="#687087">${esc(D.nomes[c]||c)}</text>`});
+  g+=`<text x="${W-R+14}" y="${T-6}" font-size="11" fill="#00388a" font-weight="600">Móv. + estof.</text>`;
+  [4,3,2,1].forEach((p,i)=>{const y=T+i*(bh+gap),gr=G[p];let a=0;const tot=ORDEM_CAT.reduce((s,c)=>s+gr.cat[c],0)||1;
+    g+=`<text x="${L-10}" y="${y+bh/2+5}" text-anchor="end" font-size="13" font-weight="700" fill="#12172b">Porte ${p}</text>`;
+    if(!gr.n){g+=`<text x="${L}" y="${y+bh/2+5}" font-size="12" fill="#687087">sem lojas</text>`;return}
+    for(const c of ORDEM_CAT){const w=gr.cat[c]/tot*pw,x=L+a/tot*pw;a+=gr.cat[c];if(w<=0)continue;
+      g+=`<rect x="${x}" y="${y}" width="${Math.max(w-1.5,0.5)}" height="${bh}" fill="${COR[c]}" fill-opacity="${c==="05"||c==="04"?1:.35}"><title>Porte ${p} · ${esc(D.nomes[c]||c)}: ${pc(gr.cat[c])} da venda</title></rect>`;
+      if(w>34)g+=`<text x="${x+w/2}" y="${y+bh/2+4}" text-anchor="middle" font-size="12" font-weight="600" fill="${c==="05"||c==="04"?"#fff":"#12172b"}">${pc(gr.cat[c],0)}</text>`;}
+    g+=`<text x="${W-R+14}" y="${y+bh/2+7}" font-size="18" font-weight="800" fill="#00388a">${pc(gr.mix,0)}</text>`;});
+  return g+`</svg>`;
+}
+function insights(G,rA,rB){
+  const L=[],t=[4,3,2,1].filter(p=>G[p].n),top=t[0],bot=t[t.length-1];
+  if(top===bot)return"";
+  L.push(["bom",`<b>Mix:</b> móveis + estofados são ${pc(G[top].mix,0)} da venda no porte ${top} contra ${pc(G[bot].mix,0)} no porte ${bot}. Estofado sozinho é ${pc(G[top].cat["04"],0)} no porte ${top} e ${pc(G[bot].cat["04"],0)} no porte ${bot}.`]);
+  L.push(["",`<b>Eletro:</b> ${pc(G[top].cat["02"],0)} da venda no porte ${top} e ${pc(G[bot].cat["02"],0)} no porte ${bot}. Quanto mais a loja depende de eletro, menor o porte.`]);
+  L.push([G[top].mk>G[bot].mk?"bom":"",`<b>Margem:</b> ${pc(G[bot].mk)} no porte ${bot} e ${pc(G[top].mk)} no porte ${top}. ${G[top].mk>G[bot].mk?"Vender mais móvel também deixa mais lucro.":""}`]);
+  const outros=t.filter(p=>p!==top),maxPac=Math.max(...outros.map(p=>G[p].pac));
+  L.push(["",maxPac>=G[top].pac?`<b>Serviços não explicam o porte:</b> o porte ${top} vende ${pc(G[top].pac)} em pacote, e ${outros.filter(p=>G[p].pac>=G[top].pac).map(p=>"o porte "+p).join(" e ")} vende${outros.filter(p=>G[p].pac>=G[top].pac).length>1?"m":""} igual ou mais.`:`<b>Serviços:</b> o porte ${top} vende ${pc(G[top].pac)} em pacote contra ${pc(G[bot].pac)} no porte ${bot}.`]);
+  if(rA&&G[top].tV!=null&&G[bot].tV!=null)L.push([G[bot].tV<-0.1?"ruim":"",`<b>Ritmo no ano (${rA} → ${rB}):</b> porte ${top} ${G[top].tV>=0?"subiu":"caiu"} ${pc(Math.abs(G[top].tV),0)}; porte ${bot} ${G[bot].tV>=0?"subiu":"caiu"} ${pc(Math.abs(G[bot].tV),0)}.`]);
+  return`<ol class="ins" style="margin-top:12px">${L.map(([c,x])=>`<li class="${c}">${x}</li>`).join("")}</ol>`;
+}
+carrega();
+
+</script>
+</body>
+</html>
