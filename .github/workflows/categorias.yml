@@ -74,7 +74,7 @@ jobs:
           PORTAL_CPF: ${{ secrets.PORTAL_CPF }}
           PORTAL_SENHA: ${{ secrets.PORTAL_SENHA }}
           TESTE: "1"
-        run: timeout 300 node categorias/coletar.mjs 2>&1 | grep --line-buffered -E '^(✅|⚠️|❌)' | sed -u -E 's/^(.{160}).*/\1/'; exit ${PIPESTATUS[0]}
+        run: timeout 300 node categorias/coletar.mjs 2>&1 | grep -v -E 'R\$|[0-9]{4,}\.[0-9]' | cut -c1-200 | tail -25; exit ${PIPESTATUS[0]}
 
       - name: Ler o portal (até 3 tentativas, só o que faltar)
         if: steps.vez.outputs.seguir == '1' && github.event.inputs.teste != '1'
