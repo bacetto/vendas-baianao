@@ -31,6 +31,8 @@ jobs:
       - name: Ler situação e publicar
         run: |
           set -e
+          # data do último envio de um ramo; ramo que ainda não existe = vazio (antes, o erro do GitHub entrava no status.json e quebrava a Central)
+          data_ramo() { gh api "repos/$REPO/commits/$1" --jq .commit.committer.date 2>/dev/null | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}T' || true; }
           lista() { gh run list -R "$1" -w "$2" -L "$3" ${4:+-s $4} --json status,conclusion,createdAt,updatedAt,startedAt,event 2>/dev/null || echo "[]"; }
           mkdir -p pub
           {
@@ -44,15 +46,16 @@ jobs:
             echo "\"rel\":$(lista "$REPO" relatorios.yml 10),"
             echo "\"analise\":$(lista "$REPO" analise.yml 3),"
             echo "\"guardiao\":$(lista "$REPO" guardiao.yml 5),"
-            echo "\"analise_dados\":\"$(gh api "repos/$REPO/commits/analise" --jq .commit.committer.date 2>/dev/null || echo "")\","
+            echo "\"analise_dados\":\"$(data_ramo analise)\","
             echo "\"categorias\":$(lista "$REPO" categorias.yml 3),"
-            echo "\"categorias_dados\":\"$(gh api "repos/$REPO/commits/categorias" --jq .commit.committer.date 2>/dev/null || echo "")\","
+            echo "\"categorias_dados\":\"$(data_ramo categorias)\","
             echo "\"portes\":$(lista "$REPO" portes.yml 3),"
-            echo "\"portes_dados\":\"$(gh api "repos/$REPO/commits/portes" --jq .commit.committer.date 2>/dev/null || echo "")\","
+            echo "\"portes_dados\":\"$(data_ramo portes)\","
             echo "\"fotos\":$(lista bacetto/fotos-baianao publicar.yml 3)"
             echo "}"
           } > pub/status.json
-          python3 -c "import json;json.load(open('pub/status.json'))" && echo "✅ status ok"
+          python3 -c "import json;json.load(open('pub/status.json'))" || { echo "❌ status.json inválido — não publica"; exit 1; }
+          echo "✅ status ok"
           cd pub && git init -q -b status && git config user.name "bacetto" && git config user.email "bacetto@users.noreply.github.com" \
             && git add status.json && git commit -qm "status $(date -u +%FT%TZ)" \
             && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}" status && echo "✅ publicado"
