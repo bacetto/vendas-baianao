@@ -302,7 +302,7 @@ const A = [
     trava: "Se o portal não responder, o Gabriel é avisado e ele tenta no próximo horário." },
   { id: "robo", em: "📉", nome: "Lojas abaixo de R$ 5 mil no dia", quem: "Ednilson",
     desc: "De 2 em 2 horas, as lojas que ainda não venderam R$ 5 mil no dia, separadas por regional, com quanto cada uma vendeu até a hora do envio.",
-    quando: ["11h", "13h", "15h", "17h", "19h", "21h"], regras: ["Venda do DIA até a hora do envio (não das últimas 2h)", "Conta só o que foi vendido, sem descontar devolução", "Só lojas dos regionais R1 a R4", "Se todas já venderam R$ 5 mil, avisa que está tudo ok", "Dezembro/2026: limite de R$ 10 mil (volta pra R$ 5 mil em janeiro)"],
+    quando: ["11h", "13h", "15h", "17h", "19h", "21h"], regras: ["Venda do DIA até a hora do envio (não das últimas 2h)", "Conta só o que foi vendido, sem descontar devolução", "Só lojas dos regionais R1 a R4", "Se todas já venderam R$ 5 mil, avisa que está tudo ok", "De 30/11 a 31/12/2026: limite de R$ 10 mil (volta pra R$ 5 mil em janeiro)"],
     trava: "Se a leitura falhar, tenta de novo até :50 e avisa o Gabriel." },
   { id: "robo", em: "📞", nome: "Lojas com menos de 3 contatos com leads no dia", quem: "Ednilson",
     desc: "De 3 em 3 horas, as lojas que fizeram menos de 3 contatos com leads no DIA (desde a abertura até a hora do envio; contato com o lead, não a venda), por regional.",

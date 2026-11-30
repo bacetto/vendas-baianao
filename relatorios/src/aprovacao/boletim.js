@@ -23,7 +23,7 @@ export const JANELA_HORAS = [11, 13, 15, 17, 19, 21];
 export const FOTO_HORAS = [9, ...JANELA_HORAS];
 export const LIMITE_JANELA = 5000;
 // Limite do dia trocado só em datas específicas (pedido do Gabriel). 27/11/2026 (Black Friday): R$ 10 mil. Nos outros dias volta sozinho pros R$ 5 mil.
-const LIMITE_DIA_ESPECIAL = { "2026-11-27": 10000 };
+const LIMITE_DIA_ESPECIAL = { "2026-11-27": 10000, "2026-11-30": 10000 }; // 30/11: Gabriel pediu começar os R$ 10 mil já hoje
 const hojeBahia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia" }).format(new Date());
 // 30/11 (Gabriel): DEZEMBRO/2026 inteiro com limite de R$ 10 mil. Em 01/01/2027 volta sozinho pros R$ 5 mil.
 const LIMITE_MES_ESPECIAL = { "2026-12": 10000 };
