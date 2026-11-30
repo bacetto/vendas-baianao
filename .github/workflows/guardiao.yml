@@ -5,6 +5,7 @@ name: Guardião dos horários
 #   - Status da Central ........ a cada 5 min
 #   - Vigia do painel ........... 07:07 a 23:52, a cada 15 min (o vigia continua com as mesmas regras)
 #   - Análise de Vendas ......... 00:05 e 00:40 (reserva; a análise pula se já publicou no dia)
+#   - Vendas por Categoria ...... 01:00 e 01:40 (reserva; pula se já publicou no dia)
 #   - Coleta do painel .......... se não houver coleta rodando/na fila, religa (24h)
 # Ele e a Coleta se vigiam: se um cair, o outro religa. O cron abaixo é só a 3ª camada de segurança.
 # Não usa portal nem WhatsApp. Grupo de concorrência próprio. Repositório público = minutos grátis.
@@ -56,6 +57,9 @@ jobs:
             # Análise de Vendas: 00:05 e 00:40 (janela de 10 min se o minuto exato passar)
             if [ "$A" -ge 5 ] && [ "$A" -lt 15 ] && mk an1; then chama analise.yml -f agenda=1; fi
             if [ "$A" -ge 40 ] && [ "$A" -lt 50 ] && mk an2; then chama analise.yml -f agenda=1; fi
+            # Vendas por Categoria: 01:00 e 01:40 (pula se já publicou no dia; espera a Análise terminar)
+            if [ "$A" -ge 60 ] && [ "$A" -lt 70 ] && mk ca1; then chama categorias.yml -f agenda=1; fi
+            if [ "$A" -ge 100 ] && [ "$A" -lt 110 ] && mk ca2; then chama categorias.yml -f agenda=1; fi
             # 27/11: painel PARADO com a coleta "viva" (travada): dados com mais de 6 min (07:10–23:00) e a coleta rodando há
             # mais de 8 min -> cancela essa coleta e liga outra (no máx. 1 vez a cada 10 min). O vigia segue avisando se passar de 15 min.
             if [ "$A" -ge 430 ] && [ "$A" -lt 1380 ] && mk "tr-$A"; then

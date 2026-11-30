@@ -260,6 +260,7 @@ const ha = (iso) => { const s = (Date.now() - new Date(iso)) / 1000; if (s < 90)
 // ---------- AGENDA ----------
 const AG = [
   [5, "Análise de Vendas atualizada", "Gabriel e o patrão · pontos fracos, fortes e plano de ação (até ontem)", "dir", "analise"],
+  [60, "Vendas por Categoria atualizada", "Gabriel e o patrão · venda do ano por categoria e % do todo (até ontem)", "dir", "categorias"],
   [6 * 60 + 17, "Fotos do site atualizadas", "Painel de fotos do marketing", "mk", "fotos"],
   [6 * 60 + 50, "Parcial do mês (até ontem)", "Ednilson · chega antes das 7h", "ed", "rel"],
   [8 * 60, "Meta do dia", "Grupo LÍDERES REGIONAL · só a foto por regional", "lid", "rel"],
@@ -316,12 +317,16 @@ const A = [
     desc: "Análise completa do mês até ontem: pontos fracos e fortes, plano de ação com responsável e prazo, situação de cada regional, loja e vendedor, categorias e produtos.",
     quando: ["00:05 todo dia", "reserva 00:40"], regras: ["Só dias fechados: o dia de hoje não entra", "Roda quando as outras automações estão paradas (não disputa o portal nem o WhatsApp)", "Confere sozinha se a página abre antes de publicar", "Dados criptografados: só abre com a senha"],
     trava: "Se o portal não responder, usa a última leitura do painel; se falhar de novo às 00:40, avisa o Gabriel no WhatsApp.", link: "../analise/" },
+  { id: "categorias", em: "🧩", nome: "Vendas por Categoria", quem: "Gabriel e o patrão · com senha (a mesma do painel)",
+    desc: "Venda do ano por categoria (Móveis, Eletro, Colchões, Estofado, Eletroportáteis): quanto cada uma vendeu, quanto representa do todo, a evolução mês a mês, a visão de cada regional e o que chamou atenção.",
+    quando: ["01:00 todo dia", "reserva 01:40"], regras: ["De 01/01 até ontem: o dia de hoje não entra", "Venda mercantil, sem garantia e sem sorte dobrada", "Roda quando nada usa o portal; se a Análise de Vendas ainda estiver rodando, espera ela terminar", "Para de ler o portal às 02:40, antes da carga das 03h do painel", "Confere sozinha se os números batem e se a página abre antes de publicar", "Dados criptografados: só abre com a senha"],
+    trava: "Relê só o que faltou; se falhar de novo às 01:40, avisa o Gabriel no WhatsApp e a página segue no ar com a última atualização.", link: "../categorias/" },
   { id: "lojas", em: "🔻", nome: "Lojas com menores vendas", quem: "Gabriel e o patrão · com senha (a mesma do painel)",
     desc: "Análise das lojas que menos vendem no mês: venda, meta, % da meta, comparação com o mês passado, ticket, pedidos, leads e conversão de cada uma.",
     quando: ["página de consulta"], regras: ["Retrato do mês com os dias já fechados (na data indicada no topo da página)", "Não atualiza sozinha: é refeita quando o Gabriel pede", "Dados criptografados: só abre com a senha"],
     trava: "Não roda sozinha, então não trava: se a página não abrir, a Central avisa aqui.", link: "../lojas/" },
   { id: "guardiao", em: "⏰", nome: "Guardião dos horários", quem: "Interno · garante que tudo rode na hora",
-    desc: "O agendamento do GitHub atrasa ou pula execuções. O Guardião fica ligado 24h e chama no horário certo o status desta Central, o Vigia e a Análise de Vendas, e religa a coleta do painel se ela parar.",
+    desc: "O agendamento do GitHub atrasa ou pula execuções. O Guardião fica ligado 24h e chama no horário certo o status desta Central, o Vigia, a Análise de Vendas e as Vendas por Categoria, e religa a coleta do painel se ela parar.",
     quando: ["24h", "confere a cada 20 s"], regras: ["Não muda a regra de nenhuma automação: só garante o horário", "Ele e a coleta do painel se vigiam: se um cair, o outro religa", "Não usa o portal nem o WhatsApp"],
     trava: "A coleta religa o Guardião em até 5 minutos (e o agendamento do GitHub é a 3ª camada)." },
   { id: "vigia", em: "🛡️", nome: "Vigia do painel", quem: "Avisa o Gabriel no WhatsApp",
@@ -354,7 +359,7 @@ function cards() {
 const vivo = (rs) => rs.filter((r) => r.status !== "completed");
 const feitos = (rs) => rs.filter((r) => r.status === "completed" && r.conclusion !== "cancelled" && r.conclusion !== "skipped");
 
-function avaliar(runs, dadosISO, fotos, an) {
+function avaliar(runs, dadosISO, fotos, an, ca) {
   const t = tzNow(), n = t.min, por = (f) => runs.filter((r) => r.path === `.github/workflows/${f}`);
   const st = {};
   // Painel (coleta)
@@ -409,6 +414,17 @@ function avaliar(runs, dadosISO, fotos, an) {
     else if (u && u.conclusion !== "success") st.analise = { s: "bad", txt: `A atualização de hoje falhou (${horaBR(u.updated_at)}) — página segue no ar com a análise anterior` };
     else st.analise = { s: "warn", txt: an.dataISO ? `Última atualização ${ha(an.dataISO)} — a de hoje não rodou` : "Sem atualização registrada" };
   }
+  // Vendas por Categoria (1x por dia, 01:00)
+  if (ca) {
+    const fs = feitos(ca), u = fs[0], hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+    const dia = ca.dataISO ? new Date(new Date(ca.dataISO) - 3 * 3600e3).toISOString().slice(0, 10) : "";
+    if (vivo(ca).length) st.categorias = { s: "ok", txt: "Atualizando agora" };
+    else if (dia === hoje) st.categorias = { s: "ok", txt: `Atualizada hoje às ${horaBR(ca.dataISO)} · próxima à 01:00` };
+    else if (!ca.dataISO && !fs.length) st.categorias = { s: "off", txt: "Primeira atualização hoje à 01:00 (reserva 01:40)" };
+    else if (n < 115) st.categorias = { s: "off", txt: ca.dataISO ? `Roda à 01:00 (reserva 01:40) · última em ${new Date(ca.dataISO).toLocaleDateString("pt-BR", { timeZone: "America/Bahia" })}` : "Primeira atualização à 01:00 (reserva 01:40)" };
+    else if (u && u.conclusion !== "success") st.categorias = { s: "bad", txt: `A atualização de hoje falhou (${horaBR(u.updated_at)}) — página segue no ar com a anterior` };
+    else st.categorias = { s: "warn", txt: ca.dataISO ? `Última atualização ${ha(ca.dataISO)} — a de hoje não rodou` : "Sem atualização registrada" };
+  }
   // Fotos
   if (fotos) {
     const fs = feitos(fotos), u = fs[0];
@@ -459,14 +475,15 @@ async function atualizar() {
     const j = await r.json();
     const runs = [...conv(j.coleta, "coleta.yml"), ...conv(j.vigia, "vigia.yml"), ...conv(j.robo_vivo, "robo-descontos.yml"), ...conv(j.robo_fila, "robo-descontos.yml"), ...conv(j.robo, "robo-descontos.yml"), ...conv(j.rel, "relatorios.yml"), ...conv(j.guardiao, "guardiao.yml")];
     const an = j.analise ? Object.assign(conv(j.analise, "analise.yml"), { dataISO: j.analise_dados || "" }) : null;
-    ST = avaliar(runs, j.dados || null, conv(j.fotos, "publicar.yml"), an);
+    const ca = j.categorias ? Object.assign(conv(j.categorias, "categorias.yml"), { dataISO: j.categorias_dados || "" }) : null;
+    ST = avaliar(runs, j.dados || null, conv(j.fotos, "publicar.yml"), an, ca);
     ST.lojas = await statusLojas();
     gerado = j.gerado; ultima = Date.now();
     const idade = (Date.now() - new Date(gerado)) / 60e3;
     if (idade > 25) for (const k in ST) if (ST[k].s === "ok") ST[k] = { s: "warn", txt: `${ST[k].txt} · (leitura de ${horaBR(gerado)}, o status está atrasado)` };
   } catch (e) {
     ST.lojas = await statusLojas();
-    for (const k of ["rel", "robo", "painel", "vigia", "fotos", "analise", "guardiao"]) if (!ST[k] || ST[k].s === "load") ST[k] = { s: "load", txt: "Status ao vivo indisponível no momento — tenta de novo em instantes" };
+    for (const k of ["rel", "robo", "painel", "vigia", "fotos", "analise", "categorias", "guardiao"]) if (!ST[k] || ST[k].s === "load") ST[k] = { s: "load", txt: "Status ao vivo indisponível no momento — tenta de novo em instantes" };
   }
   cards(); banner(); rodape();
 }

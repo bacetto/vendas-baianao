@@ -1,0 +1,116 @@
+name: Vendas por categoria
+
+# Gera a página "Vendas por Categoria" (categorias/index.html): venda do ano por categoria, % do todo, mês a mês,
+# por regional e o que chamou atenção. Dados de 01/01 até ONTEM.
+# Roda 1x por dia à 01:00 de Salvador, na janela em que nada usa o portal:
+#   relatórios até 22:38 · robô e coleta do painel 07h–23h · Análise de Vendas 00:05/00:40 · carga da madrugada do painel 03h.
+# Se a Análise de Vendas ainda estiver rodando, espera ela terminar (nunca usa o portal junto com ela).
+# Para de ler o portal às 02:40 (PRAZO) para nunca encostar na carga das 03h; o que faltar fica com a leitura anterior.
+# Isolado: grupo de concorrência próprio, ramo próprio ("categorias"). Não mexe no painel, nos relatórios, no robô nem na análise.
+# Repositório público = minutos grátis. Dados sempre CRIPTOGRAFADOS (mesma senha do painel); o registro só mostra contagens.
+on:
+  schedule:
+    - cron: "0 4 * * *"     # 01:00 de Salvador
+    - cron: "40 4 * * *"    # 01:40 (reserva: só roda se a da 01:00 não publicou)
+  workflow_dispatch:
+    inputs:
+      agenda:
+        description: "1 = chamada do Guardião (pula se já publicou hoje); vazio = gerar de novo agora"
+        required: false
+        default: ""
+      teste:
+        description: "1 = só testa o login e 1 consulta de ontem (não publica)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: categorias
+  cancel-in-progress: false
+
+jobs:
+  categorias:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    env:
+      SENHA: ${{ secrets.PAINEL_SENHA }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Já gerou hoje?
+        id: vez
+        run: |
+          [ -n "$SENHA" ] || { echo "Falta o secret PAINEL_SENHA"; exit 1; }
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.agenda }}" = "1" ]; then
+            ULT=$(gh api "repos/$REPO/commits/categorias" --jq .commit.committer.date 2>/dev/null || echo "")
+            if [ -n "$ULT" ] && [ "$(TZ=America/Bahia date -d "$ULT" +%F)" = "$(TZ=America/Bahia date +%F)" ]; then echo "Vendas por categoria de hoje já publicada"; echo "seguir=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          fi
+          echo "seguir=1" >> "$GITHUB_OUTPUT"
+
+      - name: Esperar a Análise de Vendas terminar (não usa o portal junto)
+        if: steps.vez.outputs.seguir == '1' && github.event.inputs.teste != '1'
+        run: |
+          for i in $(seq 1 40); do
+            N=$(gh run list -R "$REPO" -w analise.yml -L 5 --json status --jq '[.[]|select(.status!="completed")]|length' 2>/dev/null || echo 0)
+            [ "$N" = "0" ] && { echo "portal livre"; exit 0; }
+            echo "Análise de Vendas rodando — aguardando ($i)"; sleep 60
+          done
+          echo "⚠️ análise ainda rodando depois de 40 min — segue mesmo assim"
+
+      - uses: actions/checkout@v4
+        if: steps.vez.outputs.seguir == '1'
+      - uses: actions/setup-node@v4
+        if: steps.vez.outputs.seguir == '1'
+        with: { node-version: 22 }
+      - if: steps.vez.outputs.seguir == '1'
+        run: npm install --no-audit --no-fund > /dev/null 2>&1
+
+      - name: Teste leve (login + 1 consulta)
+        if: steps.vez.outputs.seguir == '1' && github.event.inputs.teste == '1'
+        env:
+          PORTAL_CPF: ${{ secrets.PORTAL_CPF }}
+          PORTAL_SENHA: ${{ secrets.PORTAL_SENHA }}
+          TESTE: "1"
+        run: timeout 300 node categorias/coletar.mjs 2>&1 | grep --line-buffered -E '^(✅|⚠️|❌)' | sed -u -E 's/^(.{160}).*/\1/'; exit ${PIPESTATUS[0]}
+
+      - name: Ler o portal (até 3 tentativas, só o que faltar)
+        if: steps.vez.outputs.seguir == '1' && github.event.inputs.teste != '1'
+        env:
+          PORTAL_CPF: ${{ secrets.PORTAL_CPF }}
+          PORTAL_SENHA: ${{ secrets.PORTAL_SENHA }}
+          PRAZO: "02:40"
+        run: |
+          node categorias/abrir.mjs saida/base.json
+          for t in 1 2 3; do
+            rm -f saida/categorias.json
+            timeout 3000 node categorias/coletar.mjs 2>&1 | grep --line-buffered -E '^(✅|⚠️|❌)' | sed -u -E 's/^(.{160}).*/\1/' || true
+            [ -s saida/categorias.json ] && exit 0
+            echo "⚠️ leitura do portal incompleta (tentativa $t)"
+            H=$((10#$(TZ=America/Bahia date +%H)*60 + 10#$(TZ=America/Bahia date +%M)))
+            [ "$H" -ge 150 ] && [ "$H" -lt 720 ] && { echo "passou das 02:30 — para aqui para não encostar na carga das 03h"; exit 1; }
+            sleep 60
+          done
+          exit 1
+
+      - name: Conferir e publicar
+        if: steps.vez.outputs.seguir == '1' && github.event.inputs.teste != '1'
+        run: |
+          set -e
+          node categorias/verificar.mjs saida/categorias.json
+          rm -rf pub && mkdir pub && node painel/cifrar.js saida/categorias.json pub/categorias.enc
+          cd pub && git init -q -b categorias && git config user.name "bacetto" && git config user.email "bacetto@users.noreply.github.com" \
+            && git add categorias.enc && git commit -qm "categorias $(TZ=America/Bahia date +%F)" \
+            && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}" categorias && echo "✅ vendas por categoria publicadas"
+
+      - name: Falhou → avisar no WhatsApp (só na última tentativa da noite ou se rodou à mão)
+        if: failure() && github.event.inputs.teste != '1'
+        run: |
+          A=$((10#$(TZ=America/Bahia date +%H)*60 + 10#$(TZ=America/Bahia date +%M)))
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.agenda }}" != "1" ]; then :;   # rodada manual: avisa
+          elif [ "$A" -lt 100 ]; then echo "Ainda tem a reserva da 01:40 — sem aviso"; exit 0; fi
+          OCUP=$(gh run list -R "$REPO" -w relatorios.yml -L 10 --json status --jq '[.[]|select(.status!="completed")]|length')
+          [ "$OCUP" = "0" ] || { echo "Relatório em andamento; sem aviso"; exit 0; }
+          gh workflow run relatorios.yml -R "$REPO" --ref main -f acao=alerta -f texto="⚠️ *Vendas por Categoria* não atualizou hoje (a página segue no ar com a última atualização). Veja: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" && echo "aviso pedido"
