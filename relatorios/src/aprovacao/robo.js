@@ -111,15 +111,20 @@ let falhasSenha = 0;
 let portal = null, filial = {}, filiaisEm = 0, falhas = 0, avisoFalhaEm = 0;
 const tentativas = {}, cont = { aprov: 0, reprov: 0, manual: 0 };
 // números do DIA por regional (margem e serviços): atualiza a cada 3 min em paralelo (não segura a decisão)
-const serv = { regs: {}, em: 0, carregando: false, tentou: 0 };
+const serv = { regs: {}, em: 0, carregando: false, tentou: 0, semVenda: [], semVendaDia: null, semVendaEm: 0 };
 function atualizarServicos() {
   if (serv.carregando || !portal || Date.now() - serv.tentou < 3 * 60e3) return; // números do dia: relê a cada 3 min
   serv.carregando = true; serv.tentou = Date.now();
-  portal.numerosDia().then((r) => { if (Object.keys(r).length) { serv.regs = r; serv.em = Date.now(); console.log("✅ Números do dia dos regionais atualizados"); } })
+  portal.numerosDia().then(({ regs: r, semVenda, dia, lido }) => {
+    if (lido) { serv.semVenda = semVenda; serv.semVendaDia = dia; serv.semVendaEm = Date.now(); }
+    if (Object.keys(r).length) { serv.regs = r; serv.em = Date.now(); console.log("✅ Números do dia dos regionais atualizados"); }
+  })
     .catch((e) => { serv.tentou = Date.now() - 2 * 60e3; console.log("⚠️ números do dia não lidos:", String(e.message).slice(0, 80)); })
     .finally(() => { serv.carregando = false; });
 }
 // só vale número do DIA de hoje e lido há menos de 15 min
+// 30/11: regional ainda sem venda no dia (leitura recente) -> base zerada SÓ pro aviso (a decisão continua usando servDe)
+const baseAviso = (reg) => servDe(reg) || (serv.semVenda?.includes(reg) && Date.now() - serv.semVendaEm < 15 * 60e3 && serv.semVendaDia === hoje() ? { dia: hoje(), venda: 0, pacote: 0, semVenda: true } : null);
 const servDe = (reg) => { const b = serv.regs[reg]; return b && Date.now() - serv.em < 15 * 60e3 && b.dia === new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10) ? b : null; };
 
 // Lojas abaixo de R$ 5 mil nas últimas 2h (pro Ed, 11h–21h): fotografa a venda do dia de cada loja às 9, 11 ... 21h
@@ -284,14 +289,14 @@ async function ciclo() {
       d = { acao: "MANUAL", motivo: "não consegui ler (ou conferir) os números do dia do regional no portal" };
     }
     if (d.acao !== "APROVAR") {
-      if (!est.avisados[it.id] && !visto.has(it.id)) { visto.add(it.id); cont.manual++; const id = it.id; avisar(textoAviso(it, reg, d, est, undefined, servDe(reg)), () => { if (!SIMULAR) { est.avisados[id] = Date.now(); sujo = true; } }); }
+      if (!est.avisados[it.id] && !visto.has(it.id)) { visto.add(it.id); cont.manual++; const id = it.id; avisar(textoAviso(it, reg, d, est, undefined, baseAviso(reg)), () => { if (!SIMULAR) { est.avisados[id] = Date.now(); sujo = true; } }); }
       continue; // o robô SÓ aprova; nunca reprova
     }
-    if (SIMULAR) { if (!visto.has(it.id)) { visto.add(it.id); console.log(`🧪 faria: APROVAR (${reg})`); avisar(textoAviso(it, reg, d, est, "ok", servDe(reg))); } continue; }
+    if (SIMULAR) { if (!visto.has(it.id)) { visto.add(it.id); console.log(`🧪 faria: APROVAR (${reg})`); avisar(textoAviso(it, reg, d, est, "ok", baseAviso(reg))); } continue; }
     if ((tentativas[it.id] || 0) >= 2) continue; // já falhou 2x e já avisou: fica pro Ed
     const nota = process.env.NOTA_APROVACAO || "vendaa"; // descrição no portal quando o ROBÔ aprova ("vendaa" com 2 "a" = foi o robô)
     // 27/11: foto dos números do regional ANTES de somar o pedido — o aviso tem que mostrar os mesmos números da decisão
-    const baseDecisao = servDe(reg) ? { ...servDe(reg) } : null;
+    const baseDecisao = baseAviso(reg) ? { ...baseAviso(reg) } : null;
     try {
       await portal.decidir(it, "APROVADO", nota);
       cont.aprov++;

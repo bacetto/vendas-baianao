@@ -111,6 +111,13 @@ export function comando(texto, e) {
 // Como fica o regional NO DIA se o pedido for aprovado (base = resumo do dia do regional: venda, lucro, custo, pacote de serviços).
 export function projetar(item, base) {
   // base = números do DIA do regional (venda, lucro, custo, pacote de serviços). Margem do portal = lucro / custo.
+  // 30/11: regional SEM venda no dia ainda (só usado no aviso; a decisão nunca recebe essa base):
+  // margem/serviços atuais não existem; serviços com o pedido = serviços do pedido / valor do pedido (conta exata).
+  if (base?.semVenda) {
+    const fv0 = Number(item.finalValue) > 0 ? Number(item.finalValue) : (item.products || []).reduce((a, p) => a + (Number(p.finalValue) || 0), 0);
+    const sv0 = (item.services || []).reduce((a, s) => a + (Number(s.finalValue) || 0), 0);
+    return { semVenda: true, margemAtual: null, margemCom: null, servAtual: null, servCom: fv0 > 0 ? (100 * sv0) / fv0 : null };
+  }
   if (!base || !(base.venda > 0) || !(base.custo > 0) || typeof base.lucro !== "number") return null;
   const prods = item.products || [];
   // lucro do item: o do portal; se não vier, valor final − custo
@@ -189,7 +196,7 @@ export function decidir(item, regional, e, base) {
   const prods = item.products || [];
   if (!prods.length) return { acao: "MANUAL", motivo: "portal não trouxe os produtos do pedido" };
   const proj = projetar(item, base);
-  if (!proj) return { acao: "ESPERAR", motivo: "sem os números do dia do regional" };
+  if (!proj || proj.semVenda) return { acao: "ESPERAR", motivo: "sem os números do dia do regional" };
   // M = margem real do regional no dia (resumo do Universo), sem o pedido: o Universo não dá o custo do pedido
   // na mesma base. S continua contando o pedido (conta exata).
   const margem = proj.margemAtual, serv = proj.servCom;
@@ -241,6 +248,7 @@ export function textoAviso(item, regional, d, e, resultado, base) {
   ];
   const temRegras = [g.min, g.max, g.serv].every((n) => typeof n === "number");
   const mc = proj?.margemAtual, sc = proj?.servCom, dc = item.discountPercentage;
+  const ok2 = (n) => typeof n === "number" && Number.isFinite(n);
   if (temRegras && typeof mc === "number" && typeof sc === "number") {
     const linha = (ok, nome, valor, lim) => `${ok ? "✅" : "❌"} ${nome}: *${pct(valor)}*  _(${lim})_`;
     out.push("", L, `*REGRAS DO ${regional}*`,
@@ -249,6 +257,17 @@ export function textoAviso(item, regional, d, e, resultado, base) {
       linha(r2(sc) >= g.serv || (g.servOu && r2(proj.servAtual) >= g.serv), "Serviços", proj.servAtual, `mín. ${num2(g.serv)}%${g.servComServ ? " com serviço" : ""}`),
       L,
       `_Serviços do ${regional} no dia se este pedido for aprovado: ${pct(sc)}_`);
+  } else if (temRegras && ok2(dc)) {
+    // 30/11: sem margem/serviços do regional (sem venda no dia ainda, ou portal não deu os números): mostra o que tem
+    const dmx = descMax(g, item);
+    const falta = proj?.semVenda ? "sem venda no dia ainda" : "portal não trouxe";
+    out.push("", L, `*REGRAS DO ${regional}*`,
+      `${r2(dc) <= dmx ? "✅" : "❌"} Desconto: *${pct(dc)}*  _(máx. ${num2(dmx)}%${dmx !== g.max ? " com serviço" : ""})_`,
+      `⚪ Margem: *${falta}*  _(mín. ${num2(g.min)}%)_`,
+      `⚪ Serviços: *${falta}*  _(mín. ${num2(g.serv)}%${g.servComServ ? " com serviço" : ""})_`,
+      L);
+    if (typeof sc === "number") out.push(`_Serviços do ${regional} no dia se este pedido for aprovado: ${pct(sc)}_`);
+    if (!d.livre && d.acao !== "APROVAR") out.push("", `📝 ${d.motivo}`);
   } else {
     if (!d.livre) out.push("", `📝 ${d.motivo}`);
     if (regional && REGIONAIS.includes(regional) && !temRegras) out.push("", `👉 Pra o robô decidir o ${regional}, mande: *${regional} - M40 - D20 - S7*`);

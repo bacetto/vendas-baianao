@@ -117,8 +117,11 @@ export async function abrirPortal() {
       const d = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
       const r = await chamar("get", `/vendas-lojas/resumo?dataInicio=${d}&dataFim=${d}`);
       const out = {};
+      // 30/11: regional que o portal trouxe mas ainda SEM venda no dia (começo da manhã) — só pro aviso mostrar isso
+      const semVenda = [];
       for (const g of r?.porRegional || []) {
         const venda = g.mercantil?.venda || 0, pac = g.pacoteServicos?.valor || 0;
+        if (/^R[1-9]$/.test(g.regional) && !(venda > 0) && !(pac > 0)) semVenda.push(g.regional);
         if (/^R[1-9]$/.test(g.regional) && venda > 0) out[g.regional] = { dia: d, venda, pacote: pac, lucro: g.margem?.lucro ?? null, custo: g.margem?.custoVenda ?? (typeof g.margem?.lucro === "number" ? venda - g.margem.lucro : null), pct: (100 * pac) / venda, margem: margemPct(g.margem, venda) };
       }
       // CONFERÊNCIA: o total de cada regional tem que bater com a soma das lojas dele (por loja do mesmo resumo).
@@ -138,7 +141,7 @@ export async function abrirPortal() {
         o.conferido = !!(okVenda && okServ && okPortal && okMargem);
         if (!o.conferido) { console.log(`⚠️ conferência falhou no ${k}: números do regional não batem com a soma das lojas`); delete out[k]; }
       }
-      return out;
+      return { regs: out, semVenda, dia: d, lido: Array.isArray(r?.porRegional) };
     },
     // histórico (já decididos) de um número de pedido
     historico: async (pedido) => (await chamar("get", `/regras-desconto/historico-orcamentos?aba=analisados&page=1&pageSize=10&search=${encodeURIComponent(pedido)}`)).items || [],
