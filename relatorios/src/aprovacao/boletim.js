@@ -25,7 +25,9 @@ export const LIMITE_JANELA = 5000;
 // Limite do dia trocado só em datas específicas (pedido do Gabriel). 27/11/2026 (Black Friday): R$ 10 mil. Nos outros dias volta sozinho pros R$ 5 mil.
 const LIMITE_DIA_ESPECIAL = { "2026-11-27": 10000 };
 const hojeBahia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia" }).format(new Date());
-export const limiteDia = () => LIMITE_DIA_ESPECIAL[hojeBahia()] || LIMITE_JANELA;
+// 30/11 (Gabriel): DEZEMBRO/2026 inteiro com limite de R$ 10 mil. Em 01/01/2027 volta sozinho pros R$ 5 mil.
+const LIMITE_MES_ESPECIAL = { "2026-12": 10000 };
+export const limiteDia = () => LIMITE_DIA_ESPECIAL[hojeBahia()] || LIMITE_MES_ESPECIAL[hojeBahia().slice(0, 7)] || LIMITE_JANELA;
 const milTxt = (n) => `R$ ${n / 1000} mil`;
 const brl = (n) => `R$ ${Math.round(n).toLocaleString("pt-BR")}`;
 // nomes encurtados pra caber numa linha do WhatsApp (pedido do Gabriel)
