@@ -33,8 +33,18 @@ try {
       if (/NaN|undefined|Infinity/.test(await page.$eval("main#m", (x) => x.innerText))) erros.push(`visão ${r || "rede"} com número inválido`);
       if (PRINT && r === "") await page.screenshot({ path: vp.width > 1000 ? PRINT : PRINT.replace(".png", "-cel.png"), fullPage: true });
     }
+    // cada mês (aba Período), na rede toda
+    await page.click(`.filtros button[data-r=""]`);
+    for (const m of await page.$$eval(".filtros button[data-p]", (x) => x.map((b) => b.dataset.p))) {
+      await page.click(`.filtros button[data-p="${m}"]`);
+      const linhas = await page.$$eval("main#m table tbody tr", (x) => x.length);
+      if (linhas < 15) erros.push(`mês ${m || "ano"} incompleto (${linhas} linhas)`);
+      if (/NaN|undefined|Infinity/.test(await page.$eval("main#m", (x) => x.innerText))) erros.push(`mês ${m || "ano"} com número inválido`);
+      if (PRINT && m === "2026-03" && vp.width > 1000) await page.screenshot({ path: PRINT.replace(".png", "-mes.png"), fullPage: true });
+    }
+    await page.click(`.filtros button[data-p=""]`);
     await page.close();
   }
 } finally { await browser.close(); }
 if (erros.length) { console.log("❌ problema: " + erros.slice(0, 6).join(" | ").slice(0, 500)); process.exit(1); }
-console.log(`✅ dados conferidos (${ps.length} quinzenas até ${j.ate}) e página renderizou rede + 4 regionais, desktop e celular, sem erros`);
+console.log(`✅ dados conferidos (${ps.length} quinzenas até ${j.ate}) e página renderizou rede + 4 regionais + cada mês, desktop e celular, sem erros`);

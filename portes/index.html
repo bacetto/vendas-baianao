@@ -89,8 +89,8 @@ const FAIXA_TXT={1:"até R$ 200 mil",2:"R$ 200 mil a R$ 450 mil",3:"R$ 450 mil a
 const porteDe=v=>v<=200e3?1:v<=450e3?2:v<=650e3?3:4;
 const dtBR=s=>s.slice(8,10)+"/"+s.slice(5,7);
 const LOGO="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030";
-let D=null,S={reg:""};
-try{const x=JSON.parse(localStorage.getItem("portes-baianao")||"{}");if(x.reg!=null)S.reg=x.reg}catch(e){}
+let D=null,S={reg:"",per:""};
+try{const x=JSON.parse(localStorage.getItem("portes-baianao")||"{}");if(x.reg!=null)S.reg=x.reg;if(x.per)S.per=x.per}catch(e){}
 
 /* ---------- acesso (mesma senha do painel de vendas) ---------- */
 const URL_DADOS=(document.querySelector('meta[name="dados"]')||{}).content||"";
@@ -125,6 +125,10 @@ const addDias=(s,n)=>{const d=new Date(s);d.setUTCDate(d.getUTCDate()+n);return 
 let CACHE=null;
 function calcula(){
   if(CACHE)return CACHE;
+  const per=S.per&&D.partes.some(p=>p.mes===S.per)?S.per:"";
+  const diasPer=per?D.partes.filter(p=>p.mes===per).reduce((s,p)=>s+dias(p.ini,p.fim),0):0;
+  const diasMesPer=per?new Date(Date.UTC(+per.slice(0,4),+per.slice(5,7),0)).getUTCDate():0;
+  const mesAntPer=per?(()=>{const [y,mm]=per.split("-").map(Number);return mm===1?"":`${y}-${String(mm-1).padStart(2,"0")}`})():"";
   const ate=D.ate,ini30=addDias(ate,-30),mesAtual=ate.slice(0,7);
   const fimMesAtual=new Date(Date.UTC(+ate.slice(0,4),+ate.slice(5,7),0)).toISOString().slice(0,10);
   const L={};
@@ -133,17 +137,18 @@ function calcula(){
       const [loja,nome,reg,venda,lucro,custo,sorte,sorteq,gar,pac,c1,c2,c3,c4,c5]=r;
       const o=(L[loja]||={loja,cod:codLoja(loja),nome:"",reg:"",venda:0,lucro:0,custo:0,sorte:0,gar:0,pac:0,cat:{"01":0,"02":0,"03":0,"04":0,"05":0},meses:{},ini:null,ult:null,rec:0});
       if(nome)o.nome=nome;if(reg)o.reg=reg;
-      o.venda+=venda;o.lucro+=lucro;o.custo+=custo;o.sorte+=sorte;o.gar+=gar;o.pac+=pac;
-      o.cat["01"]+=c1;o.cat["02"]+=c2;o.cat["03"]+=c3;o.cat["04"]+=c4;o.cat["05"]+=c5;
       const m=(o.meses[p.mes]||={venda:0,dias:0});m.venda+=venda;m.dias+=dias(p.ini,p.fim);
       if(venda>1000){if(!o.ini)o.ini=p.ini;o.ult=p.fim}
       if(p.fim>ini30)o.rec+=venda;
+      if(per&&p.mes!==per)continue;
+      o.venda+=venda;o.lucro+=lucro;o.custo+=custo;o.sorte+=sorte;o.gar+=gar;o.pac+=pac;
+      o.cat["01"]+=c1;o.cat["02"]+=c2;o.cat["03"]+=c3;o.cat["04"]+=c4;o.cat["05"]+=c5;
     }
   }
   const lojas=Object.values(L).map(o=>{
     o.nomeB=nomeBonito(o.nome)||o.loja;
     o.diasAt=o.ini?dias(o.ini,ate):0;
-    o.media=o.diasAt?o.venda/o.diasAt*30.4:0;
+    o.media=per?(diasPer<diasMesPer?o.venda/diasPer*diasMesPer:o.venda):(o.diasAt?o.venda/o.diasAt*30.4:0);
     o.mk=o.custo?o.lucro/o.custo:0;
     o.pSorte=o.venda?o.sorte/o.venda:0;o.pGar=o.venda?o.gar/o.venda:0;o.pPac=o.venda?o.pac/o.venda:0;
     o.mix=o.venda?(o.cat["05"]+o.cat["04"])/o.venda:0;o.pEle=o.venda?o.cat["02"]/o.venda:0;
@@ -151,10 +156,13 @@ function calcula(){
     const cheios=ms.filter(([m])=>m!==mesAtual||ate===fimMesAtual);
     const best=cheios.reduce((b,x)=>!b||x[1].venda>b[1].venda?x:b,null);
     o.melhor=best?{mes:best[0],v:best[1].venda}:null;
-    if(ms.length>=4){const n=Math.min(3,Math.floor(ms.length/2)),A=ms.slice(0,n),B=ms.slice(-n);
+    if(per){const a=o.meses[mesAntPer];o.melhor=null;
+      if(a&&a.venda>1000){const dm=new Date(Date.UTC(+mesAntPer.slice(0,4),+mesAntPer.slice(5,7),0)).getUTCDate();o.tA=a.dias<dm?a.venda/a.dias*dm:a.venda;o.tB=o.media;o.tV=o.tA?o.tB/o.tA-1:null;o.rA=MESES[+mesAntPer.slice(5,7)-1];o.rB=MESES[+per.slice(5,7)-1];}}
+    else if(ms.length>=4){const n=Math.min(3,Math.floor(ms.length/2)),A=ms.slice(0,n),B=ms.slice(-n);
       const med=Z=>Z.reduce((s,[,x])=>s+x.venda,0)/Z.reduce((s,[,x])=>s+x.dias,0)*30.4;
       o.tA=med(A);o.tB=med(B);o.tV=o.tA?o.tB/o.tA-1:null;o.rA=MESES[+A[0][0].slice(5,7)-1]+"–"+MESES[+A[A.length-1][0].slice(5,7)-1];o.rB=MESES[+B[0][0].slice(5,7)-1]+"–"+MESES[+B[B.length-1][0].slice(5,7)-1];}
     if(!/^R[1-4]$/.test(o.reg))o.fora="sem regional";
+    else if(per){if(o.venda<=1000)o.fora="sem venda no mês";else if(o.ini>per+"-01")o.fora=`abriu no mês (vende desde ${dtBR(o.ini)})`;}
     else if(o.rec<=1000)o.fora="sem venda nos últimos 30 dias (fechada)";
     else if(o.diasAt<60)o.fora=`nova (vende desde ${dtBR(o.ini)})`;
     if(!o.fora){o.porte=porteDe(o.media);o.falta=o.porte<4?FAIXA[o.porte][1]-o.media:0;}
@@ -168,33 +176,39 @@ function calcula(){
       sorte:V?sum(o=>o.sorte)/V:0,gar:V?sum(o=>o.gar)/V:0,pac:V?sum(o=>o.pac)/V:0,tV:tA?tB/tA-1:null}};
   const G={1:grupo(1),2:grupo(2),3:grupo(3),4:grupo(4)};
   const rA=cl.find(o=>o.rA)?.rA,rB=cl.find(o=>o.rB)?.rB;
-  return CACHE={cl,fora,G,rA,rB};
+  return CACHE={cl,fora,G,rA,rB,per,parcial:per&&diasPer<diasMesPer,diasPer};
 }
 
 /* ---------- tela ---------- */
 function render(){
   CACHE=null;
   const ger=new Date(D.geradoEm).toLocaleString("pt-BR",{timeZone:"America/Bahia",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
-  $("#app").innerHTML=`<header><div class="brand"><div class="top"><img class="marca" src="${LOGO}" alt="Baianão"><div class="sep"></div><div style="flex:1;min-width:200px"><h1>Portes das Lojas · ${D.ano}</h1>
-  <div class="hsub">Média mensal de 01/01 até ${dtBR(D.ate)}/${D.ate.slice(0,4)} (o dia de hoje não entra) · atualizado em ${ger}</div></div></div></div>
-  <div class="nav"><div class="filtros"><span>Ver:</span>${REGS.map(([k,t])=>`<button data-r="${k}" class="${S.reg===k?"on":""}">${t}</button>`).join("")}</div></div></header><main id="m"></main>`;
-  document.querySelectorAll(".filtros button").forEach(b=>b.onclick=()=>{S.reg=b.dataset.r;try{localStorage.setItem("portes-baianao",JSON.stringify({reg:S.reg}))}catch(e){}render()});
+  const mesesD=[...new Set(D.partes.map(p=>p.mes))].sort();if(S.per&&!mesesD.includes(S.per))S.per="";
+  const mesUlt=D.ate.slice(0,7),parcUlt=D.ate!==new Date(Date.UTC(+D.ate.slice(0,4),+D.ate.slice(5,7),0)).toISOString().slice(0,10);
+  const sub=S.per?`Venda de ${MESES_L[+S.per.slice(5,7)-1]}/${S.per.slice(0,4)}${S.per===mesUlt&&parcUlt?` até ${dtBR(D.ate)} (projetada para o mês inteiro pela média por dia)`:""}`:`Média mensal de 01/01 até ${dtBR(D.ate)}/${D.ate.slice(0,4)} (o dia de hoje não entra)`;
+  $("#app").innerHTML=`<header><div class="brand"><div class="top"><img class="marca" src="${LOGO}" alt="Baianão"><div class="sep"></div><div style="flex:1;min-width:200px"><h1>Portes das Lojas · ${S.per?MESES[+S.per.slice(5,7)-1]+"/":""}${D.ano}</h1>
+  <div class="hsub">${sub} · atualizado em ${ger}</div></div></div></div>
+  <div class="nav"><div class="filtros"><span>Ver:</span>${REGS.map(([k,t])=>`<button data-r="${k}" class="${S.reg===k?"on":""}">${t}</button>`).join("")}</div>
+  <div class="filtros per" style="margin-top:6px"><span>Período:</span><button data-p="" class="${!S.per?"on":""}">Ano todo</button>${mesesD.map(m=>`<button data-p="${m}" class="${S.per===m?"on":""}">${MESES[+m.slice(5,7)-1]}${m===mesUlt&&parcUlt?"*":""}</button>`).join("")}</div></div></header><main id="m"></main>`;
+  const salva=()=>{try{localStorage.setItem("portes-baianao",JSON.stringify({reg:S.reg,per:S.per}))}catch(e){}};
+  document.querySelectorAll(".filtros button[data-r]").forEach(b=>b.onclick=()=>{S.reg=b.dataset.r;salva();render()});
+  document.querySelectorAll(".filtros button[data-p]").forEach(b=>b.onclick=()=>{S.per=b.dataset.p;salva();render()});
   corpo();
 }
 const tag=p=>`<span class="pt p${p}">P${p}</span>`;
 function corpo(){
-  const X=calcula(),{G,rA,rB}=X,ver=o=>!S.reg||o.reg===S.reg;
+  const X=calcula(),{G,rA,rB,per}=X,ver=o=>!S.reg||o.reg===S.reg;
   const cl=X.cl.filter(ver),fora=X.fora.filter(ver),alvo=S.reg?REGS.find(r=>r[0]===S.reg)[1]:"A rede";
   const cnt=p=>cl.filter(o=>o.porte===p).length;
   const maior=Object.values(G).filter(g=>g.n).sort((a,b)=>b.n-a.n)[0];
   let h=`<div class="grid">${[4,3,2,1].map(p=>{const g=cl.filter(o=>o.porte===p);const m=g.length?g.reduce((s,o)=>s+o.media,0)/g.length:0;
     return`<div class="kpi"><span class="sub">${tag(p)} Porte ${p} · ${FAIXA_TXT[p]}</span><b>${g.length} ${g.length===1?"loja":"lojas"}</b><span class="sub">${g.length?"média de "+mil(m)+" por mês":"nenhuma loja"}</span></div>`}).join("")}</div>`;
   h+=`<div class="card"><h2>Resumo</h2><p class="lead">${alvo==="A rede"?"Das":"Em "+esc(alvo)+", das"} ${cl.length} lojas classificadas, ${cnt(4)} ${cnt(4)===1?"é":"são"} porte 4 e ${cnt(1)} ${cnt(1)===1?"é":"são"} porte 1. Na rede, o que separa as maiores das menores é o mix: o porte 4 vende <b>${pc(G[4].mix,0)}</b> em móveis + estofados e o porte 1, <b>${pc(G[1].mix,0)}</b>.</p>
-  <p class="sub" style="margin:0">Média mensal = venda mercantil de 01/01 até ontem ÷ dias × 30,4 (loja aberta no meio do ano conta só os dias desde a primeira venda). Porte 1 até R$ 200 mil · Porte 2 de R$ 200 mil a R$ 450 mil · Porte 3 de R$ 450 mil a R$ 650 mil · Porte 4 acima de R$ 650 mil.</p></div>`;
+  <p class="sub" style="margin:0">${per?`Venda de ${MESES_L[+per.slice(5,7)-1]}${X.parcial?` até o dia ${X.diasPer}, projetada para o mês inteiro pela média por dia`:""}. `:""}${per?"":"Média mensal = venda mercantil de 01/01 até ontem ÷ dias × 30,4 (loja aberta no meio do ano conta só os dias desde a primeira venda). "} Porte 1 até R$ 200 mil · Porte 2 de R$ 200 mil a R$ 450 mil · Porte 3 de R$ 450 mil a R$ 650 mil · Porte 4 acima de R$ 650 mil.</p></div>`;
   // o que o porte 4 faz diferente (sempre a rede toda)
-  h+=`<div class="card"><h2>O que as lojas porte 4 fazem diferente</h2><p class="sub" style="margin:0 0 8px">Rede toda (todas as regionais), para comparar com quem já está no topo. Participação de cada categoria na venda de cada porte.</p>
+  h+=`<div class="card"><h2>O que as lojas porte 4 fazem diferente</h2><p class="sub" style="margin:0 0 8px">Rede toda (todas as regionais)${per?`, em ${MESES_L[+per.slice(5,7)-1]}`:", no ano"}, para comparar com quem já está no topo. Participação de cada categoria na venda de cada porte.</p>
   <div class="chart">${grafMix(G)}</div>
-  <div class="tw" style="margin-top:10px"><table><thead><tr><th>Indicador (no ano)</th>${[4,3,2,1].map(p=>`<th class="n">${tag(p)}</th>`).join("")}</tr></thead><tbody>
+  <div class="tw" style="margin-top:10px"><table><thead><tr><th>Indicador (${per?MESES_L[+per.slice(5,7)-1]:"no ano"})</th>${[4,3,2,1].map(p=>`<th class="n">${tag(p)}</th>`).join("")}</tr></thead><tbody>
   <tr><td>Lojas</td>${[4,3,2,1].map(p=>`<td class="n">${G[p].n}</td>`).join("")}</tr>
   <tr><td>Móveis + estofados (% da venda)</td>${[4,3,2,1].map(p=>`<td class="n"><b>${pc(G[p].mix,0)}</b></td>`).join("")}</tr>
   <tr><td>Eletro (% da venda)</td>${[4,3,2,1].map(p=>`<td class="n">${pc(G[p].cat["02"],0)}</td>`).join("")}</tr>
@@ -202,24 +216,24 @@ function corpo(){
   <tr><td>Pacote de serviços (% da venda)</td>${[4,3,2,1].map(p=>`<td class="n">${pc(G[p].pac)}</td>`).join("")}</tr>
   <tr><td>Sorte dobrada (% da venda)</td>${[4,3,2,1].map(p=>`<td class="n">${pc(G[p].sorte)}</td>`).join("")}</tr>
   <tr><td>Garantia (% da venda)</td>${[4,3,2,1].map(p=>`<td class="n">${pc(G[p].gar)}</td>`).join("")}</tr>
-  ${rA?`<tr><td>Venda/mês: ${rA} → ${rB}</td>${[4,3,2,1].map(p=>`<td class="n">${var_(G[p].tV)}</td>`).join("")}</tr>`:""}
+  ${rA?`<tr><td>Venda${per?"":"/mês"}: ${rA} → ${rB}</td>${[4,3,2,1].map(p=>`<td class="n">${var_(G[p].tV)}</td>`).join("")}</tr>`:""}
   </tbody></table></div>${insights(G,rA,rB)}</div>`;
   // tabela de lojas
-  h+=`<div class="card"><h2>Lojas por porte</h2><p class="sub" style="margin:0 0 8px">"Falta" = quanto a loja precisa vender a mais por mês, na média, para entrar no porte de cima.${rA?` ${rA} → ${rB} compara a média mensal do começo e do fim do ano.`:""}</p>
-  <div class="tw"><table><thead><tr><th>Loja</th><th>Reg.</th><th class="n">Média/mês</th><th class="n">Melhor mês</th>${rA?`<th class="n">${rA} → ${rB}</th>`:""}<th class="n">Móv.+estof.</th><th class="n">Margem</th><th class="n">Falta p/ subir</th></tr></thead><tbody>
+  h+=`<div class="card"><h2>Lojas por porte</h2><p class="sub" style="margin:0 0 8px">"Falta" = quanto a loja precisa vender a mais por mês, na média, para entrar no porte de cima.${rA?(per?` ${rA} → ${rB} compara com o mês anterior.`:` ${rA} → ${rB} compara a média mensal do começo e do fim do ano.`):""}</p>
+  <div class="tw"><table><thead><tr><th>Loja</th><th>Reg.</th><th class="n">${per?"Venda do mês":"Média/mês"}</th>${per?"":`<th class="n">Melhor mês</th>`}${rA?`<th class="n">${rA} → ${rB}</th>`:""}<th class="n">Móv.+estof.</th><th class="n">Margem</th><th class="n">Falta p/ subir</th></tr></thead><tbody>
   ${[4,3,2,1].map(p=>{const g=cl.filter(o=>o.porte===p).sort((a,b)=>b.media-a.media);if(!g.length)return"";
-    return`<tr class="grp"><td colspan="${rA?8:7}">${tag(p)} Porte ${p} · ${FAIXA_TXT[p]} · ${g.length} ${g.length===1?"loja":"lojas"}</td></tr>`+g.map(o=>`<tr><td><b>${esc(o.cod)}</b> ${esc(o.nomeB)}</td><td>${esc(o.reg)}</td><td class="n"><b>${mil(o.media)}</b></td><td class="n">${o.melhor?mil(o.melhor.v)+` <span class="mini">(${MESES[+o.melhor.mes.slice(5,7)-1].toLowerCase()})</span>`:"—"}</td>${rA?`<td class="n">${o.tA!=null?`${mil(o.tA)} → ${mil(o.tB)} ${var_(o.tV)}`:"—"}</td>`:""}<td class="n">${pc(o.mix,0)}</td><td class="n">${pc(o.mk)}</td><td class="n">${o.porte<4?`+${milUp(o.falta)} <span class="mini">→ P${o.porte+1}</span>`:"—"}</td></tr>`).join("")}).join("")}
+    return`<tr class="grp"><td colspan="${(rA?8:7)-(per?1:0)}">${tag(p)} Porte ${p} · ${FAIXA_TXT[p]} · ${g.length} ${g.length===1?"loja":"lojas"}</td></tr>`+g.map(o=>`<tr><td><b>${esc(o.cod)}</b> ${esc(o.nomeB)}</td><td>${esc(o.reg)}</td><td class="n"><b>${mil(o.media)}</b></td>${per?"":`<td class="n">${o.melhor?mil(o.melhor.v)+` <span class="mini">(${MESES[+o.melhor.mes.slice(5,7)-1].toLowerCase()})</span>`:"—"}</td>`}${rA?`<td class="n">${o.tA!=null?`${mil(o.tA)} → ${mil(o.tB)} ${var_(o.tV)}`:"—"}</td>`:""}<td class="n">${pc(o.mix,0)}</td><td class="n">${pc(o.mk)}</td><td class="n">${o.porte<4?`+${milUp(o.falta)} <span class="mini">→ P${o.porte+1}</span>`:"—"}</td></tr>`).join("")}).join("")}
   </tbody></table></div></div>`;
   // ganhos rápidos e risco
   const rap=cl.filter(o=>o.porte<4&&o.falta<=50e3).sort((a,b)=>a.falta-b.falta);
   h+=`<div class="card"><h2>Ganhos rápidos — a menos de R$ 50 mil/mês do porte de cima</h2>${rap.length?`<div class="tw"><table><thead><tr><th>Loja</th><th>Hoje</th><th class="n">Falta/mês</th><th>Por que dá</th></tr></thead><tbody>
   ${rap.map(o=>{const lim=FAIXA[o.porte][1];let pq;
-    if(o.tA!=null&&o.tA>=lim)pq=`Vendia ${mil(o.tA)}/mês em ${o.rA}${o.tV<-0.1?`; caiu ${pc(-o.tV,0)}`:""}`;
+    if(o.tA!=null&&o.tA>=lim)pq=`Vendia ${mil(o.tA)}${per?"":"/mês"} em ${o.rA}${o.tV<-0.1?`; caiu ${pc(-o.tV,0)}`:""}`;
     else if(o.melhor&&o.melhor.v>=lim)pq=`Já fez ${mil(o.melhor.v)} em ${MESES_L[+o.melhor.mes.slice(5,7)-1]}`;
     else if(G[o.porte+1]&&o.mix>=G[o.porte+1].mix-0.02)pq=`Mix já é de porte ${o.porte+1} (${pc(o.mix,0)} em móveis + estofados)`;
     else pq=`${pc(o.mix,0)} em móveis + estofados; subir o mix é o caminho (porte ${o.porte+1}: ${pc(G[o.porte+1].mix,0)})`;
     return`<tr><td><b>${esc(o.cod)}</b> ${esc(o.nomeB)} <span class="mini">${esc(o.reg)}</span></td><td>${tag(o.porte)}</td><td class="n"><b>${milUp(o.falta)}</b></td><td>${pq}</td></tr>`}).join("")}</tbody></table></div>`:`<p class="sub">Nenhuma loja a menos de R$ 50 mil/mês do porte de cima.</p>`}</div>`;
-  const risco=cl.filter(o=>o.porte>1&&o.tB!=null&&o.tB<FAIXA[o.porte][0]).sort((a,b)=>(a.tV??0)-(b.tV??0));
+  const risco=per?[]:cl.filter(o=>o.porte>1&&o.tB!=null&&o.tB<FAIXA[o.porte][0]).sort((a,b)=>(a.tV??0)-(b.tV??0));
   if(risco.length)h+=`<div class="card"><h2>Risco de cair de porte</h2><p class="sub" style="margin:0 0 8px">Lojas cujo ritmo de ${rB} já está abaixo do piso do porte atual. Se continuar assim, a média do ano desce.</p><div class="tw"><table><thead><tr><th>Loja</th><th>Hoje</th><th class="n">Ritmo ${rB}</th><th class="n">Piso do porte</th><th class="n">Variação no ano</th></tr></thead><tbody>
   ${risco.map(o=>`<tr><td><b>${esc(o.cod)}</b> ${esc(o.nomeB)} <span class="mini">${esc(o.reg)}</span></td><td>${tag(o.porte)}</td><td class="n">${mil(o.tB)}</td><td class="n">${mil(FAIXA[o.porte][0])}</td><td class="n">${var_(o.tV)}</td></tr>`).join("")}</tbody></table></div></div>`;
   // plano
@@ -227,7 +241,7 @@ function corpo(){
   <li><b>Copiar o mix do porte 4.</b> Meta por categoria em cada loja: porte 1 chegar a ${pc(G[2].mix,0)} de móveis + estofados (nível do porte 2), porte 2 a ${pc(G[3].mix,0)} (nível do porte 3) e porte 3 a ${pc(G[4].mix,0)} (nível do porte 4). Mais vitrine e montagem para sofás, guarda-roupas, cozinhas e salas; eletro como chamariz, não como venda principal.</li>
   <li><b>Treinar com quem já faz.</b> Vendedores das lojas porte 4 (${X.cl.filter(o=>o.porte===4).map(o=>esc(o.cod+" "+o.nomeB)).join(", ")||"—"}) passam a técnica de venda de móvel e estofado para as lojas de porte 1 e 2.</li>
   <li><b>Acompanhar toda semana.</b> Ranking de % de móveis + estofados por loja junto do relatório dos líderes regionais.</li>
-  ${rA?`<li><b>Recuperar o ritmo do começo do ano.</b> Entre ${rA} e ${rB} o porte 1 variou ${sinal(G[1].tV??0)} e o porte 4 ${sinal(G[4].tV??0)}. Cada líder regional explica o que mudou nas lojas que caíram mais de 30% (equipe, estoque, ações locais).</li>`:""}
+  ${rA&&!per?`<li><b>Recuperar o ritmo do começo do ano.</b> Entre ${rA} e ${rB} o porte 1 variou ${sinal(G[1].tV??0)} e o porte 4 ${sinal(G[4].tV??0)}. Cada líder regional explica o que mudou nas lojas que caíram mais de 30% (equipe, estoque, ações locais).</li>`:""}
   <li><b>Primeiro os ganhos rápidos.</b> As lojas da lista acima precisam de pouco para subir e já mostraram que conseguem.</li></ol>
   <p class="sub" style="margin:10px 0 0">Em aberto: tamanho da loja (m²), número de vendedores e fluxo de leads não estão nestes dados e podem explicar parte da diferença entre portes.</p></div>`;
   if(fora.length)h+=`<div class="card"><h2>Fora da classificação</h2><ul style="margin:6px 0 0;padding-left:18px">${fora.map(o=>`<li><b>${esc(o.cod)}</b> ${esc(o.nomeB)} — ${esc(o.fora)} · vendeu ${mil(o.venda)} no ano</li>`).join("")}</ul></div>`;
@@ -256,7 +270,7 @@ function insights(G,rA,rB){
   L.push([G[top].mk>G[bot].mk?"bom":"",`<b>Margem:</b> ${pc(G[bot].mk)} no porte ${bot} e ${pc(G[top].mk)} no porte ${top}. ${G[top].mk>G[bot].mk?"Vender mais móvel também deixa mais lucro.":""}`]);
   const outros=t.filter(p=>p!==top),maxPac=Math.max(...outros.map(p=>G[p].pac));
   L.push(["",maxPac>=G[top].pac?`<b>Serviços não explicam o porte:</b> o porte ${top} vende ${pc(G[top].pac)} em pacote, e ${outros.filter(p=>G[p].pac>=G[top].pac).map(p=>"o porte "+p).join(" e ")} vende${outros.filter(p=>G[p].pac>=G[top].pac).length>1?"m":""} igual ou mais.`:`<b>Serviços:</b> o porte ${top} vende ${pc(G[top].pac)} em pacote contra ${pc(G[bot].pac)} no porte ${bot}.`]);
-  if(rA&&G[top].tV!=null&&G[bot].tV!=null)L.push([G[bot].tV<-0.1?"ruim":"",`<b>Ritmo no ano (${rA} → ${rB}):</b> porte ${top} ${G[top].tV>=0?"subiu":"caiu"} ${pc(Math.abs(G[top].tV),0)}; porte ${bot} ${G[bot].tV>=0?"subiu":"caiu"} ${pc(Math.abs(G[bot].tV),0)}.`]);
+  if(rA&&G[top].tV!=null&&G[bot].tV!=null)L.push([G[bot].tV<-0.1?"ruim":"",`<b>${S.per?"Contra o mês anterior":"Ritmo no ano"} (${rA} → ${rB}):</b> porte ${top} ${G[top].tV>=0?"subiu":"caiu"} ${pc(Math.abs(G[top].tV),0)}; porte ${bot} ${G[bot].tV>=0?"subiu":"caiu"} ${pc(Math.abs(G[bot].tV),0)}.`]);
   return`<ol class="ins" style="margin-top:12px">${L.map(([c,x])=>`<li class="${c}">${x}</li>`).join("")}</ol>`;
 }
 carrega();
