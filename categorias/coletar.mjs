@@ -105,6 +105,8 @@ try {
       if (x.lojas === 0) throw new Error("resposta sem lojas");
       if (Math.abs(somaCat - x.total) > Math.max(1000, Math.abs(x.total) * 0.005)) throw new Error("categorias não batem com o total");
       lidas[`${p.ini}_${p.fim}`] = { ...p, ...x, lido: new Date().toISOString() };
+      // guarda o progresso a cada quinzena: se a tentativa for cortada pelo tempo, a próxima continua daqui
+      if (!TESTE) fs.writeFileSync(process.env.BASE || "saida/base.json", JSON.stringify({ ano: ANO, partes: Object.values({ ...anterior, ...lidas }) }));
       console.log(`✅ ${p.ini}..${p.fim} lida (${x.lojas} lojas, ${Math.round((Date.now() - t0) / 1000)}s)`);   // registro público: sem valores
     } catch (e) {
       falhas++;
