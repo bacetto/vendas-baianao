@@ -1,0 +1,158 @@
+// Produtos mais vendidos por categoria e por loja, mês a mês (01/01 até ONTEM) — aba "Produtos" da página Vendas por Categoria.
+// Lê o portal Universo Baianão pela API do próprio portal (Análise Dinâmica de Produto) e grava saida/produtos.json
+// só com totais agregados por mês × categoria × produto × loja (nada de cliente, CPF, pedido ou vendedor).
+// Reaproveita os meses da última publicação (BASE_PROD): relê sempre o mês atual e o anterior (cancelamentos e ajustes)
+// e os meses lidos há mais de 7 dias. Para de ler no PRAZO (hora de Salvador); o que faltar fica com a leitura anterior.
+import { chromium } from "playwright";
+import fs from "node:fs";
+
+const BASE = "https://universobaianao.com.br";
+const { PORTAL_CPF, PORTAL_SENHA } = process.env;
+if (!PORTAL_CPF || !PORTAL_SENHA) throw new Error("Faltam os secrets PORTAL_CPF e PORTAL_SENHA");
+const PRAZO = process.env.PRAZO || "02:40";
+const TESTE = process.env.TESTE === "1";
+const ARQ_BASE = process.env.BASE_PROD || "saida/base-produtos.json";
+fs.mkdirSync("saida", { recursive: true });
+
+const agoraBA = () => new Date(Date.now() - 3 * 3600e3);
+const iso = (y, m, d) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+const ontem = (() => { const d = agoraBA(); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
+const ANO = Number(ontem.slice(0, 4));
+const passouPrazo = () => { const d = agoraBA(), [h, m] = PRAZO.split(":").map(Number); return d.getUTCHours() * 60 + d.getUTCMinutes() >= h * 60 + m && d.getUTCHours() < 12; };
+
+// meses do ano até ontem, cada um em 2 quinzenas (consultas menores = mais leves pro portal)
+const meses = [];
+for (let m = 1; m <= Number(ontem.slice(5, 7)); m++) {
+  const fimMes = new Date(Date.UTC(ANO, m, 0)).getUTCDate(), mes = iso(ANO, m, 1).slice(0, 7);
+  const partes = [];
+  for (const [a, b] of [[1, 15], [16, fimMes]]) { const ini = iso(ANO, m, a); if (ini > ontem) continue; let fim = iso(ANO, m, b); if (fim > ontem) fim = ontem; partes.push({ ini, fim }); }
+  meses.push({ mes, partes, ate: partes.at(-1).fim });
+}
+
+let anterior = { meses: {} };
+try { const b = JSON.parse(fs.readFileSync(ARQ_BASE, "utf8")); if (b.ano === ANO) anterior = b; } catch (e) {}
+const mesAtual = ontem.slice(0, 7), mesAnt = (() => { const [y, m] = mesAtual.split("-").map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`; })();
+const precisa = (m) => { const a = anterior.meses?.[m.mes]; return !a || a.ate !== m.ate || m.mes === mesAtual || m.mes === mesAnt || Date.now() - new Date(a.lido) > 7 * 864e5; };
+const fila = TESTE ? [{ mes: mesAtual, partes: [{ ini: ontem, fim: ontem }], ate: ontem }] : meses.filter(precisa).reverse();
+
+const browser = await chromium.launch({ channel: process.env.CHROME_CANAL || "chrome" });
+const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, locale: "pt-BR", timezoneId: "America/Bahia" });
+const page = await ctx.newPage();
+page.setDefaultTimeout(60000);
+
+async function login() {
+  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+  const cpf = page.getByPlaceholder(/CPF/i);
+  await cpf.click();
+  await cpf.pressSequentially(PORTAL_CPF.replace(/\D/g, ""), { delay: 60 });
+  const senha = page.locator('input[type="password"]');
+  await senha.click();
+  await senha.pressSequentially(PORTAL_SENHA, { delay: 40 });
+  await page.waitForTimeout(500);
+  await page.getByRole("button", { name: /^Entrar$/i }).click();
+  const colab = page.getByText(/^Portal do Colaborador$/i);
+  await Promise.race([
+    colab.waitFor({ timeout: 30000 }).then(() => colab.click()),
+    page.waitForURL((u) => !/\/login/.test(u.pathname), { timeout: 30000 }),
+  ]).catch(() => {});
+  await page.waitForURL((u) => !/\/login/.test(u.pathname), { timeout: 45000 }).catch(() => {});
+  await page.waitForTimeout(3000);
+  if (/\/login/.test(page.url())) throw new Error("Login no portal não passou");
+  console.log("✅ Login no portal ok");
+}
+
+// roda DENTRO da página logada; devolve só os totais (produto × loja) do período e, no teste, só nomes de grupo
+async function lerPeriodo({ ini, fim, teste }) {
+  let req;
+  self.webpackChunk_N_E.push([[Symbol()], {}, (r) => { req = r; }]);
+  let api = null;
+  try { if (req(64665)?.x1?.get) api = req(64665).x1; } catch (e) {}
+  if (!api) for (const m of Object.values(req.c || {})) { const x = m?.exports?.x1; if (x?.get && x?.post) { api = x; break; } }
+  if (!api) throw new Error("cliente de API do portal não encontrado");
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  const get = async (u) => { for (let t = 0; ; t++) { try { return await api.get(u); } catch (e) { if (t >= 4) throw e; await espera(8000 * (t + 1)); } } };
+  const limpa = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+  const numDaLoja = (txt) => { const t = limpa(txt); if (/^001\d{4}$/.test(t)) return t; const m = t.match(/(\d+)/); return m ? `001${m[1].padStart(4, "0")}` : t; };
+  const r = await get(`/analise-dinamica-produto/dados?dataInicio=${ini}&dataFim=${fim}`);
+  const linhas = r.linhas || [];
+  if (teste) {
+    const g = {}; for (const l of linhas) g[limpa(l.grupo)] = (g[limpa(l.grupo)] || 0) + 1;
+    return { n: linhas.length, grupos: g, exProduto: limpa(linhas[0]?.produto), exLoja: limpa(linhas[0]?.loja), tipos: [...new Set(linhas.map((l) => l.tipo))] };
+  }
+  const prod = {}, gl = {}, gnome = {};
+  for (const l of linhas) {
+    const gr = limpa(l.grupo), gc = (gr.match(/^(\d+)\s*-/) || [])[1] || gr || "??";
+    gnome[gc] = gr.replace(/^\d+\s*-\s*/, "");
+    const loja = numDaLoja(l.loja), v = Number(l.valorTotal) || 0, q = l.tipo === "DEVOLUCAO" ? -Math.abs(Number(l.quantidade) || 0) : Number(l.quantidade) || 0;
+    const [pc, ...pn] = limpa(l.produto).split(" - ");
+    const k = `${gc}|${pc}`;
+    const p = (prod[k] ||= { g: gc, c: pc, n: pn.join(" - ") || pc, m: limpa(l.marca), l: {} });
+    const x = (p.l[loja] ||= [0, 0]); x[0] += v; x[1] += q;
+    (gl[gc] ||= {})[loja] = ((gl[gc] ||= {})[loja] || 0) + v;
+  }
+  return { prod, gl, gnome, n: linhas.length };
+}
+async function filiais() {
+  return page.evaluate(async () => {
+    let req; self.webpackChunk_N_E.push([[Symbol()], {}, (r) => { req = r; }]);
+    let api = null; try { if (req(64665)?.x1?.get) api = req(64665).x1; } catch (e) {}
+    if (!api) for (const m of Object.values(req.c || {})) { const x = m?.exports?.x1; if (x?.get && x?.post) { api = x; break; } }
+    const out = []; for (let pg = 1; pg < 20; pg++) { const r = await api.get(`/filiais?page=${pg}`); out.push(...r.items); if (pg >= r.pagination.totalPages) break; }
+    const limpa = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+    return Object.fromEntries(out.filter((f) => /^001\d{4}$/.test(limpa(f.codigoProtheus))).map((f) => [limpa(f.codigoProtheus), { num: Number(limpa(f.codigoProtheus).slice(3)), nome: limpa(f.tradeName) || limpa(f.name), regional: limpa(f.regional) || "Sem regional" }]));
+  });
+}
+
+const r2 = (x) => Math.round(x * 100) / 100;
+const lidos = {};
+let lojas = anterior.lojas || {}, gnomes = anterior.grupos || {}, falhas = 0;
+const salvar = () => fs.writeFileSync(ARQ_BASE, JSON.stringify({ ano: ANO, lojas, grupos: gnomes, meses: { ...anterior.meses, ...lidos } }));
+try {
+  await login();
+  await page.goto(`${BASE}/portal/colaborador/bi/vendas/vendas-lojas`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => !!self.webpackChunk_N_E, null, { timeout: 90000 });
+  if (TESTE) {
+    const x = await page.evaluate(lerPeriodo, { ...fila[0].partes[0], teste: true });
+    console.log(`✅ TESTE: ${x.n} linhas · tipos ${JSON.stringify(x.tipos)} · loja ex. "${x.exLoja}" · produto ex. "${x.exProduto}"`);
+    console.log(`✅ grupos: ${JSON.stringify(Object.keys(x.grupos))}`);
+    const f = await filiais(); console.log(`✅ filiais: ${Object.keys(f).length}`);
+    process.exit(0);
+  }
+  try { lojas = { ...lojas, ...(await filiais()) }; } catch (e) { console.log("⚠️ filiais não lidas: usa as da leitura anterior"); }
+  console.log(`✅ ${fila.length} mês(es) para ler (de ${meses.length}) · até ${ontem}`);
+  for (const m of fila) {
+    if (passouPrazo()) { console.log(`⚠️ prazo das ${PRAZO}: parando, o resto fica com a leitura anterior`); break; }
+    const t0 = Date.now();
+    try {
+      const prod = {}, gl = {}; let n = 0;
+      for (const p of m.partes) {
+        const x = await page.evaluate(lerPeriodo, { ...p, teste: false });
+        n += x.n; Object.assign(gnomes, x.gnome);
+        for (const [k, a] of Object.entries(x.prod)) { const b = (prod[k] ||= { g: a.g, c: a.c, n: a.n, m: a.m, l: {} }); for (const [lj, [v, q]] of Object.entries(a.l)) { const y = (b.l[lj] ||= [0, 0]); y[0] += v; y[1] += q; } }
+        for (const [g, o] of Object.entries(x.gl)) for (const [lj, v] of Object.entries(o)) (gl[g] ||= {})[lj] = (gl[g][lj] || 0) + v;
+        await page.waitForTimeout(3000);
+      }
+      if (!n) throw new Error("mês sem linhas");
+      // produto: [grupo, código, nome, marca, {loja: [valor, qtd]}] — só lojas com movimento; produto sem venda líquida sai da lista
+      const lista = Object.values(prod).map((p) => [p.g, p.c, p.n, p.m, Object.fromEntries(Object.entries(p.l).filter(([, [v, q]]) => Math.abs(v) >= 0.01 || q).map(([lj, [v, q]]) => [lj, [r2(v), q]]))])
+        .filter((p) => Object.values(p[4]).reduce((s, [v]) => s + v, 0) > 0);
+      lidos[m.mes] = { lido: new Date().toISOString(), ate: m.ate, prods: lista, gl: Object.fromEntries(Object.entries(gl).map(([g, o]) => [g, Object.fromEntries(Object.entries(o).map(([lj, v]) => [lj, r2(v)]))])) };
+      salvar();
+      console.log(`✅ ${m.mes} lido (${n} linhas, ${lista.length} produtos, ${Math.round((Date.now() - t0) / 1000)}s)`);   // registro público: sem valores
+    } catch (e) {
+      falhas++;
+      console.log(`⚠️ ${m.mes} não lido: ${String(e.message).slice(0, 100)}`);
+      if (/login|Token|401/i.test(String(e.message))) { await login().catch(() => {}); await page.goto(`${BASE}/portal/colaborador/bi/vendas/vendas-lojas`, { waitUntil: "domcontentloaded" }).catch(() => {}); }
+    }
+  }
+} finally {
+  await browser.close();
+}
+
+const todos = { ...anterior.meses, ...lidos };
+const faltam = meses.filter((m) => !todos[m.mes]).map((m) => m.mes);
+if (!Object.keys(lidos).length) throw new Error("nenhum mês lido do portal");
+if (faltam.length) throw new Error(`mês(es) sem dados: ${faltam.join(", ")}`);
+const out = { geradoEm: new Date().toISOString(), ano: ANO, ate: ontem, lojas, grupos: gnomes, meses: Object.fromEntries(meses.map((m) => [m.mes, todos[m.mes]])) };
+fs.writeFileSync("saida/produtos.json", JSON.stringify(out));
+console.log(`✅ produtos.json: ${meses.length} meses (${Object.keys(lidos).length} lidos agora, ${falhas} falha(s)) · ${(fs.statSync("saida/produtos.json").size / 1048576).toFixed(1)} MB`);
