@@ -55,8 +55,7 @@ export async function detalheLojas(alvoMs, dia) {
 export async function leadsLojas(alvoMs, dia) {
   const { em, D } = await painelEm(alvoMs, dia), h = D.periodos.hoje, contatos = {}, abertas = {};
   for (const l of D.leads?.hoje?.porLoja || []) if (l.num) contatos[l.num] = (contatos[l.num] || 0) + (Number(l.contatos) || 0);
-  // 01/12: sem meta cadastrada ainda (começo do mês), considera todas as lojas do resumo
-  const semMeta = !(h.resumo?.lojas || []).some((l) => (l.meta || 0) > 0);
-  for (const l of h.resumo?.lojas || []) { const lj = D.lojas?.[l.cod]; if (lj && /^R[1-4]$/.test(lj.regional) && (semMeta || (l.meta || 0) > 0)) abertas[lj.num] = { reg: lj.regional, nome: lj.nome || `Loja ${lj.num}` }; }
+  // 01/12 (Gabriel): meta não importa — entram todas as lojas dos regionais R1–R4
+  for (const l of h.resumo?.lojas || []) { const lj = D.lojas?.[l.cod]; if (lj && /^R[1-4]$/.test(lj.regional)) abertas[lj.num] = { reg: lj.regional, nome: lj.nome || `Loja ${lj.num}` }; }
   return { em, contatos, abertas };
 }

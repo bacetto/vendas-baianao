@@ -106,9 +106,8 @@ export async function abrirPortal() {
     lojasHoje: async () => {
       const d = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
       const r = await chamar("get", `/vendas-lojas/resumo?dataInicio=${d}&dataFim=${d}`);
-      // 01/12: no começo do mês o portal ainda não tem a meta das lojas (meta 0 em todas) -> sem meta nenhuma, usa todas as lojas do resumo
-      const todas = r?.porLoja || [], comMeta = todas.filter((l) => (l.mercantil?.meta || 0) > 0);
-      const ls = (comMeta.length ? comMeta : todas)
+      // 01/12 (Gabriel): meta não importa — entram TODAS as lojas do resumo (vendeu ou não vendeu o limite do dia)
+      const ls = (r?.porLoja || [])
         .map((l) => ({ num: Number(String(l.filial || l.loja || "").replace(/\D/g, "").slice(-4)) || 0, regional: l.regional, venda: Number(l.mercantil?.venda) || 0 }))
         .filter((l) => l.num > 0);
       return ls;
