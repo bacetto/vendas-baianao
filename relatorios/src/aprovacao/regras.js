@@ -141,8 +141,8 @@ export function projetar(item, base) {
 // Se mais alguém puder aprovar (Gerentes, Regionais, Compras...) ou o portal não disser quem aprova: fica fora (nem avisa).
 export function soEdnilson(item) {
   if (item?.decision?.canDecide === false) return false;
-  const gs = item?.evaluation?.approverGroups;
-  if (!Array.isArray(gs) || !gs.length) return false;
+  // 01/12: o portal às vezes manda o pedido SEM a lista de aprovadores (ex.: "nível 1: margem ainda não disponível pra avaliar")
+  // e o robô ignorava (ex.: #036296, 24%). Acima de 20% só o Ed aprova de qualquer jeito -> entra mesmo sem a lista.
   // 28/11 (Gabriel): desconto ATÉ 20% é sempre do regional/gerente -> NUNCA entra no robô (nem aprova, nem avisa),
   // mesmo que o portal mande só pro Ed. Só entra desconto ACIMA de 20% (com 2 casas, igual ao aviso).
   // 25/11: acima de 20% passa do limite de gerente (10%) e regional (20%) -> só o Ed pode aprovar (entra), mesmo com eles na lista.
