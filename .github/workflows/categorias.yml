@@ -97,15 +97,51 @@ jobs:
           done
           exit 1
 
+      # Produtos mais vendidos (aba Produtos): separado das categorias — se falhar, as categorias saem mesmo assim
+      # e a aba segue com a leitura anterior dos produtos.
+      - name: Ler os produtos (até 3 tentativas, só o que faltar)
+        id: prod
+        if: steps.vez.outputs.seguir == '1' && github.event.inputs.teste != '1'
+        continue-on-error: true
+        env:
+          PORTAL_CPF: ${{ secrets.PORTAL_CPF }}
+          PORTAL_SENHA: ${{ secrets.PORTAL_SENHA }}
+          PRAZO: "02:40"
+        run: |
+          node categorias/abrir.mjs saida/base-produtos.json produtos
+          for t in 1 2 3; do
+            rm -f saida/produtos.json
+            timeout 3000 node categorias/produtos.mjs 2>&1 | grep --line-buffered -E '^(✅|⚠️|❌)' | sed -u -E 's/^(.{160}).*/\1/' || true
+            [ -s saida/produtos.json ] && exit 0
+            echo "⚠️ leitura dos produtos incompleta (tentativa $t)"
+            H=$((10#$(TZ=America/Bahia date +%H)*60 + 10#$(TZ=America/Bahia date +%M)))
+            [ "$H" -ge 150 ] && [ "$H" -lt 720 ] && { echo "passou das 02:30 — para aqui para não encostar na carga das 03h"; exit 1; }
+            sleep 60
+          done
+          exit 1
+
       - name: Conferir e publicar
         if: steps.vez.outputs.seguir == '1' && github.event.inputs.teste != '1'
         run: |
           set -e
-          node categorias/verificar.mjs saida/categorias.json
-          rm -rf pub && mkdir pub && node painel/cifrar.js saida/categorias.json pub/categorias.enc
+          rm -rf pub && mkdir pub
+          if [ -s saida/produtos.json ] && node categorias/verificar.mjs saida/categorias.json - saida/produtos.json; then
+            node painel/cifrar.js saida/produtos.json pub/produtos.enc; echo "✅ produtos novos"
+          else
+            node categorias/verificar.mjs saida/categorias.json
+            curl -sfL "https://raw.githubusercontent.com/${REPO}/categorias/produtos.enc" -o pub/produtos.enc && echo "⚠️ produtos: mantém a leitura anterior" || { rm -f pub/produtos.enc; echo "⚠️ produtos ainda sem leitura"; }
+          fi
+          node painel/cifrar.js saida/categorias.json pub/categorias.enc
           cd pub && git init -q -b categorias && git config user.name "bacetto" && git config user.email "bacetto@users.noreply.github.com" \
-            && git add categorias.enc && git commit -qm "categorias $(TZ=America/Bahia date +%F)" \
+            && git add -A && git commit -qm "categorias $(TZ=America/Bahia date +%F)" \
             && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}" categorias && echo "✅ vendas por categoria publicadas"
+
+      - name: Produtos falharam → avisar no WhatsApp (as categorias saíram; a aba Produtos segue com a leitura anterior)
+        if: steps.prod.outcome == 'failure' && github.event.inputs.teste != '1'
+        run: |
+          OCUP=$(gh run list -R "$REPO" -w relatorios.yml -L 10 --json status --jq '[.[]|select(.status!="completed")]|length')
+          [ "$OCUP" = "0" ] || { echo "Relatório em andamento; sem aviso"; exit 0; }
+          gh workflow run relatorios.yml -R "$REPO" --ref main -f acao=alerta -f texto="⚠️ *Vendas por Categoria*: a aba Produtos não atualizou hoje (as categorias atualizaram; os produtos seguem com a leitura anterior). Veja: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" && echo "aviso pedido"
 
       - name: Falhou → avisar no WhatsApp (só na última tentativa da noite ou se rodou à mão)
         if: failure() && github.event.inputs.teste != '1'

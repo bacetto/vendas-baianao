@@ -1,10 +1,11 @@
 // Confere os dados e se a página abre com eles (desktop e celular, rede e cada regional), sem erro de JavaScript.
-// Uso: node categorias/verificar.mjs saida/categorias.json [print.png]
+// Uso: node categorias/verificar.mjs saida/categorias.json [print.png] [saida/produtos.json]
 import { chromium } from "playwright";
 import fs from "node:fs";
 import path from "node:path";
 
-const [, , ARQ, PRINT] = process.argv;
+const [, , ARQ, PRINT0, ARQP] = process.argv;
+const PRINT = PRINT0 && PRINT0 !== "-" ? PRINT0 : "";
 const dados = fs.readFileSync(ARQ, "utf8"), j = JSON.parse(dados), erros = [];
 // dados: quinzenas contínuas de 01/01 até ontem, totais positivos e categorias somando o total
 const ontem = new Date(Date.now() - 27 * 3600e3).toISOString().slice(0, 10);
@@ -17,8 +18,16 @@ for (const p of ps) {
   if (!(p.total > 0)) erros.push(`${p.ini}: total zerado`);
   if (Math.abs(soma - p.total) > Math.max(1000, p.total * 0.005)) erros.push(`${p.ini}: regionais não batem com o total`);
 }
+// produtos: todos os meses do ano até ontem, com produtos e totais por loja
+let prodTxt = "";
+if (ARQP) {
+  prodTxt = fs.readFileSync(ARQP, "utf8"); const q = JSON.parse(prodTxt);
+  if (q.ate !== j.ate) erros.push(`produtos até ${q.ate}, categorias até ${j.ate}`);
+  const esperados = [...new Set(ps.map((p) => p.mes))];
+  for (const m of esperados) { const x = q.meses[m]; if (!x || !x.prods?.length) erros.push(`produtos de ${m} vazios`); }
+}
 const html = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), "index.html"), "utf8")
-  .replace("<script>", `<script>window.__CAT__=${dados.replace(/</g, "\\u003c")};</script><script>`);
+  .replace("<script>", `<script>window.__CAT__=${dados.replace(/</g, "\\u003c")};${prodTxt ? `window.__PROD__=${prodTxt.replace(/</g, "\\u003c")};` : ""}</script><script>`);
 const browser = await chromium.launch({ channel: process.env.CHROME_CANAL || "chrome" });
 try {
   for (const vp of [{ width: 1366, height: 900 }, { width: 390, height: 840 }]) {
@@ -34,6 +43,23 @@ try {
       if (PRINT && vp.width > 1000 && r === "") await page.screenshot({ path: PRINT, fullPage: true });
     }
     await page.click(".leg button:last-child");
+    if (prodTxt) {
+      await page.click('.filtros button[data-r=""]');
+      await page.click('.tabs button[data-a="prod"]');
+      const linhas = async () => page.$$eval("main#m tbody tr", (x) => x.length);
+      const ruim = async (o) => { const t = await page.$eval("main#m", (x) => x.innerText); if (/NaN|undefined|Infinity/.test(t)) erros.push(`produtos (${o}) com número inválido`); };
+      if ((await linhas()) < 10) erros.push("aba produtos sem ranking");
+      await ruim("ano");
+      await page.click("tr.cl"); if (!(await page.$("tr.det"))) erros.push("detalhe por loja não abriu"); await ruim("detalhe");
+      if (PRINT && vp.width > 1000) await page.screenshot({ path: PRINT.replace(".png", "-prod.png"), fullPage: true });
+      const ms = await page.$$eval("#sMes option", (x) => x.map((o) => o.value).filter(Boolean));
+      await page.selectOption("#sMes", ms.at(-1)); if ((await linhas()) < 5) erros.push("produtos do mês vazios"); await ruim("mês");
+      const nc = (await page.$$(".cats button")).length; for (let i = 1; i <= nc; i++) { await page.click(`.cats button:nth-child(${i})`); await ruim("categoria"); }
+      const ls = await page.$$eval("#sLoja option", (x) => x.map((o) => o.value).filter(Boolean));
+      if (ls.length) { await page.selectOption("#sLoja", ls[0]); await ruim("loja"); }
+      await page.click('.filtros button[data-r="R2"]'); await ruim("regional");
+      await page.click('.tabs button[data-a="cat"]');
+    }
     if (PRINT && vp.width < 1000) await page.screenshot({ path: PRINT.replace(".png", "-cel.png"), fullPage: true });
     await page.close();
   }
