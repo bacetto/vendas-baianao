@@ -170,7 +170,9 @@ function calcula(){
     if(!o.fora){o.porte=porteDe(o.media);o.falta=o.porte<4?FAIXA[o.porte][1]-o.media:0;}
     return o;
   });
-  const cl=lojas.filter(o=>!o.fora),fora=lojas.filter(o=>o.fora&&o.venda>1000);
+  // regional escolhido: tudo (grupos, gráfico, comparações) só com as lojas dele
+  const doReg=o=>!S.reg||o.reg===S.reg;
+  const cl=lojas.filter(o=>!o.fora&&doReg(o)),fora=lojas.filter(o=>o.fora&&o.venda>1000&&doReg(o));
   const grupo=p=>{const g=cl.filter(o=>o.porte===p),V=g.reduce((s,o)=>s+o.venda,0),sum=f=>g.reduce((s,o)=>s+f(o),0);
     const cat={};for(const c of ORDEM_CAT)cat[c]=V?sum(o=>o.cat[c])/V:0;
     const tA=sum(o=>o.tA||0),tB=sum(o=>o.tB||0);
@@ -203,27 +205,28 @@ function corpo(){
   const cl=X.cl.filter(ver),fora=X.fora.filter(ver),alvo=S.reg?REGS.find(r=>r[0]===S.reg)[1]:"A rede";
   const cnt=p=>cl.filter(o=>o.porte===p).length;
   const maior=Object.values(G).filter(g=>g.n).sort((a,b)=>b.n-a.n)[0];
-  let h=`<div class="grid">${[4,3,2,1].map(p=>{const g=cl.filter(o=>o.porte===p);const m=g.length?g.reduce((s,o)=>s+o.media,0)/g.length:0;
+  const temP=[1,2,3,4].filter(p=>G[p].n),topo=temP[temP.length-1]||4,base=temP[0]||1,ondeTxt=S.reg?"No "+alvo:"Na rede";
+  let h=`<div class="grid">${[1,2,3,4].map(p=>{const g=cl.filter(o=>o.porte===p);const m=g.length?g.reduce((s,o)=>s+o.media,0)/g.length:0;
     return`<div class="kpi"><span class="sub">${tag(p)} Porte ${p} · ${FAIXA_TXT[p]}</span><b>${g.length} ${g.length===1?"loja":"lojas"}</b><span class="sub">${g.length?"média de "+mil(m)+" por mês":"nenhuma loja"}</span></div>`}).join("")}</div>`;
-  h+=`<div class="card"><h2>Resumo</h2><p class="lead">${alvo==="A rede"?"Das":"Em "+esc(alvo)+", das"} ${cl.length} lojas classificadas, ${cnt(4)} ${cnt(4)===1?"é":"são"} porte 4 e ${cnt(1)} ${cnt(1)===1?"é":"são"} porte 1. Na rede, o que separa as maiores das menores é o mix: o porte 4 vende <b>${pc(G[4].mix,0)}</b> em móveis + estofados e o porte 1, <b>${pc(G[1].mix,0)}</b>.</p>
+  h+=`<div class="card"><h2>Resumo</h2><p class="lead">${alvo==="A rede"?"Das":"Em "+esc(alvo)+", das"} ${cl.length} lojas classificadas, ${cnt(1)} ${cnt(1)===1?"é":"são"} porte 1 e ${cnt(4)} ${cnt(4)===1?"é":"são"} porte 4. ${topo!==base?`${ondeTxt}, o que separa as maiores das menores é o mix: o porte ${topo} vende <b>${pc(G[topo].mix,0)}</b> em móveis + estofados e o porte ${base}, <b>${pc(G[base].mix,0)}</b>.`:""}</p>
   <p class="sub" style="margin:0">${per?`Venda de ${MESES_L[+per.slice(5,7)-1]}${X.parcial?` até o dia ${X.diasPer}, projetada para o mês inteiro pela média por dia`:""}. `:""}${per?"":"Média mensal = venda mercantil de 01/01 até ontem ÷ dias × 30,4 (loja aberta no meio do ano conta só os dias desde a primeira venda). "} Porte 1 até R$ 200 mil · Porte 2 de R$ 200 mil a R$ 450 mil · Porte 3 de R$ 450 mil a R$ 650 mil · Porte 4 acima de R$ 650 mil.</p></div>`;
-  // o que o porte 4 faz diferente (sempre a rede toda)
-  h+=`<div class="card"><h2>O que as lojas porte 4 fazem diferente</h2><p class="sub" style="margin:0 0 8px">Rede toda (todas as regionais)${per?`, em ${MESES_L[+per.slice(5,7)-1]}`:", no ano"}, para comparar com quem já está no topo. Participação de cada categoria na venda de cada porte.</p>
+  // o que o maior porte faz diferente (da rede ou só do regional escolhido)
+  h+=`<div class="card"><h2>O que as lojas porte ${topo} fazem diferente</h2><p class="sub" style="margin:0 0 8px">${S.reg?esc(alvo)+" (só as lojas deste regional)":"Rede toda (todas as regionais)"}${per?`, em ${MESES_L[+per.slice(5,7)-1]}`:", no ano"}, para comparar com quem já está no topo. Participação de cada categoria na venda de cada porte.</p>
   <div class="chart">${grafMix(G)}</div>
-  <div class="tw" style="margin-top:10px"><table><thead><tr><th>Indicador (${per?MESES_L[+per.slice(5,7)-1]:"no ano"})</th>${[4,3,2,1].map(p=>`<th class="n">${tag(p)}</th>`).join("")}</tr></thead><tbody>
-  <tr><td>Lojas</td>${[4,3,2,1].map(p=>`<td class="n">${G[p].n}</td>`).join("")}</tr>
-  <tr><td>Móveis + estofados (% da venda)</td>${[4,3,2,1].map(p=>`<td class="n"><b>${pc(G[p].mix,0)}</b></td>`).join("")}</tr>
-  <tr><td>Eletro (% da venda)</td>${[4,3,2,1].map(p=>`<td class="n">${pc(G[p].cat["02"],0)}</td>`).join("")}</tr>
-  <tr><td>Margem (lucro sobre o custo)</td>${[4,3,2,1].map(p=>`<td class="n">${pc(G[p].mk)}</td>`).join("")}</tr>
-  <tr><td>Pacote de serviços (% da venda)</td>${[4,3,2,1].map(p=>`<td class="n">${pc(G[p].pac)}</td>`).join("")}</tr>
-  <tr><td>Sorte dobrada (% da venda)</td>${[4,3,2,1].map(p=>`<td class="n">${pc(G[p].sorte)}</td>`).join("")}</tr>
-  <tr><td>Garantia (% da venda)</td>${[4,3,2,1].map(p=>`<td class="n">${pc(G[p].gar)}</td>`).join("")}</tr>
-  ${rA?`<tr><td>Venda${per?"":"/mês"}: ${rA} → ${rB}</td>${[4,3,2,1].map(p=>`<td class="n">${var_(G[p].tV)}</td>`).join("")}</tr>`:""}
+  <div class="tw" style="margin-top:10px"><table><thead><tr><th>Indicador (${per?MESES_L[+per.slice(5,7)-1]:"no ano"})</th>${[1,2,3,4].map(p=>`<th class="n">${tag(p)}</th>`).join("")}</tr></thead><tbody>
+  <tr><td>Lojas</td>${[1,2,3,4].map(p=>`<td class="n">${G[p].n}</td>`).join("")}</tr>
+  <tr><td>Móveis + estofados (% da venda)</td>${[1,2,3,4].map(p=>`<td class="n"><b>${pc(G[p].mix,0)}</b></td>`).join("")}</tr>
+  <tr><td>Eletro (% da venda)</td>${[1,2,3,4].map(p=>`<td class="n">${pc(G[p].cat["02"],0)}</td>`).join("")}</tr>
+  <tr><td>Margem (lucro sobre o custo)</td>${[1,2,3,4].map(p=>`<td class="n">${pc(G[p].mk)}</td>`).join("")}</tr>
+  <tr><td>Pacote de serviços (% da venda)</td>${[1,2,3,4].map(p=>`<td class="n">${pc(G[p].pac)}</td>`).join("")}</tr>
+  <tr><td>Sorte dobrada (% da venda)</td>${[1,2,3,4].map(p=>`<td class="n">${pc(G[p].sorte)}</td>`).join("")}</tr>
+  <tr><td>Garantia (% da venda)</td>${[1,2,3,4].map(p=>`<td class="n">${pc(G[p].gar)}</td>`).join("")}</tr>
+  ${rA?`<tr><td>Venda${per?"":"/mês"}: ${rA} → ${rB}</td>${[1,2,3,4].map(p=>`<td class="n">${var_(G[p].tV)}</td>`).join("")}</tr>`:""}
   </tbody></table></div>${insights(G,rA,rB)}</div>`;
   // tabela de lojas
   h+=`<div class="card"><h2>Lojas por porte</h2><p class="sub" style="margin:0 0 8px">"Falta" = quanto a loja precisa vender a mais por mês, na média, para entrar no porte de cima.${rA?(per?` ${rA} → ${rB} compara com o mês anterior.`:` ${rA} → ${rB} compara a média mensal do começo e do fim do ano.`):""}</p>
   <div class="tw"><table><thead><tr><th>Loja</th><th>Reg.</th><th class="n">${per?"Venda do mês":"Média/mês"}</th>${per?"":`<th class="n">Melhor mês</th>`}${rA?`<th class="n">${rA} → ${rB}</th>`:""}<th class="n">Móv.+estof.</th><th class="n">Margem</th><th class="n">Falta p/ subir</th></tr></thead><tbody>
-  ${[4,3,2,1].map(p=>{const g=cl.filter(o=>o.porte===p).sort((a,b)=>b.media-a.media);if(!g.length)return"";
+  ${[1,2,3,4].map(p=>{const g=cl.filter(o=>o.porte===p).sort((a,b)=>b.media-a.media);if(!g.length)return"";
     return`<tr class="grp"><td colspan="${(rA?8:7)-(per?1:0)}">${tag(p)} Porte ${p} · ${FAIXA_TXT[p]} · ${g.length} ${g.length===1?"loja":"lojas"}</td></tr>`+g.map(o=>`<tr><td><b>${esc(o.cod)}</b> ${esc(o.nomeB)}</td><td>${esc(o.reg)}</td><td class="n"><b>${mil(o.media)}</b></td>${per?"":`<td class="n">${o.melhor?mil(o.melhor.v)+` <span class="mini">(${MESES[+o.melhor.mes.slice(5,7)-1].toLowerCase()})</span>`:"—"}</td>`}${rA?`<td class="n">${o.tA!=null?`${mil(o.tA)} → ${mil(o.tB)} ${var_(o.tV)}`:"—"}</td>`:""}<td class="n">${pc(o.mix,0)}</td><td class="n">${pc(o.mk)}</td><td class="n">${o.porte<4?`+${milUp(o.falta)} <span class="mini">→ P${o.porte+1}</span>`:"—"}</td></tr>`).join("")}).join("")}
   </tbody></table></div></div>`;
   // ganhos rápidos e risco
@@ -240,10 +243,10 @@ function corpo(){
   ${risco.map(o=>`<tr><td><b>${esc(o.cod)}</b> ${esc(o.nomeB)} <span class="mini">${esc(o.reg)}</span></td><td>${tag(o.porte)}</td><td class="n">${mil(o.tB)}</td><td class="n">${mil(FAIXA[o.porte][0])}</td><td class="n">${var_(o.tV)}</td></tr>`).join("")}</tbody></table></div></div>`;
   // plano
   h+=`<div class="card"><h2>Plano para subir cada loja 1 porte</h2><ol class="ins">
-  <li><b>Copiar o mix do porte 4.</b> Meta por categoria em cada loja: porte 1 chegar a ${pc(G[2].mix,0)} de móveis + estofados (nível do porte 2), porte 2 a ${pc(G[3].mix,0)} (nível do porte 3) e porte 3 a ${pc(G[4].mix,0)} (nível do porte 4). Mais vitrine e montagem para sofás, guarda-roupas, cozinhas e salas; eletro como chamariz, não como venda principal.</li>
-  <li><b>Treinar com quem já faz.</b> Vendedores das lojas porte 4 (${X.cl.filter(o=>o.porte===4).map(o=>esc(o.cod+" "+o.nomeB)).join(", ")||"—"}) passam a técnica de venda de móvel e estofado para as lojas de porte 1 e 2.</li>
+  <li><b>Copiar o mix do porte ${topo}.</b> Meta por categoria em cada loja: ${[1,2,3].filter(p=>G[p].n&&G[p+1].n).map(p=>`porte ${p} chegar a ${pc(G[p+1].mix,0)} de móveis + estofados (nível do porte ${p+1})`).join(", ")||"manter o mix atual"}. Mais vitrine e montagem para sofás, guarda-roupas, cozinhas e salas; eletro como chamariz, não como venda principal.</li>
+  <li><b>Treinar com quem já faz.</b> Vendedores das lojas porte ${topo} (${X.cl.filter(o=>o.porte===topo).map(o=>esc(o.cod+" "+o.nomeB)).join(", ")||"—"}) passam a técnica de venda de móvel e estofado para as lojas de porte 1 e 2.</li>
   <li><b>Acompanhar toda semana.</b> Ranking de % de móveis + estofados por loja junto do relatório dos líderes regionais.</li>
-  ${rA&&!per?`<li><b>Recuperar o ritmo do começo do ano.</b> Entre ${rA} e ${rB} o porte 1 variou ${sinal(G[1].tV??0)} e o porte 4 ${sinal(G[4].tV??0)}. Cada líder regional explica o que mudou nas lojas que caíram mais de 30% (equipe, estoque, ações locais).</li>`:""}
+  ${rA&&!per&&topo!==base?`<li><b>Recuperar o ritmo do começo do ano.</b> Entre ${rA} e ${rB} o porte ${base} variou ${sinal(G[base].tV??0)} e o porte ${topo} ${sinal(G[topo].tV??0)}. Cada líder regional explica o que mudou nas lojas que caíram mais de 30% (equipe, estoque, ações locais).</li>`:""}
   <li><b>Primeiro os ganhos rápidos.</b> As lojas da lista acima precisam de pouco para subir e já mostraram que conseguem.</li></ol>
   <p class="sub" style="margin:10px 0 0">Em aberto: tamanho da loja (m²), número de vendedores e fluxo de leads não estão nestes dados e podem explicar parte da diferença entre portes.</p></div>`;
   if(fora.length)h+=`<div class="card"><h2>Fora da classificação</h2><ul style="margin:6px 0 0;padding-left:18px">${fora.map(o=>`<li><b>${esc(o.cod)}</b> ${esc(o.nomeB)} — ${esc(o.fora)} · vendeu ${mil(o.venda)} no ano</li>`).join("")}</ul></div>`;
@@ -255,7 +258,7 @@ function grafMix(G){
   let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Mix de categorias por porte">`;
   ORDEM_CAT.forEach((c,i)=>{g+=`<rect x="${L+i*120}" y="8" width="11" height="11" rx="2" fill="${COR[c]}" fill-opacity="${c==="05"||c==="04"?1:.35}"/><text x="${L+i*120+16}" y="18" font-size="12" fill="#687087">${esc(D.nomes[c]||c)}</text>`});
   g+=`<text x="${W-R+14}" y="${T-6}" font-size="11" fill="#00388a" font-weight="600">Móv. + estof.</text>`;
-  [4,3,2,1].forEach((p,i)=>{const y=T+i*(bh+gap),gr=G[p];let a=0;const tot=ORDEM_CAT.reduce((s,c)=>s+gr.cat[c],0)||1;
+  [1,2,3,4].forEach((p,i)=>{const y=T+i*(bh+gap),gr=G[p];let a=0;const tot=ORDEM_CAT.reduce((s,c)=>s+gr.cat[c],0)||1;
     g+=`<text x="${L-10}" y="${y+bh/2+5}" text-anchor="end" font-size="13" font-weight="700" fill="#12172b">Porte ${p}</text>`;
     if(!gr.n){g+=`<text x="${L}" y="${y+bh/2+5}" font-size="12" fill="#687087">sem lojas</text>`;return}
     for(const c of ORDEM_CAT){const w=gr.cat[c]/tot*pw,x=L+a/tot*pw;a+=gr.cat[c];if(w<=0)continue;
@@ -265,7 +268,7 @@ function grafMix(G){
   return g+`</svg>`;
 }
 function insights(G,rA,rB){
-  const L=[],t=[4,3,2,1].filter(p=>G[p].n),top=t[0],bot=t[t.length-1];
+  const L=[],t=[1,2,3,4].filter(p=>G[p].n),top=t[t.length-1],bot=t[0];
   if(top===bot)return"";
   L.push(["bom",`<b>Mix:</b> móveis + estofados são ${pc(G[top].mix,0)} da venda no porte ${top} contra ${pc(G[bot].mix,0)} no porte ${bot}. Estofado sozinho é ${pc(G[top].cat["04"],0)} no porte ${top} e ${pc(G[bot].cat["04"],0)} no porte ${bot}.`]);
   L.push(["",`<b>Eletro:</b> ${pc(G[top].cat["02"],0)} da venda no porte ${top} e ${pc(G[bot].cat["02"],0)} no porte ${bot}. Quanto mais a loja depende de eletro, menor o porte.`]);
