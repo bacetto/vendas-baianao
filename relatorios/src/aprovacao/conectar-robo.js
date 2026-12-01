@@ -2,6 +2,7 @@
 // O WhatsApp derruba o pedido de pareamento a cada ~2,5 min; aqui ele é refeito sozinho com o MESMO código,
 // então a pessoa pode digitar a qualquer momento dentro da janela (padrão 10 min).
 import makeWASocket, { useMultiFileAuthState, fetchLatestBaileysVersion, Browsers, DisconnectReason } from "@whiskeysockets/baileys";
+import { versaoWA } from "../versao-wa.js";
 import pino from "pino";
 import fs from "node:fs";
 
@@ -12,7 +13,7 @@ const JANELA = Number(process.env.CONECTAR_MS || 600000);
 if (CODIGO.length !== 8) { console.log("❌ CODIGO_PAREAR precisa ter 8 letras/números"); process.exit(1); }
 
 const fim = Date.now() + JANELA;
-const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+const version = await versaoWA();
 
 async function tentar() {
   fs.rmSync(PASTA, { recursive: true, force: true });

@@ -1,6 +1,7 @@
 // WhatsApp do robô de descontos: aparelho conectado PRÓPRIO (pasta sessao-aprov), separado do dos relatórios,
 // pra os dois poderem rodar ao mesmo tempo. Conexão de longa duração: reconecta sozinho e reenvia o que ficou na fila.
 import makeWASocket, { useMultiFileAuthState, fetchLatestBaileysVersion, Browsers, DisconnectReason, jidNormalizedUser } from "@whiskeysockets/baileys";
+import { versaoWA } from "../versao-wa.js";
 import pino from "pino";
 
 for (const k of ["log", "info", "warn"]) {
@@ -13,7 +14,7 @@ const so = (j) => String(j || "").split("@")[0].split(":")[0];
 export async function zap({ pasta = "sessao-aprov", onTexto } = {}) {
   const { state, saveCreds } = await useMultiFileAuthState(pasta);
   if (!state.creds.registered) throw new Error("WhatsApp do robô ainda não foi conectado (ação conectar-whatsapp-robo)");
-  const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+  const version = await versaoWA();
   const fila = [], meus = new Set();
   let sock = null, aberto = false, fim = false, primeiro;
   const pronto = new Promise((r) => (primeiro = r));

@@ -1,5 +1,6 @@
 // Conexão com o WhatsApp (aparelho conectado ao número de trabalho)
 import makeWASocket, { useMultiFileAuthState, fetchLatestBaileysVersion, Browsers, DisconnectReason } from "@whiskeysockets/baileys";
+import { versaoWA } from "./versao-wa.js";
 import pino from "pino";
 import fs from "node:fs";
 
@@ -18,7 +19,7 @@ export const NUMERO = (process.env.WHATS_NUMERO || "5571981053362").replace(/\D/
 export async function conectar({ parear = false, timeoutMs = 120000 } = {}) {
   const { state, saveCreds } = await useMultiFileAuthState(SESSAO);
   if (!state.creds.registered && !parear) throw new Error("WhatsApp ainda não foi conectado. Rode a ação 'Conectar WhatsApp' primeiro.");
-  const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+  const version = await versaoWA();
 
   return new Promise((resolve, reject) => {
     let pedido = false;
