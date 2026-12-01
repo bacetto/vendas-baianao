@@ -12,6 +12,7 @@ on:
   schedule:
     - cron: "0 4 * * *"     # 01:00 de Salvador
     - cron: "40 4 * * *"    # 01:40 (reserva: só roda se a da 01:00 não publicou)
+    - cron: "20 10 * * *"   # 07:20: só os produtos do mês atual e anterior, da base da coleta (NÃO consulta o portal)
   workflow_dispatch:
     inputs:
       agenda:
@@ -20,6 +21,10 @@ on:
         default: ""
       teste:
         description: "1 = só testa o login e 1 consulta de ontem (não publica)"
+        required: false
+        default: ""
+      produtos:
+        description: "1 = só atualiza os produtos do mês atual e anterior pela base da coleta (não consulta o portal)"
         required: false
         default: ""
 
@@ -44,6 +49,9 @@ jobs:
         id: vez
         run: |
           [ -n "$SENHA" ] || { echo "Falta o secret PAINEL_SENHA"; exit 1; }
+          if [ "${{ github.event.schedule }}" = "20 10 * * *" ] || [ "${{ github.event.inputs.produtos }}" = "1" ]; then
+            echo "modo=prod" >> "$GITHUB_OUTPUT"; echo "seguir=1" >> "$GITHUB_OUTPUT"; echo "só produtos, da base da coleta"; exit 0
+          fi
           if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.agenda }}" = "1" ]; then
             ULT=$(gh api "repos/$REPO/commits/categorias" --jq .commit.committer.date 2>/dev/null || echo "")
             if [ -n "$ULT" ] && [ "$(TZ=America/Bahia date -d "$ULT" +%F)" = "$(TZ=America/Bahia date +%F)" ]; then echo "Vendas por categoria de hoje já publicada"; echo "seguir=0" >> "$GITHUB_OUTPUT"; exit 0; fi
@@ -51,7 +59,7 @@ jobs:
           echo "seguir=1" >> "$GITHUB_OUTPUT"
 
       - name: Esperar a Análise de Vendas e os relatórios terminarem (não usa o portal junto)
-        if: steps.vez.outputs.seguir == '1' && github.event.inputs.teste != '1'
+        if: steps.vez.outputs.seguir == '1' && github.event.inputs.teste != '1' && steps.vez.outputs.modo != 'prod'
         run: |
           for i in $(seq 1 40); do
             N=$(gh run list -R "$REPO" -w analise.yml -L 5 --json status --jq '[.[]|select(.status!="completed")]|length' 2>/dev/null || echo 0)
@@ -86,6 +94,7 @@ jobs:
           PORTAL_SENHA: ${{ secrets.PORTAL_SENHA }}
           PRAZO: "02:40"
         run: |
+          if [ "${{ steps.vez.outputs.modo }}" = "prod" ]; then node categorias/abrir.mjs saida/categorias.json categorias completo; [ -s saida/categorias.json ] && exit 0 || exit 1; fi
           node categorias/abrir.mjs saida/base.json
           for t in 1 2 3; do
             rm -f saida/categorias.json
@@ -108,6 +117,7 @@ jobs:
           PORTAL_CPF: ${{ secrets.PORTAL_CPF }}
           PORTAL_SENHA: ${{ secrets.PORTAL_SENHA }}
           PRAZO: "02:40"
+          MAX_MESES: "2"
         run: |
           # produtos pesam no portal (o portal suspende a fonte se apertar): só lê com as lojas fechadas e nada mais usando o portal,
           # das 22:40 às 23:55 (depois do resultado final das 22:20; antes da Análise das 00:05) e da 00:00 às 02:40.

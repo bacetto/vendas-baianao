@@ -96,7 +96,9 @@ try {
   await page.goto(`${BASE}/portal/colaborador/bi/vendas/vendas-lojas`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => !!self.webpackChunk_N_E, null, { timeout: 90000 });
   console.log(`✅ ${fila.length} quinzena(s) para ler (de ${partes.length}) · até ${ontem}`);
-  for (const p of fila) {
+  let susp = 0;
+  for (let i = 0; i < fila.length; i++) {
+    const p = fila[i];
     if (passouPrazo()) { console.log(`⚠️ prazo das ${PRAZO}: parando a leitura, o resto fica com a leitura anterior`); break; }
     const t0 = Date.now();
     try {
@@ -111,7 +113,12 @@ try {
     } catch (e) {
       falhas++;
       console.log(`⚠️ ${p.ini}..${p.fim} não lida: ${String(e.message).slice(0, 100)}`);
-      if (/FONTE_SUSPENSA/.test(String(e.message))) { console.log("⚠️ o portal suspendeu a consulta: parando já"); break; }
+      if (/FONTE_SUSPENSA/.test(String(e.message))) {
+        if (++susp > 3 || passouPrazo()) { console.log("⚠️ o portal suspendeu a consulta: parando"); break; }
+        console.log(`⚠️ o portal suspendeu a consulta: esperando 8 min para ele voltar (${susp}/3)`);
+        const t1 = Date.now(); while (Date.now() - t1 < 8 * 60e3 && !passouPrazo()) await new Promise((r) => setTimeout(r, 15000));
+        falhas--; i--; continue;
+      }
       if (/login|Token|401/i.test(String(e.message))) { await login().catch(() => {}); await page.goto(`${BASE}/portal/colaborador/bi/vendas/vendas-lojas`, { waitUntil: "domcontentloaded" }).catch(() => {}); }
     }
     await page.waitForTimeout(3000);   // folga entre consultas: não pesa no portal

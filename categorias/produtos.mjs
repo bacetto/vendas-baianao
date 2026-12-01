@@ -35,8 +35,12 @@ for (let m = 1; m <= Number(ontem.slice(5, 7)); m++) {
 let anterior = { meses: {} };
 try { const b = JSON.parse(fs.readFileSync(ARQ_BASE, "utf8")); if (b.ano === ANO) anterior = b; } catch (e) {}
 const mesAtual = ontem.slice(0, 7), mesAnt = (() => { const [y, m] = mesAtual.split("-").map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`; })();
-const precisa = (m) => { const a = anterior.meses?.[m.mes]; return !a || a.ate !== m.ate || m.mes === mesAtual || m.mes === mesAnt || Date.now() - new Date(a.lido) > 7 * 864e5; };
-const fila = TESTE ? [{ mes: mesAtual, partes: [{ ini: ontem, fim: ontem }], ate: ontem }] : meses.filter(precisa).reverse();
+// O portal suspende a fonte de vendas quando a consulta de produtos pesa (e isso derruba as outras automações).
+// Por isso: mês atual e anterior vêm SEMPRE da base da coleta do painel (sem consultar o portal); o portal só é usado
+// para completar meses antigos que ainda faltam, no máximo MAX_MESES por noite, e um mês antigo lido não é relido.
+const MAX_MESES = Number(process.env.MAX_MESES || 2);
+const precisa = (m) => { const a = anterior.meses?.[m.mes]; return m.mes !== mesAtual && m.mes !== mesAnt && (!a || a.ate !== m.ate); };
+const fila = TESTE ? [{ mes: mesAtual, partes: [{ ini: ontem, fim: ontem }], ate: ontem }] : meses.filter(precisa).reverse().slice(0, MAX_MESES);
 
 const browser = await chromium.launch({ channel: process.env.CHROME_CANAL || "chrome" });
 const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, locale: "pt-BR", timezoneId: "America/Bahia" });
@@ -145,7 +149,7 @@ async function sementeRaw() {
 }
 let lojas = anterior.lojas || {}, gnomes = anterior.grupos || {}, falhas = 0;
 const salvar = () => fs.writeFileSync(ARQ_BASE, JSON.stringify({ ano: ANO, lojas, grupos: gnomes, meses: { ...anterior.meses, ...lidos } }));
-if (SO_RAW || process.env.SEMENTE_RAW === "1") { try { await sementeRaw(); salvar(); } catch (e) { console.log("⚠️ base da coleta não usada: " + String(e.message).slice(0, 80)); } }
+if (!TESTE) { try { await sementeRaw(); salvar(); } catch (e) { console.log("⚠️ base da coleta não usada: " + String(e.message).slice(0, 80)); } }
 // o que já veio da base da coleta não precisa ir ao portal
 for (let i = fila.length - 1; i >= 0; i--) if (lidos[fila[i].mes]) fila.splice(i, 1);
 if (!SO_RAW) try {

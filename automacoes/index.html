@@ -261,6 +261,7 @@ const ha = (iso) => { const s = (Date.now() - new Date(iso)) / 1000; if (s < 90)
 const AG = [
   [5, "Análise de Vendas atualizada", "Gabriel e o patrão · pontos fracos, fortes e plano de ação (até ontem)", "dir", "analise"],
   [60, "Vendas por Categoria atualizada", "Gabriel e o patrão · venda do ano por categoria e % do todo (até ontem)", "dir", "categorias"],
+  [7 * 60 + 20, "Produtos mais vendidos atualizados", "Gabriel e o patrão · aba Produtos (mês atual e anterior, sem usar o portal)", "dir", "categorias"],
   [70, "Portes das Lojas atualizado", "Gabriel e o patrão · lojas por porte, o que falta para subir (até ontem)", "dir", "portes"],
   [6 * 60 + 17, "Fotos do site atualizadas", "Painel de fotos do marketing", "mk", "fotos"],
   [6 * 60 + 50, "Parcial do mês (até ontem)", "Ednilson · chega antes das 7h", "ed", "rel"],
@@ -319,8 +320,8 @@ const A = [
     quando: ["00:05 todo dia", "reserva 00:40"], regras: ["Só dias fechados: o dia de hoje não entra", "Roda quando as outras automações estão paradas (não disputa o portal nem o WhatsApp)", "Confere sozinha se a página abre antes de publicar", "Dados criptografados: só abre com a senha"],
     trava: "Se o portal não responder, usa a última leitura do painel; se falhar de novo às 00:40, avisa o Gabriel no WhatsApp.", link: "../analise/" },
   { id: "categorias", em: "🧩", nome: "Vendas por Categoria", quem: "Gabriel e o patrão · com senha (a mesma do painel)",
-    desc: "Venda do ano por categoria (Móveis, Eletro, Colchões, Estofado, Eletroportáteis): quanto cada uma vendeu, quanto representa do todo, a evolução mês a mês, a visão de cada regional e o que chamou atenção.",
-    quando: ["01:00 todo dia", "reserva 01:40"], regras: ["De 01/01 até ontem: o dia de hoje não entra", "Venda mercantil, sem garantia e sem sorte dobrada", "Roda quando nada usa o portal; se a Análise de Vendas ainda estiver rodando, espera ela terminar", "Para de ler o portal às 02:40, antes da carga das 03h do painel", "Confere sozinha se os números batem e se a página abre antes de publicar", "Dados criptografados: só abre com a senha"],
+    desc: "Venda do ano por categoria (Móveis, Eletro, Colchões, Estofado, Eletroportáteis): quanto cada uma vendeu, quanto representa do todo, a evolução mês a mês, a visão de cada regional e o que chamou atenção. Aba Produtos: os mais vendidos de cada categoria, por loja e por mês.",
+    quando: ["01:00 todo dia", "reserva 01:40", "07:20 produtos"], regras: ["De 01/01 até ontem: o dia de hoje não entra", "Venda mercantil, sem garantia e sem sorte dobrada", "Aba Produtos: mês atual e anterior saem da base da coleta do painel às 07:20 (não consulta o portal); meses antigos entram aos poucos, no máximo 2 por noite, e não são relidos", "Se o portal suspender a consulta, espera ele voltar e não insiste", "Roda quando nada usa o portal; se a Análise de Vendas ainda estiver rodando, espera ela terminar", "Para de ler o portal às 02:40, antes da carga das 03h do painel", "Confere sozinha se os números batem e se a página abre antes de publicar", "Dados criptografados: só abre com a senha"],
     trava: "Relê só o que faltou; se falhar de novo às 01:40, avisa o Gabriel no WhatsApp e a página segue no ar com a última atualização.", link: "../categorias/" },
   { id: "portes", em: "🏬", nome: "Portes das Lojas", quem: "Gabriel e o patrão · com senha (a mesma do painel)",
     desc: "Lojas separadas por porte pela média mensal do ano (P1 até R$ 200 mil, P2 até R$ 450 mil, P3 até R$ 650 mil, P4 acima): o que as lojas porte 4 fazem diferente, quanto falta para cada loja subir, ganhos rápidos, lojas em risco de cair e o plano.",
