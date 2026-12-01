@@ -27,9 +27,13 @@ const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
 const DEST = ["eu", ...(process.env.AVISAR_ED === "1" && process.env.EDNILSON_NUM ? [process.env.EDNILSON_NUM] : [])];
 const ED = (process.env.EDNILSON_NUM || "").replace(/\D/g, "").replace(/^(?!55)/, "55");
 
-if (hora() < 7 || hora() >= 23) { console.log("Fora do horário (07h–23h)"); process.exit(0); }
+if (hora() < 7) { console.log("Fora do horário (07h–23h)"); process.exit(0); }
 
 const est = await carregar();
+// 30/11: depois das 23h só roda se o resumo do dia ainda não saiu (ex.: turno caiu antes das 23h) — manda o resumo e sai
+const SO_RESUMO = hora() >= 23;
+if (SO_RESUMO && (SIMULAR || est.resumo === hoje())) { console.log("Fora do horário (07h–23h)"); process.exit(0); }
+if (SO_RESUMO) console.log("▶ Resumo do dia pendente: só vou mandar o resumo");
 est.solicitados ||= {};
 // 27/11: contagem do dia pro resumo — pedidos "só do Ed" (só Ed aprova ou desconto > 20%) que passaram no Universo e os aprovados pelo robô, por regional
 function diaPedidos() {
@@ -340,7 +344,7 @@ async function temCodigoNovo() {
   } catch { return false; }
 }
 
-while (true) {
+while (!SO_RESUMO) {
   if (await temCodigoNovo()) { console.log("▶ Código novo no GitHub: encerrando este turno pra subir a versão nova"); break; }
   if (wa.desconectado()) { avisar("❌ O WhatsApp do robô foi desconectado. Precisa conectar de novo."); break; }
   try {
