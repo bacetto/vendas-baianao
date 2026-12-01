@@ -21,7 +21,7 @@ const ontem = (() => { const d = agoraBA(); d.setUTCDate(d.getUTCDate() - 1); re
 const ANO = Number(ontem.slice(0, 4));
 const FIM_ISO = process.env.FIM_ISO ? new Date(process.env.FIM_ISO).getTime() : 0;   // hora-limite absoluta (rodada da noite)
 const passouPrazo = () => { if (FIM_ISO && Date.now() >= FIM_ISO) return true; const d = agoraBA(), [h, m] = PRAZO.split(":").map(Number); return d.getUTCHours() * 60 + d.getUTCMinutes() >= h * 60 + m && d.getUTCHours() < 12; };
-const PAUSA = Number(process.env.PAUSA_MS || 15000);   // folga entre consultas: o portal tem um "disjuntor" que suspende a fonte se apertar demais
+const PAUSA = Number(process.env.PAUSA_MS || 30000);   // folga entre consultas: o portal tem um "disjuntor" que suspende a fonte se apertar demais
 
 // meses do ano até ontem, cada um em semanas (01–07, 08–14, 15–21, 22–fim): consultas pequenas = leves pro portal
 const meses = [];
@@ -161,7 +161,9 @@ if (!SO_RAW) try {
   }
   try { lojas = { ...lojas, ...(await filiais()) }; } catch (e) { console.log("⚠️ filiais não lidas: usa as da leitura anterior"); }
   console.log(`✅ ${fila.length} mês(es) para ler (de ${meses.length}) · até ${ontem}`);
-  for (const m of fila) {
+  let suspensoes = 0;
+  for (let i = 0; i < fila.length; i++) {
+    const m = fila[i];
     if (passouPrazo()) { console.log(`⚠️ prazo das ${PRAZO}: parando, o resto fica com a leitura anterior`); break; }
     const t0 = Date.now();
     try {
@@ -183,7 +185,13 @@ if (!SO_RAW) try {
     } catch (e) {
       falhas++;
       console.log(`⚠️ ${m.mes} não lido: ${String(e.message).slice(0, 100)}`);
-      if (/FONTE_SUSPENSA/.test(String(e.message))) { console.log("⚠️ o portal suspendeu a consulta: parando já (o resto fica para a próxima rodada)"); break; }
+      // portal suspendeu a fonte: de madrugada ninguém mais usa o portal, então espera ela voltar (sem consultar nada) e continua
+      if (/FONTE_SUSPENSA/.test(String(e.message))) {
+        if (++suspensoes > 4) { console.log("⚠️ o portal suspendeu a consulta de novo: parando (o resto fica para a próxima rodada)"); break; }
+        console.log(`⚠️ o portal suspendeu a consulta: esperando 8 min para ele voltar (${suspensoes}/4)`);
+        const t1 = Date.now(); while (Date.now() - t1 < 8 * 60e3 && !passouPrazo()) await new Promise((r) => setTimeout(r, 15000));
+        falhas--; i--; continue;
+      }
       if (/login|Token|401/i.test(String(e.message))) { await login().catch(() => {}); await page.goto(`${BASE}/portal/colaborador/bi/vendas/vendas-lojas`, { waitUntil: "domcontentloaded" }).catch(() => {}); }
     }
   }
@@ -195,7 +203,8 @@ else await browser.close();
 const todos = { ...anterior.meses, ...lidos };
 const faltam = meses.filter((m) => !todos[m.mes]).map((m) => m.mes);
 if (!Object.keys(lidos).length && faltam.length) throw new Error("nenhum mês lido do portal");
-if (faltam.length && !SO_RAW) throw new Error(`mês(es) sem dados: ${faltam.join(", ")}`);
+// parcial também publica: a aba mostra o que já entrou e avisa os meses que faltam (a próxima rodada completa)
+if (faltam.length) console.log(`⚠️ ainda faltam: ${faltam.join(", ")} — publica o que já entrou`);
 const out = { geradoEm: new Date().toISOString(), ano: ANO, ate: ontem, lojas, grupos: gnomes, faltam, meses: Object.fromEntries(meses.filter((m) => todos[m.mes]).map((m) => [m.mes, todos[m.mes]])) };
 fs.writeFileSync("saida/produtos.json", JSON.stringify(out));
 console.log(`✅ produtos.json: ${meses.length} meses (${Object.keys(lidos).length} lidos agora, ${falhas} falha(s)) · ${(fs.statSync("saida/produtos.json").size / 1048576).toFixed(1)} MB`);
