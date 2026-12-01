@@ -85,7 +85,8 @@ async function lerPeriodo({ ini, fim, teste }) {
   const linhas = r.linhas || [];
   if (teste) {
     const g = {}; for (const l of linhas) g[limpa(l.grupo)] = (g[limpa(l.grupo)] || 0) + 1;
-    return { n: linhas.length, grupos: g, exProduto: limpa(linhas[0]?.produto), exLoja: limpa(linhas[0]?.loja), tipos: [...new Set(linhas.map((l) => l.tipo))] };
+    const l0 = linhas[0] || {};
+    return { n: linhas.length, grupos: g, exProduto: limpa(l0.produto), exLoja: limpa(l0.loja), tipos: [...new Set(linhas.map((l) => l.tipo))], campos: Object.keys(l0), exData: String(l0.data), datasComHora: linhas.filter((l) => /T\d\d:\d\d|\d\d:\d\d/.test(String(l.data)) && !/T00:00(:00)?/.test(String(l.data))).length, camposHora: Object.keys(l0).filter((k) => /hora|time|emissao|criad|created|dt/i.test(k)).map((k) => k + "=" + String(l0[k]).slice(0, 25)) };
   }
   const prod = {}, gl = {}, gnome = {};
   for (const l of linhas) {
@@ -179,6 +180,7 @@ if (!SO_RAW) try {
     const x = await page.evaluate(lerPeriodo, { ...fila[0].partes[0], teste: true });
     console.log(`✅ TESTE: ${x.n} linhas · tipos ${JSON.stringify(x.tipos)} · loja ex. "${x.exLoja}" · produto ex. "${x.exProduto}"`);
     console.log(`✅ grupos: ${JSON.stringify(Object.keys(x.grupos))}`);
+    console.log(`✅ campos: ${JSON.stringify(x.campos)} · data ex.: ${x.exData} · linhas com hora: ${x.datasComHora} · campos de hora: ${JSON.stringify(x.camposHora)}`);
     const f = await filiais(); console.log(`✅ filiais: ${Object.keys(f).length}`);
     process.exit(0);
   }
