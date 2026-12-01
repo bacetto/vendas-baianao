@@ -76,7 +76,7 @@ async function lerParte(p) {
   let r;
   for (let t = 0; ; t++) {
     try { r = await api.get(`/vendas-lojas/resumo?dataInicio=${p.ini}&dataFim=${p.fim}`); break; }
-    catch (e) { if (t >= 4) throw e; await espera(8000 * (t + 1)); }
+    catch (e) { if (/indispon|suspens/i.test(String(e?.message || e))) throw new Error("FONTE_SUSPENSA: " + String(e?.message || e).slice(0, 80)); if (t >= 3) throw e; await espera(15000 * (t + 1)); }
   }
   const nomes = Object.fromEntries((r.categorias || []).map((c) => [c.codigo, c.descricao]));
   const reg = {};   // regional -> { total, cat: {codigo: venda} }
@@ -111,6 +111,7 @@ try {
     } catch (e) {
       falhas++;
       console.log(`⚠️ ${p.ini}..${p.fim} não lida: ${String(e.message).slice(0, 100)}`);
+      if (/FONTE_SUSPENSA/.test(String(e.message))) { console.log("⚠️ o portal suspendeu a consulta: parando já"); break; }
       if (/login|Token|401/i.test(String(e.message))) { await login().catch(() => {}); await page.goto(`${BASE}/portal/colaborador/bi/vendas/vendas-lojas`, { waitUntil: "domcontentloaded" }).catch(() => {}); }
     }
     await page.waitForTimeout(3000);   // folga entre consultas: não pesa no portal

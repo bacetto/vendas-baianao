@@ -18,14 +18,16 @@ const agoraBA = () => new Date(Date.now() - 3 * 3600e3);
 const iso = (y, m, d) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
 const ontem = (() => { const d = agoraBA(); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
 const ANO = Number(ontem.slice(0, 4));
-const passouPrazo = () => { const d = agoraBA(), [h, m] = PRAZO.split(":").map(Number); return d.getUTCHours() * 60 + d.getUTCMinutes() >= h * 60 + m && d.getUTCHours() < 12; };
+const FIM_ISO = process.env.FIM_ISO ? new Date(process.env.FIM_ISO).getTime() : 0;   // hora-limite absoluta (rodada da noite)
+const passouPrazo = () => { if (FIM_ISO && Date.now() >= FIM_ISO) return true; const d = agoraBA(), [h, m] = PRAZO.split(":").map(Number); return d.getUTCHours() * 60 + d.getUTCMinutes() >= h * 60 + m && d.getUTCHours() < 12; };
+const PAUSA = Number(process.env.PAUSA_MS || 15000);   // folga entre consultas: o portal tem um "disjuntor" que suspende a fonte se apertar demais
 
-// meses do ano até ontem, cada um em 2 quinzenas (consultas menores = mais leves pro portal)
+// meses do ano até ontem, cada um em semanas (01–07, 08–14, 15–21, 22–fim): consultas pequenas = leves pro portal
 const meses = [];
 for (let m = 1; m <= Number(ontem.slice(5, 7)); m++) {
   const fimMes = new Date(Date.UTC(ANO, m, 0)).getUTCDate(), mes = iso(ANO, m, 1).slice(0, 7);
   const partes = [];
-  for (const [a, b] of [[1, 15], [16, fimMes]]) { const ini = iso(ANO, m, a); if (ini > ontem) continue; let fim = iso(ANO, m, b); if (fim > ontem) fim = ontem; partes.push({ ini, fim }); }
+  for (const [a, b] of [[1, 7], [8, 14], [15, 21], [22, fimMes]]) { const ini = iso(ANO, m, a); if (ini > ontem) continue; let fim = iso(ANO, m, b); if (fim > ontem) fim = ontem; partes.push({ ini, fim }); }
   meses.push({ mes, partes, ate: partes.at(-1).fim });
 }
 
@@ -70,7 +72,8 @@ async function lerPeriodo({ ini, fim, teste }) {
   if (!api) for (const m of Object.values(req.c || {})) { const x = m?.exports?.x1; if (x?.get && x?.post) { api = x; break; } }
   if (!api) throw new Error("cliente de API do portal não encontrado");
   const espera = (ms) => new Promise((r) => setTimeout(r, ms));
-  const get = async (u) => { for (let t = 0; ; t++) { try { return await api.get(u); } catch (e) { if (t >= 4) throw e; await espera(8000 * (t + 1)); } } };
+  // fonte suspensa pelo portal ("indisponível"/"suspensas"): NÃO insiste — para tudo e deixa o portal respirar
+  const get = async (u) => { for (let t = 0; ; t++) { try { return await api.get(u); } catch (e) { if (/indispon|suspens/i.test(String(e?.message || e))) throw new Error("FONTE_SUSPENSA: " + String(e?.message || e).slice(0, 80)); if (t >= 2) throw e; await espera(20000 * (t + 1)); } } };
   const limpa = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
   const numDaLoja = (txt) => { const t = limpa(txt); if (/^001\d{4}$/.test(t)) return t; const m = t.match(/(\d+)/); return m ? `001${m[1].padStart(4, "0")}` : t; };
   const r = await get(`/analise-dinamica-produto/dados?dataInicio=${ini}&dataFim=${fim}`);
@@ -130,7 +133,7 @@ try {
         n += x.n; Object.assign(gnomes, x.gnome);
         for (const [k, a] of Object.entries(x.prod)) { const b = (prod[k] ||= { g: a.g, c: a.c, n: a.n, m: a.m, l: {} }); for (const [lj, [v, q]] of Object.entries(a.l)) { const y = (b.l[lj] ||= [0, 0]); y[0] += v; y[1] += q; } }
         for (const [g, o] of Object.entries(x.gl)) for (const [lj, v] of Object.entries(o)) (gl[g] ||= {})[lj] = (gl[g][lj] || 0) + v;
-        await page.waitForTimeout(3000);
+        await page.waitForTimeout(PAUSA);
       }
       if (!n) throw new Error("mês sem linhas");
       // produto: [grupo, código, nome, marca, {loja: [valor, qtd]}] — só lojas com movimento; produto sem venda líquida sai da lista
@@ -142,6 +145,7 @@ try {
     } catch (e) {
       falhas++;
       console.log(`⚠️ ${m.mes} não lido: ${String(e.message).slice(0, 100)}`);
+      if (/FONTE_SUSPENSA/.test(String(e.message))) { console.log("⚠️ o portal suspendeu a consulta: parando já (o resto fica para a próxima rodada)"); break; }
       if (/login|Token|401/i.test(String(e.message))) { await login().catch(() => {}); await page.goto(`${BASE}/portal/colaborador/bi/vendas/vendas-lojas`, { waitUntil: "domcontentloaded" }).catch(() => {}); }
     }
   }
@@ -151,7 +155,7 @@ try {
 
 const todos = { ...anterior.meses, ...lidos };
 const faltam = meses.filter((m) => !todos[m.mes]).map((m) => m.mes);
-if (!Object.keys(lidos).length) throw new Error("nenhum mês lido do portal");
+if (!Object.keys(lidos).length && faltam.length) throw new Error("nenhum mês lido do portal");
 if (faltam.length) throw new Error(`mês(es) sem dados: ${faltam.join(", ")}`);
 const out = { geradoEm: new Date().toISOString(), ano: ANO, ate: ontem, lojas, grupos: gnomes, meses: Object.fromEntries(meses.map((m) => [m.mes, todos[m.mes]])) };
 fs.writeFileSync("saida/produtos.json", JSON.stringify(out));

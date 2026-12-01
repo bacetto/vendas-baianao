@@ -108,17 +108,32 @@ jobs:
           PORTAL_SENHA: ${{ secrets.PORTAL_SENHA }}
           PRAZO: "02:40"
         run: |
+          # produtos pesam no portal (o portal suspende a fonte se apertar): só lê com as lojas fechadas e nada mais usando o portal,
+          # das 23:00 às 23:55 (antes da Análise das 00:05) e da 00:00 às 02:40 (a Análise é esperada no passo acima).
+          A=$((10#$(TZ=America/Bahia date +%H)*60 + 10#$(TZ=America/Bahia date +%M)))
+          if [ "$A" -ge 1380 ]; then export FIM_ISO="$(TZ=America/Bahia date +%F)T23:55:00-03:00"
+          elif [ "$A" -ge 160 ]; then echo "⚠️ fora da janela da madrugada: produtos não lidos agora (seguem com a leitura anterior)"; exit 0; fi
           node categorias/abrir.mjs saida/base-produtos.json produtos
           for t in 1 2 3; do
             rm -f saida/produtos.json
-            timeout 3000 node categorias/produtos.mjs 2>&1 | grep --line-buffered -E '^(✅|⚠️|❌)' | sed -u -E 's/^(.{160}).*/\1/' || true
+            timeout 3000 node categorias/produtos.mjs 2>&1 | tee saida/prod.log | grep --line-buffered -E '^(✅|⚠️|❌)' | sed -u -E 's/^(.{160}).*/\1/' || true
             [ -s saida/produtos.json ] && exit 0
+            grep -q "suspendeu\|prazo das" saida/prod.log && { echo "parou de propósito (portal suspendeu ou prazo): sem nova tentativa"; exit 1; }
             echo "⚠️ leitura dos produtos incompleta (tentativa $t)"
             H=$((10#$(TZ=America/Bahia date +%H)*60 + 10#$(TZ=America/Bahia date +%M)))
             [ "$H" -ge 150 ] && [ "$H" -lt 720 ] && { echo "passou das 02:30 — para aqui para não encostar na carga das 03h"; exit 1; }
             sleep 60
           done
           exit 1
+
+      - name: Guardar o progresso dos produtos (criptografado; a próxima rodada continua daqui)
+        if: always() && steps.vez.outputs.seguir == '1' && github.event.inputs.teste != '1'
+        run: |
+          [ -s saida/base-produtos.json ] || { echo "nada a guardar"; exit 0; }
+          rm -rf pubb && mkdir pubb && node painel/cifrar.js saida/base-produtos.json pubb/base-produtos.enc
+          cd pubb && git init -q -b categorias-base && git config user.name "bacetto" && git config user.email "bacetto@users.noreply.github.com" \
+            && git add -A && git commit -qm "progresso produtos $(TZ=America/Bahia date +%F_%H%M)" \
+            && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}" categorias-base && echo "✅ progresso guardado"
 
       - name: Conferir e publicar
         if: steps.vez.outputs.seguir == '1' && github.event.inputs.teste != '1'
