@@ -122,6 +122,7 @@ jobs:
           # produtos pesam no portal (o portal suspende a fonte se apertar): só lê com as lojas fechadas e nada mais usando o portal,
           # das 22:40 às 23:55 (depois do resultado final das 22:20; antes da Análise das 00:05) e da 00:00 às 02:40.
           A=$((10#$(TZ=America/Bahia date +%H)*60 + 10#$(TZ=America/Bahia date +%M)))
+          [ "${{ steps.vez.outputs.modo }}" = "prod" ] && A=600   # modo só produtos: nunca consulta o portal (vai pelo caminho da base da coleta)
           if [ "$A" -ge 1360 ]; then export FIM_ISO="$(TZ=America/Bahia date +%F)T23:55:00-03:00"
           elif [ "$A" -ge 160 ]; then
             # fora da janela: NÃO consulta o portal; monta só o mês atual e o anterior com as linhas que a coleta do painel já guardou
