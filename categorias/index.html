@@ -276,11 +276,12 @@ function telaProdutos(){
   for(const m of sel)for(const [g,c,n,mc,l] of P.meses[m].prods){if(g!==S.pcat)continue;
     for(const [lj,[v,q]] of Object.entries(l)){if(!dentro(lj))continue;const x=(pr[c]||={c,n,m:mc,v:0,q:0,l:{},pm:{}});x.v+=v;x.q+=q;const y=(x.l[lj]||=[0,0]);y[0]+=v;y[1]+=q;x.pm[m]=(x.pm[m]||0)+v}}
   const lista=Object.values(pr).filter(x=>x.v>0).sort((a,b)=>b.v-a.v),top10=lista.slice(0,10).reduce((s,x)=>s+x.v,0);
-  const nomeCat=P.grupos[S.pcat]?D.nomes[S.pcat]||P.grupos[S.pcat]:S.pcat,per=S.pmes?MESES_L[+S.pmes.slice(5,7)-1]+" de "+S.pmes.slice(0,4):"o ano todo (01/01 a "+dtBR(P.ate)+")";
+  const nomeCat=P.grupos[S.pcat]?D.nomes[S.pcat]||P.grupos[S.pcat]:S.pcat,per=S.pmes?MESES_L[+S.pmes.slice(5,7)-1]+" de "+S.pmes.slice(0,4):P.faltam?.length?mesesP.map(m=>MESES[+m.slice(5,7)-1]).join(" + ")+" (até "+dtBR(P.ate)+")":"o ano todo (01/01 a "+dtBR(P.ate)+")";
   const alvo=S.ploja?nomeLoja(S.ploja):S.reg?REGS.find(r=>r[0]===S.reg)[1]:"Rede toda";
-  let h=`<div class="card"><div class="ctrl"><label>Mês</label><select id="sMes"><option value="">Ano todo</option>${mesesP.map(m=>`<option value="${m}" ${S.pmes===m?"selected":""}>${MESES_L[+m.slice(5,7)-1][0].toUpperCase()+MESES_L[+m.slice(5,7)-1].slice(1)}${P.meses[m].ate<new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).toISOString().slice(0,10)?" (até "+dtBR(P.meses[m].ate)+")":""}</option>`).join("")}</select>
+  let h=`<div class="card"><div class="ctrl"><label>Mês</label><select id="sMes"><option value="">${P.faltam?.length?"Todos os meses já carregados":"Ano todo"}</option>${mesesP.map(m=>`<option value="${m}" ${S.pmes===m?"selected":""}>${MESES_L[+m.slice(5,7)-1][0].toUpperCase()+MESES_L[+m.slice(5,7)-1].slice(1)}${P.meses[m].ate<new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).toISOString().slice(0,10)?" (até "+dtBR(P.meses[m].ate)+")":""}</option>`).join("")}</select>
     <label>Loja</label><select id="sLoja"><option value="">Todas as lojas${S.reg?" do "+S.reg:""}</option>${[...lojasCat].sort((a,b)=>(P.lojas[a]?.num||0)-(P.lojas[b]?.num||0)).map(lj=>`<option value="${lj}" ${S.ploja===lj?"selected":""}>${esc(nomeLoja(lj))}</option>`).join("")}</select></div>
     <div class="cats">${grupos.map(g=>`<button data-g="${g}" class="${S.pcat===g?"on":""}" style="${S.pcat===g?`background:${corDe(g)};border-color:${corDe(g)}`:""}"><i class="cor" style="background:${corDe(g)}"></i>${esc(D.nomes[g]||P.grupos[g])}</button>`).join("")}</div>
+    ${P.faltam?.length?`<p class="sub" style="margin:0 0 8px;color:var(--at)">Carregando o histórico: ${P.faltam.map(m=>MESES[+m.slice(5,7)-1]).join(", ")} ainda não ${P.faltam.length>1?"entraram":"entrou"} — entra${P.faltam.length>1?"m":""} sozinho${P.faltam.length>1?"s":""} na atualização desta madrugada.</p>`:""}
     <p class="lead" style="margin:0"><b>${esc(nomeCat)}</b> · ${esc(alvo)} · ${per}</p></div>`;
   const n1=lista[0];
   h+=`<div class="grid">

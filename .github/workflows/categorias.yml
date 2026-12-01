@@ -113,7 +113,13 @@ jobs:
           # das 22:40 às 23:55 (depois do resultado final das 22:20; antes da Análise das 00:05) e da 00:00 às 02:40.
           A=$((10#$(TZ=America/Bahia date +%H)*60 + 10#$(TZ=America/Bahia date +%M)))
           if [ "$A" -ge 1360 ]; then export FIM_ISO="$(TZ=America/Bahia date +%F)T23:55:00-03:00"
-          elif [ "$A" -ge 160 ]; then echo "⚠️ fora da janela da madrugada: produtos não lidos agora (seguem com a leitura anterior)"; exit 0; fi
+          elif [ "$A" -ge 160 ]; then
+            # fora da janela: NÃO consulta o portal; monta só o mês atual e o anterior com as linhas que a coleta do painel já guardou
+            echo "fora da janela da madrugada: produtos só da base da coleta (sem consulta ao portal)"
+            node categorias/abrir.mjs saida/base-produtos.json produtos
+            SO_RAW=1 timeout 600 node categorias/produtos.mjs 2>&1 | grep --line-buffered -E '^(✅|⚠️|❌)' | sed -u -E 's/^(.{160}).*/\1/' || true
+            [ -s saida/produtos.json ] && exit 0 || exit 1
+          fi
           node categorias/abrir.mjs saida/base-produtos.json produtos
           for t in 1 2 3; do
             rm -f saida/produtos.json

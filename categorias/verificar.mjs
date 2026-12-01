@@ -24,7 +24,8 @@ if (ARQP) {
   prodTxt = fs.readFileSync(ARQP, "utf8"); const q = JSON.parse(prodTxt);
   if (q.ate !== j.ate) erros.push(`produtos até ${q.ate}, categorias até ${j.ate}`);
   const esperados = [...new Set(ps.map((p) => p.mes))];
-  for (const m of esperados) { const x = q.meses[m]; if (!x || !x.prods?.length) erros.push(`produtos de ${m} vazios`); }
+  for (const m of esperados) { if ((q.faltam || []).includes(m)) continue; const x = q.meses[m]; if (!x || !x.prods?.length) erros.push(`produtos de ${m} vazios`); }
+  if (!Object.keys(q.meses || {}).length) erros.push("produtos sem nenhum mês");
 }
 const html = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), "index.html"), "utf8")
   .replace("<script>", `<script>window.__CAT__=${dados.replace(/</g, "\\u003c")};${prodTxt ? `window.__PROD__=${prodTxt.replace(/</g, "\\u003c")};` : ""}</script><script>`);

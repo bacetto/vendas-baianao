@@ -4,13 +4,14 @@
 // Reaproveita os meses da última publicação (BASE_PROD): relê sempre o mês atual e o anterior (cancelamentos e ajustes)
 // e os meses lidos há mais de 7 dias. Para de ler no PRAZO (hora de Salvador); o que faltar fica com a leitura anterior.
 import { chromium } from "playwright";
-import fs from "node:fs";
+import fs from "node:fs"; import zlib from "node:zlib"; import crypto from "node:crypto";
 
 const BASE = "https://universobaianao.com.br";
 const { PORTAL_CPF, PORTAL_SENHA } = process.env;
 if (!PORTAL_CPF || !PORTAL_SENHA) throw new Error("Faltam os secrets PORTAL_CPF e PORTAL_SENHA");
 const PRAZO = process.env.PRAZO || "02:40";
 const TESTE = process.env.TESTE === "1";
+const SO_RAW = process.env.SO_RAW === "1";   // NÃO consulta o portal: usa só as linhas que a coleta do painel já guardou (mês atual e anterior)
 const ARQ_BASE = process.env.BASE_PROD || "saida/base-produtos.json";
 fs.mkdirSync("saida", { recursive: true });
 
@@ -108,9 +109,46 @@ async function filiais() {
 
 const r2 = (x) => Math.round(x * 100) / 100;
 const lidos = {};
+// Semente sem custo pro portal: a coleta do painel guarda (criptografado, ramo dados-raw) as linhas de venda do mês atual e do anterior
+async function sementeRaw() {
+  const r = await fetch(`https://raw.githubusercontent.com/${process.env.REPO}/dados-raw/raw.enc?t=${Date.now()}`);
+  if (!r.ok) throw new Error(`raw.enc HTTP ${r.status}`);
+  const e = await r.json(), b = Buffer.from(e.dados, "base64");
+  const k = crypto.pbkdf2Sync(process.env.SENHA, Buffer.from(e.salt, "base64"), e.iter, 32, "sha256");
+  const d = crypto.createDecipheriv("aes-256-gcm", k, Buffer.from(e.iv, "base64")); d.setAuthTag(b.subarray(-16));
+  const raw = JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(0, -16)), d.final()])));
+  const limpa = (x) => String(x ?? "").replace(/\s+/g, " ").trim();
+  const numDaLoja = (t0) => { const t = limpa(t0); if (/^001\d{4}$/.test(t)) return t; const m = t.match(/(\d+)/); return m ? `001${m[1].padStart(4, "0")}` : t; };
+  for (const f of raw.filiais || []) { const c = limpa(f.codigoProtheus); if (/^001\d{4}$/.test(c)) lojas[c] = { num: Number(c.slice(3)), nome: limpa(f.tradeName) || limpa(f.name), regional: limpa(f.regional) || "Sem regional" }; }
+  const linhas = [...(raw.dados?.atual || []), ...(raw.dados?.anterior || [])].filter((l) => String(l.data).slice(0, 10) <= ontem);
+  const porMes = {};
+  for (const l of linhas) { const m = String(l.data).slice(0, 7); (porMes[m] ||= []).push(l); }
+  for (const mm of meses) {
+    const ls = porMes[mm.mes]; if (!ls?.length) continue;
+    // o mês tem que estar completo na base da coleta (do dia 1 até o último dia do mês, ou até ontem)
+    const dias = new Set(ls.map((l) => String(l.data).slice(0, 10)));
+    if (!dias.has(`${mm.mes}-01`) || ![...dias].some((x) => x >= mm.ate.slice(0, 10) || x >= mm.ate)) continue;
+    const prod = {}, gl = {};
+    for (const l of ls) {
+      const gr = limpa(l.grupo), gc = (gr.match(/^(\d+)\s*-/) || [])[1] || gr || "??"; gnomes[gc] = gr.replace(/^\d+\s*-\s*/, "");
+      const lj = numDaLoja(l.loja), v = Number(l.valorTotal) || 0, q = l.tipo === "DEVOLUCAO" ? -Math.abs(Number(l.quantidade) || 0) : Number(l.quantidade) || 0;
+      const [pc, ...pn] = limpa(l.produto).split(" - "), kk = `${gc}|${pc}`;
+      const p = (prod[kk] ||= { g: gc, c: pc, n: pn.join(" - ") || pc, m: limpa(l.marca), l: {} });
+      const x = (p.l[lj] ||= [0, 0]); x[0] += v; x[1] += q;
+      (gl[gc] ||= {})[lj] = (gl[gc][lj] || 0) + v;
+    }
+    const lista = Object.values(prod).map((p) => [p.g, p.c, p.n, p.m, Object.fromEntries(Object.entries(p.l).filter(([, [v, q]]) => Math.abs(v) >= 0.01 || q).map(([lj, [v, q]]) => [lj, [r2(v), q]]))])
+      .filter((p) => Object.values(p[4]).reduce((s, [v]) => s + v, 0) > 0);
+    lidos[mm.mes] = { lido: new Date().toISOString(), ate: mm.ate, prods: lista, gl: Object.fromEntries(Object.entries(gl).map(([g, o]) => [g, Object.fromEntries(Object.entries(o).map(([lj, v]) => [lj, r2(v)]))])), fonte: "coleta" };
+    console.log(`✅ ${mm.mes} montado da base da coleta (${ls.length} linhas, ${lista.length} produtos) — sem consulta ao portal`);
+  }
+}
 let lojas = anterior.lojas || {}, gnomes = anterior.grupos || {}, falhas = 0;
 const salvar = () => fs.writeFileSync(ARQ_BASE, JSON.stringify({ ano: ANO, lojas, grupos: gnomes, meses: { ...anterior.meses, ...lidos } }));
-try {
+if (SO_RAW || process.env.SEMENTE_RAW === "1") { try { await sementeRaw(); salvar(); } catch (e) { console.log("⚠️ base da coleta não usada: " + String(e.message).slice(0, 80)); } }
+// o que já veio da base da coleta não precisa ir ao portal
+for (let i = fila.length - 1; i >= 0; i--) if (lidos[fila[i].mes]) fila.splice(i, 1);
+if (!SO_RAW) try {
   await login();
   await page.goto(`${BASE}/portal/colaborador/bi/vendas/vendas-lojas`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => !!self.webpackChunk_N_E, null, { timeout: 90000 });
@@ -152,11 +190,12 @@ try {
 } finally {
   await browser.close();
 }
+else await browser.close();
 
 const todos = { ...anterior.meses, ...lidos };
 const faltam = meses.filter((m) => !todos[m.mes]).map((m) => m.mes);
 if (!Object.keys(lidos).length && faltam.length) throw new Error("nenhum mês lido do portal");
-if (faltam.length) throw new Error(`mês(es) sem dados: ${faltam.join(", ")}`);
-const out = { geradoEm: new Date().toISOString(), ano: ANO, ate: ontem, lojas, grupos: gnomes, meses: Object.fromEntries(meses.map((m) => [m.mes, todos[m.mes]])) };
+if (faltam.length && !SO_RAW) throw new Error(`mês(es) sem dados: ${faltam.join(", ")}`);
+const out = { geradoEm: new Date().toISOString(), ano: ANO, ate: ontem, lojas, grupos: gnomes, faltam, meses: Object.fromEntries(meses.filter((m) => todos[m.mes]).map((m) => [m.mes, todos[m.mes]])) };
 fs.writeFileSync("saida/produtos.json", JSON.stringify(out));
 console.log(`✅ produtos.json: ${meses.length} meses (${Object.keys(lidos).length} lidos agora, ${falhas} falha(s)) · ${(fs.statSync("saida/produtos.json").size / 1048576).toFixed(1)} MB`);
