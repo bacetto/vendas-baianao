@@ -58,7 +58,14 @@ try {
       const nc = (await page.$$(".cats button")).length; for (let i = 1; i <= nc; i++) { await page.click(`.cats button:nth-child(${i})`); await ruim("categoria"); }
       const ds = await page.$$eval("#sDia option", (x) => x.map((o) => o.value).filter(Boolean));
       if (q.dias?.d && Object.keys(q.dias.d).length && !ds.length) erros.push("seletor de dia vazio");
-      if (ds.length) { await page.selectOption("#sDia", ds[0]); if ((await linhas()) < 3) erros.push("produtos do dia vazios"); await ruim("dia"); await page.click("tr.cl"); await ruim("dia detalhe"); await page.selectOption("#sDia", ""); }
+      if (ds.length) {
+        if (await page.$('.cats button[data-g="05"]')) await page.click('.cats button[data-g="05"]');
+        // o dia mais vendido da lista (domingo/feriado pode ter pouca venda)
+        let ok = false;
+        for (const d of ds.slice(0, 5)) { await page.selectOption("#sDia", d); await ruim("dia"); if ((await linhas()) >= 3) { ok = true; if (await page.$("tr.cl")) { await page.click("tr.cl"); await ruim("dia detalhe"); } break; } }
+        if (!ok) erros.push("produtos do dia vazios");
+        await page.selectOption("#sDia", "");
+      }
       const ls = await page.$$eval("#sLoja option", (x) => x.map((o) => o.value).filter(Boolean));
       if (ls.length) { await page.selectOption("#sLoja", ls[0]); await ruim("loja"); }
       await page.click('.filtros button[data-r="R2"]'); await ruim("regional");
