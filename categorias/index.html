@@ -96,7 +96,7 @@ const COR={"05":"#00388a","02":"#e3262b","01":"#2a9d8f","04":"#f08a24","03":"#8e
 const corDe=c=>COR[c]||"#9aa1b3";
 const REGS=[["","Rede toda"],["R1","R1 · Uara"],["R2","R2 · Diego"],["R3","R3 · Alexandre"],["R4","R4 · Michel"]];
 const dtBR=s=>s.slice(8,10)+"/"+s.slice(5,7);
-let D=null,P=null,SEN="",S={reg:"",foco:"",aba:"cat",pmes:"",pcat:"",ploja:"",pdia:"",aberto:"",lim:30};
+let D=null,P=null,SEN="",S={reg:"",foco:"",aba:"cat",pmes:"",pcat:"",ploja:"",pdia:"",aberto:"",lim:30,mper:"3",mcres:10,mloja:""};
 try{const x=JSON.parse(localStorage.getItem("categorias-baianao")||"{}");if(x.reg!=null)S.reg=x.reg;if(x.aba)S.aba=x.aba}catch(e){}
 const salva=()=>{try{localStorage.setItem("categorias-baianao",JSON.stringify({reg:S.reg,aba:S.aba}))}catch(e){}};
 
@@ -157,10 +157,10 @@ function render(){
   const ger=new Date(D.geradoEm).toLocaleString("pt-BR",{timeZone:"America/Bahia",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
   $("#app").innerHTML=`<header><div class="brand"><div class="top"><img class="marca" src="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030" alt="Baianão"><div class="sep"></div><div style="flex:1;min-width:200px"><h1>Vendas por Categoria · ${D.ano}</h1>
   <div class="hsub">01/01 até ${dtBR(D.ate)}/${D.ate.slice(0,4)} (o dia de hoje não entra) · atualizado em ${ger}</div></div><button class="sair" type="button" onclick="sair()" title="Sair e esquecer a senha neste aparelho">Sair</button></div></div>
-  <div class="nav"><div class="tabs"><button data-a="cat" class="${S.aba==="cat"?"on":""}">Categorias</button><button data-a="prod" class="${S.aba==="prod"?"on":""}">Produtos mais vendidos</button></div><div class="filtros"><span>Ver:</span>${REGS.map(([k,t])=>`<button data-r="${k}" class="${S.reg===k?"on":""}">${t}</button>`).join("")}</div></div></header><main id="m"></main>`;
+  <div class="nav"><div class="tabs"><button data-a="cat" class="${S.aba==="cat"?"on":""}">Categorias</button><button data-a="prod" class="${S.aba==="prod"?"on":""}">Produtos mais vendidos</button><button data-a="meta" class="${S.aba==="meta"?"on":""}">Metas por produto</button></div><div class="filtros"><span>Ver:</span>${REGS.map(([k,t])=>`<button data-r="${k}" class="${S.reg===k?"on":""}">${t}</button>`).join("")}</div></div></header><main id="m"></main>`;
   document.querySelectorAll(".filtros button").forEach(b=>b.onclick=()=>{S.reg=b.dataset.r;S.ploja="";S.aberto="";salva();render()});
   document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{S.aba=b.dataset.a;salva();render()});
-  if(S.aba==="prod")produtos();else corpo();
+  if(S.aba==="prod"||S.aba==="meta")produtos();else corpo();
 }
 function corpo(){
   const X=calcula(),{ms,total,acum,cmp}=X,alvo=S.reg?REGS.find(r=>r[0]===S.reg)[1]:"A rede";
@@ -257,7 +257,7 @@ async function produtos(){
       catch(e){$("#m").innerHTML='<div class="card"><h2>Produtos mais vendidos</h2><p class="sub">Os produtos ainda estão sendo gerados (a leitura do portal sai junto com a atualização da 01:00). Volte em alguns minutos.</p></div>';return}
     }
   }
-  telaProdutos();
+  if(S.aba==="meta")telaMetas();else telaProdutos();
 }
 const nomeLoja=lj=>{const l=P.lojas[lj];return l?`${String(l.num).padStart(2,"0")} · ${l.nome}`:lj};
 const regLoja=lj=>(P.lojas[lj]||{}).regional||"Sem regional";
@@ -323,6 +323,74 @@ function telaProdutos(){
   document.querySelectorAll(".cats button").forEach(b=>b.onclick=()=>{S.pcat=b.dataset.g;S.aberto="";S.lim=30;telaProdutos()});
   document.querySelectorAll("tr.cl").forEach(t=>t.onclick=()=>{S.aberto=S.aberto===t.dataset.p?"":t.dataset.p;telaProdutos()});
   const bm=$("#bMais");if(bm)bm.onclick=()=>{S.lim+=50;telaProdutos()};
+}
+/* ---------- aba Metas por produto: 10 mais vendidos de cada categoria, média por dia e meta diária por loja ---------- */
+function telaMetas(){
+  const mesesP=Object.keys(P.meses).sort(),grupos=Object.keys(P.grupos).filter(g=>/^\d+$/.test(g)).sort();
+  if(!S.pcat||!grupos.includes(S.pcat))S.pcat=grupos.includes("05")?"05":grupos[0];
+  const fimMes=m=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).toISOString().slice(0,10);
+  const fechados=mesesP.filter(m=>(P.meses[m].ate||"")>=fimMes(m));
+  // período: últimos 3 meses fechados (padrão), último mês fechado, ou um mês específico
+  const opcoes=[["3","Últimos 3 meses fechados"],["1","Último mês fechado"],...mesesP.slice().reverse().map(m=>[m,MESES_L[+m.slice(5,7)-1][0].toUpperCase()+MESES_L[+m.slice(5,7)-1].slice(1)+(fechados.includes(m)?"":" (até "+dtBR(P.meses[m].ate)+")")])];
+  if(!opcoes.some(o=>o[0]===S.mper))S.mper="3";
+  const sel=S.mper==="3"?fechados.slice(-3):S.mper==="1"?fechados.slice(-1):[S.mper];
+  if(!sel.length){$("#m").innerHTML='<div class="card">Ainda não há mês fechado carregado.</div>';return}
+  const diaIni=d=>d.slice(0,8)+"01",nDias=m=>Number((P.meses[m].ate||fimMes(m)).slice(8,10));
+  const dias=sel.reduce((s,m)=>s+nDias(m),0);
+  // lojas em funcionamento = venderam no último mês fechado
+  const mesRef=fechados[fechados.length-1]||mesesP[mesesP.length-1],ativas=new Set();
+  for(const o of Object.values(P.meses[mesRef].gl||{}))for(const [lj,v] of Object.entries(o))if(v>0)ativas.add(lj);
+  const lojas=[...ativas].filter(lj=>!S.reg||regLoja(lj)===S.reg).sort((a,b)=>(P.lojas[a]?.num||0)-(P.lojas[b]?.num||0));
+  if(S.mloja&&!lojas.includes(S.mloja))S.mloja="";
+  const dentro=new Set(lojas);
+  // soma do período por produto (só lojas em funcionamento do recorte)
+  const pr={};let totCat=0;
+  for(const m of sel){for(const [lj,v] of Object.entries(P.meses[m].gl[S.pcat]||{}))if(dentro.has(lj))totCat+=v;
+    for(const [g,c,n,mc,l] of P.meses[m].prods){if(g!==S.pcat)continue;
+      for(const [lj,[v,q]] of Object.entries(l)){if(!dentro.has(lj))continue;const x=(pr[c]||={c,n,m:mc,v:0,q:0,l:{}});x.v+=v;x.q+=q;const y=(x.l[lj]||=[0,0]);y[0]+=v;y[1]+=q}}}
+  const top=Object.values(pr).filter(x=>x.v>0).sort((a,b)=>b.v-a.v).slice(0,10);
+  const k=1+(Number(S.mcres)||0)/100,nomeCat=D.nomes[S.pcat]||P.grupos[S.pcat]||S.pcat;
+  const q1=v=>v.toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1}),q2=v=>v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const metaQ=q=>q/dias*k; // unidades por dia
+  const perTxt=sel.length>1?`${MESES[+sel[0].slice(5,7)-1]} a ${MESES[+sel[sel.length-1].slice(5,7)-1]}`:MESES_L[+sel[0].slice(5,7)-1];
+  let h=`<div class="card"><div class="ctrl"><label>Período da média</label><select id="mPer">${opcoes.map(([v,t])=>`<option value="${v}" ${S.mper===v?"selected":""}>${t}</option>`).join("")}</select>
+    <label>Meta = média +</label><select id="mCres">${[0,5,10,15,20,25,30].map(v=>`<option value="${v}" ${Number(S.mcres)===v?"selected":""}>${v}%</option>`).join("")}</select>
+    <label>Loja</label><select id="mLoja"><option value="">Todas as lojas${S.reg?" do "+S.reg:""}</option>${lojas.map(lj=>`<option value="${lj}" ${S.mloja===lj?"selected":""}>${esc(nomeLoja(lj))}</option>`).join("")}</select>
+    <button class="mais" id="mCsv" style="margin:0">Baixar planilha (CSV)</button></div>
+    <div class="cats">${grupos.map(g=>`<button data-g="${g}" class="${S.pcat===g?"on":""}" style="${S.pcat===g?`background:${corDe(g)};border-color:${corDe(g)}`:""}"><i class="cor" style="background:${corDe(g)}"></i>${esc(D.nomes[g]||P.grupos[g])}</button>`).join("")}</div>
+    <p class="lead" style="margin:0"><b>10 mais vendidos de ${esc(nomeCat)}</b> · ${perTxt} (${dias} dias) · ${S.reg?esc(REGS.find(r=>r[0]===S.reg)[1]):"Rede toda"} · ${lojas.length} lojas em funcionamento</p>
+    <p class="sub" style="margin:6px 0 0">Média por dia = quantidade vendida no período ÷ ${dias} dias corridos. Meta por dia = média${Number(S.mcres)?` + ${S.mcres}%`:""}. Como a venda de um produto por loja costuma ser menos de 1 por dia, a meta também aparece por semana (× 7) e por mês (× 30).</p></div>`;
+  if(!top.length){$("#m").innerHTML=h+'<div class="card">Sem venda neste recorte.</div>';ligaMetas([],lojas,dias,k,nomeCat,perTxt);return}
+  if(!S.mloja){
+    // visão da rede/regional: 10 produtos com a média e a meta somando as lojas
+    h+=`<div class="card"><h2>Média e meta por dia — ${S.reg?"regional":"rede"}</h2><div class="tw"><table><thead><tr><th>#</th><th>Produto</th><th class="n">Vendido no período</th><th class="n">Média/dia</th><th class="n">Média/dia (R$)</th><th class="n">Meta/dia</th><th class="n">Meta/semana</th><th class="n">Meta/mês</th><th class="n">Lojas que vendem</th></tr></thead><tbody>
+    ${top.map((x,i)=>`<tr><td>${i+1}</td><td><b>${esc(x.n)}</b><div class="cod">${esc(x.c)}${x.m?" · "+esc(x.m):""}</div></td><td class="n">${Math.round(x.q).toLocaleString("pt-BR")} un · ${mi(x.v)}</td><td class="n">${q1(x.q/dias)} un</td><td class="n">${brl(x.v/dias)}</td><td class="n"><b>${q1(metaQ(x.q))} un</b></td><td class="n">${Math.ceil(metaQ(x.q)*7)} un</td><td class="n">${Math.ceil(metaQ(x.q)*30)} un</td><td class="n">${Object.values(x.l).filter(([v])=>v>0).length} de ${lojas.length}</td></tr>`).join("")}
+    </tbody></table></div><p class="sub" style="margin:8px 0 0">Esses 10 produtos são ${pc(totCat?top.reduce((s,x)=>s+x.v,0)/totCat:0)} da venda de ${esc(nomeCat)} no período.</p></div>`;
+    // matriz loja × produto: meta por semana (inteiro, mais fácil de cobrar) com a média/dia no detalhe
+    h+=`<div class="card"><h2>Meta por loja — unidades por semana</h2><p class="sub" style="margin:0 0 8px">Cada célula = meta da loja para o produto (média por dia da própria loja${Number(S.mcres)?` + ${S.mcres}%`:""}, × 7, arredondada pra cima). Passe o mouse para ver a média por dia e o vendido no período. “—” = a loja não vendeu o produto no período.</p>
+    <div class="tw"><table class="mini"><thead><tr><th>Loja</th>${top.map((x,i)=>`<th class="n" title="${esc(x.n)}">${i+1}. ${esc(x.n.slice(0,16))}${x.n.length>16?"…":""}</th>`).join("")}</tr></thead><tbody>
+    ${lojas.map(lj=>`<tr><td style="white-space:nowrap"><b>${esc(nomeLoja(lj))}</b> <span class="cod">${esc(regLoja(lj))}</span></td>${top.map(x=>{const y=x.l[lj];if(!y||y[1]<=0)return`<td class="n" style="color:var(--mut)">—</td>`;const md=y[1]/dias;return`<td class="n" title="${esc(x.n)} · ${esc(nomeLoja(lj))}: vendeu ${Math.round(y[1])} un (${brl(y[0])}) no período · média ${q2(md)} un/dia · meta ${q2(md*k)} un/dia"><b>${Math.ceil(md*k*7)}</b></td>`}).join("")}</tr>`).join("")}
+    </tbody></table></div></div>`;
+  }else{
+    // uma loja: os 10 produtos com média e meta da loja
+    const lj=S.mloja,tl=top.map(x=>({x,y:x.l[lj]||[0,0]}));
+    h+=`<div class="card"><h2>${esc(nomeLoja(lj))} — média e meta por dia</h2><div class="tw"><table><thead><tr><th>#</th><th>Produto</th><th class="n">Vendido no período</th><th class="n">Média/dia</th><th class="n">Meta/dia</th><th class="n">Meta/semana</th><th class="n">Meta/mês</th><th class="n">Média/dia da rede por loja</th></tr></thead><tbody>
+    ${tl.map(({x,y},i)=>{const md=y[1]/dias,mr=x.q/dias/lojas.length;return`<tr><td>${i+1}</td><td><b>${esc(x.n)}</b><div class="cod">${esc(x.c)}${x.m?" · "+esc(x.m):""}</div></td><td class="n">${Math.round(y[1])} un · ${brl(y[0])}</td><td class="n">${q2(md)} un</td><td class="n"><b>${q2(md*k)} un</b></td><td class="n">${y[1]>0?Math.ceil(md*k*7)+" un":"—"}</td><td class="n">${y[1]>0?Math.ceil(md*k*30)+" un":"—"}</td><td class="n">${q2(mr)} un <span class="${md>=mr?"up":"down"}">${md>=mr?"▲":"▼"}</span></td></tr>`}).join("")}
+    </tbody></table></div><p class="sub" style="margin:8px 0 0">Última coluna: média por dia de uma loja típica da ${S.reg?"regional":"rede"} (total ÷ ${lojas.length} lojas). ▲ = a loja vende acima dessa média; ▼ = abaixo — onde dá pra puxar a meta pra cima.</p></div>`;
+  }
+  h+=`<p class="foot">Fonte: portal Universo Baianão (Análise Dinâmica de Produto) · quantidades líquidas de devoluções · lojas em funcionamento = venderam em ${MESES_L[+mesRef.slice(5,7)-1]} · atualiza sozinho todo dia</p>`;
+  $("#m").innerHTML=h;ligaMetas(top,lojas,dias,k,nomeCat,perTxt);
+}
+function ligaMetas(top,lojas,dias,k,nomeCat,perTxt){
+  $("#mPer").onchange=e=>{S.mper=e.target.value;telaMetas()};
+  $("#mCres").onchange=e=>{S.mcres=e.target.value;telaMetas()};
+  $("#mLoja").onchange=e=>{S.mloja=e.target.value;telaMetas()};
+  document.querySelectorAll(".cats button").forEach(b=>b.onclick=()=>{S.pcat=b.dataset.g;telaMetas()});
+  $("#mCsv").onclick=()=>{
+    const L=[["Categoria","Período","Loja","Regional","Produto","Código","Vendido no período (un)","Média por dia (un)","Meta por dia (un)","Meta por semana (un)","Meta por mês (un)"]];
+    for(const lj of lojas)for(const x of top){const y=x.l[lj];if(!y||y[1]<=0)continue;const md=y[1]/dias;L.push([nomeCat,perTxt,nomeLoja(lj),regLoja(lj),x.n,x.c,Math.round(y[1]),md.toFixed(2).replace(".",","),(md*k).toFixed(2).replace(".",","),Math.ceil(md*k*7),Math.ceil(md*k*30)])}
+    const csv="﻿"+L.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(";")).join("\r\n");
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`metas-${nomeCat.toLowerCase().replace(/[^a-z0-9]+/gi,"-")}-${perTxt.replace(/\s+/g,"")}.csv`;a.click();};
 }
 carrega();
 </script>

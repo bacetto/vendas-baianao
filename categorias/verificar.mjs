@@ -69,6 +69,17 @@ try {
       const ls = await page.$$eval("#sLoja option", (x) => x.map((o) => o.value).filter(Boolean));
       if (ls.length) { await page.selectOption("#sLoja", ls[0]); await ruim("loja"); }
       await page.click('.filtros button[data-r="R2"]'); await ruim("regional");
+      // aba Metas por produto
+      await page.click('.filtros button[data-r=""]');
+      await page.click('.tabs button[data-a="meta"]');
+      if ((await linhas()) < 10) erros.push("aba metas sem tabela");
+      await ruim("metas");
+      for (const v of await page.$$eval("#mPer option", (x) => x.map((o) => o.value))) { await page.selectOption("#mPer", v); await ruim(`metas ${v}`); }
+      const nm = (await page.$$(".cats button")).length; for (let i = 1; i <= nm; i++) { await page.click(`.cats button:nth-child(${i})`); await ruim("metas categoria"); }
+      const lm = await page.$$eval("#mLoja option", (x) => x.map((o) => o.value).filter(Boolean));
+      if (lm.length) { await page.selectOption("#mLoja", lm[0]); await ruim("metas loja"); await page.selectOption("#mLoja", ""); }
+      await page.click('.filtros button[data-r="R3"]'); await ruim("metas regional");
+      if (PRINT && vp.width > 1000) { await page.click('.filtros button[data-r=""]'); await page.screenshot({ path: PRINT.replace(".png", "-metas.png"), fullPage: true }); }
       await page.click('.tabs button[data-a="cat"]');
     }
     if (PRINT && vp.width < 1000) await page.screenshot({ path: PRINT.replace(".png", "-cel.png"), fullPage: true });
