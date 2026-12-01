@@ -19,9 +19,9 @@ for (const p of ps) {
   if (Math.abs(soma - p.total) > Math.max(1000, p.total * 0.005)) erros.push(`${p.ini}: regionais não batem com o total`);
 }
 // produtos: todos os meses do ano até ontem, com produtos e totais por loja
-let prodTxt = "";
+let prodTxt = "", q = null;
 if (ARQP) {
-  prodTxt = fs.readFileSync(ARQP, "utf8"); const q = JSON.parse(prodTxt);
+  prodTxt = fs.readFileSync(ARQP, "utf8"); q = JSON.parse(prodTxt);
   if (q.ate !== j.ate) erros.push(`produtos até ${q.ate}, categorias até ${j.ate}`);
   const esperados = [...new Set(ps.map((p) => p.mes))];
   for (const m of esperados) { if ((q.faltam || []).includes(m)) continue; const x = q.meses[m]; if (!x || !x.prods?.length) erros.push(`produtos de ${m} vazios`); }
@@ -56,6 +56,9 @@ try {
       const ms = await page.$$eval("#sMes option", (x) => x.map((o) => o.value).filter(Boolean));
       await page.selectOption("#sMes", ms.at(-1)); if ((await linhas()) < 5) erros.push("produtos do mês vazios"); await ruim("mês");
       const nc = (await page.$$(".cats button")).length; for (let i = 1; i <= nc; i++) { await page.click(`.cats button:nth-child(${i})`); await ruim("categoria"); }
+      const ds = await page.$$eval("#sDia option", (x) => x.map((o) => o.value).filter(Boolean));
+      if (q.dias?.d && Object.keys(q.dias.d).length && !ds.length) erros.push("seletor de dia vazio");
+      if (ds.length) { await page.selectOption("#sDia", ds[0]); if ((await linhas()) < 3) erros.push("produtos do dia vazios"); await ruim("dia"); await page.click("tr.cl"); await ruim("dia detalhe"); await page.selectOption("#sDia", ""); }
       const ls = await page.$$eval("#sLoja option", (x) => x.map((o) => o.value).filter(Boolean));
       if (ls.length) { await page.selectOption("#sLoja", ls[0]); await ruim("loja"); }
       await page.click('.filtros button[data-r="R2"]'); await ruim("regional");

@@ -113,6 +113,7 @@ async function filiais() {
 
 const r2 = (x) => Math.round(x * 100) / 100;
 const lidos = {};
+let diasOut = anterior.dias || null;
 // Semente sem custo pro portal: a coleta do painel guarda (criptografado, ramo dados-raw) as linhas de venda do mês atual e do anterior
 async function sementeRaw() {
   const r = await fetch(`https://raw.githubusercontent.com/${process.env.REPO}/dados-raw/raw.enc?t=${Date.now()}`);
@@ -127,6 +128,24 @@ async function sementeRaw() {
   const linhas = [...(raw.dados?.atual || []), ...(raw.dados?.anterior || [])].filter((l) => String(l.data).slice(0, 10) <= ontem);
   const porMes = {};
   for (const l of linhas) { const m = String(l.data).slice(0, 7); (porMes[m] ||= []).push(l); }
+  // dia a dia (aba Produtos › Dia): catálogo único + por dia {produto: {loja: [valor, qtd]}} e total da categoria por loja
+  {
+    const cat = {}, d = {};
+    for (const l of linhas) {
+      const dia = String(l.data).slice(0, 10), gr = limpa(l.grupo), gc = (gr.match(/^(\d+)\s*-/) || [])[1] || gr || "??";
+      const lj = numDaLoja(l.loja), v = Number(l.valorTotal) || 0, q = l.tipo === "DEVOLUCAO" ? -Math.abs(Number(l.quantidade) || 0) : Number(l.quantidade) || 0;
+      const [pc, ...pn] = limpa(l.produto).split(" - "), k = `${gc}|${pc}`;
+      cat[k] ||= [gc, pc, pn.join(" - ") || pc, limpa(l.marca)];
+      const o = (d[dia] ||= { p: {}, gl: {} }), x = ((o.p[k] ||= {})[lj] ||= [0, 0]); x[0] += v; x[1] += q;
+      (o.gl[gc] ||= {})[lj] = (o.gl[gc][lj] || 0) + v;
+    }
+    for (const o of Object.values(d)) {
+      o.p = Object.fromEntries(Object.entries(o.p).map(([k, ls]) => [k, Object.fromEntries(Object.entries(ls).map(([lj, [v, q]]) => [lj, [r2(v), q]]))]).filter(([, ls]) => Object.values(ls).reduce((a, [v]) => a + v, 0) > 0));
+      o.gl = Object.fromEntries(Object.entries(o.gl).map(([g, x]) => [g, Object.fromEntries(Object.entries(x).map(([lj, v]) => [lj, r2(v)]))]));
+    }
+    diasOut = { cat, d };
+    console.log(`✅ dia a dia: ${Object.keys(d).length} dias (base da coleta, sem consulta ao portal)`);
+  }
   for (const mm of meses) {
     const ls = porMes[mm.mes]; if (!ls?.length) continue;
     // o mês tem que estar completo na base da coleta (do dia 1 até o último dia do mês, ou até ontem)
@@ -148,7 +167,7 @@ async function sementeRaw() {
   }
 }
 let lojas = anterior.lojas || {}, gnomes = anterior.grupos || {}, falhas = 0;
-const salvar = () => fs.writeFileSync(ARQ_BASE, JSON.stringify({ ano: ANO, lojas, grupos: gnomes, meses: { ...anterior.meses, ...lidos } }));
+const salvar = () => fs.writeFileSync(ARQ_BASE, JSON.stringify({ ano: ANO, lojas, grupos: gnomes, meses: { ...anterior.meses, ...lidos }, dias: diasOut }));
 if (!TESTE) { try { await sementeRaw(); salvar(); } catch (e) { console.log("⚠️ base da coleta não usada: " + String(e.message).slice(0, 80)); } }
 // o que já veio da base da coleta não precisa ir ao portal
 for (let i = fila.length - 1; i >= 0; i--) if (lidos[fila[i].mes]) fila.splice(i, 1);
@@ -209,6 +228,6 @@ const faltam = meses.filter((m) => !todos[m.mes]).map((m) => m.mes);
 if (!Object.keys(lidos).length && faltam.length) throw new Error("nenhum mês lido do portal");
 // parcial também publica: a aba mostra o que já entrou e avisa os meses que faltam (a próxima rodada completa)
 if (faltam.length) console.log(`⚠️ ainda faltam: ${faltam.join(", ")} — publica o que já entrou`);
-const out = { geradoEm: new Date().toISOString(), ano: ANO, ate: ontem, lojas, grupos: gnomes, faltam, meses: Object.fromEntries(meses.filter((m) => todos[m.mes]).map((m) => [m.mes, todos[m.mes]])) };
+const out = { geradoEm: new Date().toISOString(), ano: ANO, ate: ontem, lojas, grupos: gnomes, faltam, dias: diasOut, meses: Object.fromEntries(meses.filter((m) => todos[m.mes]).map((m) => [m.mes, todos[m.mes]])) };
 fs.writeFileSync("saida/produtos.json", JSON.stringify(out));
 console.log(`✅ produtos.json: ${meses.length} meses (${Object.keys(lidos).length} lidos agora, ${falhas} falha(s)) · ${(fs.statSync("saida/produtos.json").size / 1048576).toFixed(1)} MB`);

@@ -96,7 +96,7 @@ const COR={"05":"#00388a","02":"#e3262b","01":"#2a9d8f","04":"#f08a24","03":"#8e
 const corDe=c=>COR[c]||"#9aa1b3";
 const REGS=[["","Rede toda"],["R1","R1 · Uara"],["R2","R2 · Diego"],["R3","R3 · Alexandre"],["R4","R4 · Michel"]];
 const dtBR=s=>s.slice(8,10)+"/"+s.slice(5,7);
-let D=null,P=null,SEN="",S={reg:"",foco:"",aba:"cat",pmes:"",pcat:"",ploja:"",aberto:"",lim:30};
+let D=null,P=null,SEN="",S={reg:"",foco:"",aba:"cat",pmes:"",pcat:"",ploja:"",pdia:"",aberto:"",lim:30};
 try{const x=JSON.parse(localStorage.getItem("categorias-baianao")||"{}");if(x.reg!=null)S.reg=x.reg;if(x.aba)S.aba=x.aba}catch(e){}
 const salva=()=>{try{localStorage.setItem("categorias-baianao",JSON.stringify({reg:S.reg,aba:S.aba}))}catch(e){}};
 
@@ -265,9 +265,14 @@ function telaProdutos(){
   const mesesP=Object.keys(P.meses).sort(),grupos=Object.keys(P.grupos).filter(g=>/^\d+$/.test(g)).sort();
   if(!S.pcat||!grupos.includes(S.pcat))S.pcat=grupos.includes("05")?"05":grupos[0];
   if(S.pmes&&!mesesP.includes(S.pmes))S.pmes="";
-  const sel=S.pmes?[S.pmes]:mesesP,naReg=lj=>!S.reg||regLoja(lj)===S.reg;
+  // dia a dia (mês atual e anterior, da base da coleta)
+  const DD=P.dias?.d||{},diasP=Object.keys(DD).sort().filter(d=>!S.pmes||d.startsWith(S.pmes)).reverse();
+  if(S.pdia&&!DD[S.pdia])S.pdia="";
+  const fonteDia=d=>({prods:Object.entries(DD[d].p).map(([k,l])=>{const c=P.dias.cat[k]||[k.split("|")[0],k.split("|")[1],k,""];return[c[0],c[1],c[2],c[3],l]}),gl:DD[d].gl});
+  const fonte=m=>m.length===10?fonteDia(m):P.meses[m];
+  const sel=S.pdia?[S.pdia]:S.pmes?[S.pmes]:mesesP,naReg=lj=>!S.reg||regLoja(lj)===S.reg;
   // lojas que aparecem (para o seletor), dentro do regional escolhido
-  const lojasCat=new Set();for(const m of sel)for(const lj of Object.keys(P.meses[m].gl[S.pcat]||{}))if(naReg(lj))lojasCat.add(lj);
+  const lojasCat=new Set();for(const m of sel)for(const lj of Object.keys(fonte(m).gl[S.pcat]||{}))if(naReg(lj))lojasCat.add(lj);
   if(S.ploja&&!lojasCat.has(S.ploja))S.ploja="";
   // lojas em funcionamento = as que tiveram venda no último mês fechado (loja sem venda nesse mês fechou e não entra na contagem)
   const fimMes=m=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).toISOString().slice(0,10);
@@ -277,15 +282,17 @@ function telaProdutos(){
   const dentro=lj=>naReg(lj)&&(!S.ploja||lj===S.ploja);
   // total da categoria no recorte e por loja
   let totCat=0;const catLoja={};
-  for(const m of sel)for(const [lj,v] of Object.entries(P.meses[m].gl[S.pcat]||{}))if(dentro(lj)){totCat+=v;catLoja[lj]=(catLoja[lj]||0)+v}
+  const F=Object.fromEntries(sel.map(m=>[m,fonte(m)]));
+  for(const m of sel)for(const [lj,v] of Object.entries(F[m].gl[S.pcat]||{}))if(dentro(lj)){totCat+=v;catLoja[lj]=(catLoja[lj]||0)+v}
   // produtos no recorte
   const pr={};
-  for(const m of sel)for(const [g,c,n,mc,l] of P.meses[m].prods){if(g!==S.pcat)continue;
+  for(const m of sel)for(const [g,c,n,mc,l] of F[m].prods){if(g!==S.pcat)continue;
     for(const [lj,[v,q]] of Object.entries(l)){if(!dentro(lj))continue;const x=(pr[c]||={c,n,m:mc,v:0,q:0,l:{},pm:{}});x.v+=v;x.q+=q;const y=(x.l[lj]||=[0,0]);y[0]+=v;y[1]+=q;x.pm[m]=(x.pm[m]||0)+v}}
   const lista=Object.values(pr).filter(x=>x.v>0).sort((a,b)=>b.v-a.v),top10=lista.slice(0,10).reduce((s,x)=>s+x.v,0);
-  const nomeCat=P.grupos[S.pcat]?D.nomes[S.pcat]||P.grupos[S.pcat]:S.pcat,per=S.pmes?MESES_L[+S.pmes.slice(5,7)-1]+" de "+S.pmes.slice(0,4):P.faltam?.length?mesesP.map(m=>MESES[+m.slice(5,7)-1]).join(" + ")+" (até "+dtBR(P.ate)+")":"o ano todo (01/01 a "+dtBR(P.ate)+")";
+  const nomeCat=P.grupos[S.pcat]?D.nomes[S.pcat]||P.grupos[S.pcat]:S.pcat,per=S.pdia?"dia "+dtBR(S.pdia)+"/"+S.pdia.slice(0,4):S.pmes?MESES_L[+S.pmes.slice(5,7)-1]+" de "+S.pmes.slice(0,4):P.faltam?.length?mesesP.map(m=>MESES[+m.slice(5,7)-1]).join(" + ")+" (até "+dtBR(P.ate)+")":"o ano todo (01/01 a "+dtBR(P.ate)+")";
   const alvo=S.ploja?nomeLoja(S.ploja):S.reg?REGS.find(r=>r[0]===S.reg)[1]:"Rede toda";
   let h=`<div class="card"><div class="ctrl"><label>Mês</label><select id="sMes"><option value="">${P.faltam?.length?"Todos os meses já carregados":"Ano todo"}</option>${mesesP.map(m=>`<option value="${m}" ${S.pmes===m?"selected":""}>${MESES_L[+m.slice(5,7)-1][0].toUpperCase()+MESES_L[+m.slice(5,7)-1].slice(1)}${P.meses[m].ate<new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).toISOString().slice(0,10)?" (até "+dtBR(P.meses[m].ate)+")":""}</option>`).join("")}</select>
+    <label>Dia</label><select id="sDia" ${diasP.length?"":"disabled"}><option value="">${diasP.length?"Todos os dias":"Dia a dia só nos 2 últimos meses"}</option>${diasP.map(d=>`<option value="${d}" ${S.pdia===d?"selected":""}>${dtBR(d)} · ${["dom","seg","ter","qua","qui","sex","sáb"][new Date(d+"T12:00:00Z").getUTCDay()]}</option>`).join("")}</select>
     <label>Loja</label><select id="sLoja"><option value="">Todas as lojas${S.reg?" do "+S.reg:""}</option>${[...lojasCat].sort((a,b)=>(P.lojas[a]?.num||0)-(P.lojas[b]?.num||0)).map(lj=>`<option value="${lj}" ${S.ploja===lj?"selected":""}>${esc(nomeLoja(lj))}</option>`).join("")}</select></div>
     <div class="cats">${grupos.map(g=>`<button data-g="${g}" class="${S.pcat===g?"on":""}" style="${S.pcat===g?`background:${corDe(g)};border-color:${corDe(g)}`:""}"><i class="cor" style="background:${corDe(g)}"></i>${esc(D.nomes[g]||P.grupos[g])}</button>`).join("")}</div>
     ${P.faltam?.length?`<p class="sub" style="margin:0 0 8px;color:var(--at)">Carregando o histórico: ${P.faltam.map(m=>MESES[+m.slice(5,7)-1]).join(", ")} ainda não ${P.faltam.length>1?"entraram":"entrou"} — entra${P.faltam.length>1?"m":""} sozinho${P.faltam.length>1?"s":""} na atualização desta madrugada.</p>`:""}
@@ -301,7 +308,7 @@ function telaProdutos(){
   ${lista.slice(0,S.lim).map((x,i)=>{const p=totCat?x.v/totCat:0,ab=!S.ploja&&S.aberto===x.c;
     let r=`<tr class="${S.ploja?"":"cl"}" data-p="${esc(x.c)}"><td>${i+1}</td><td><b>${esc(x.n)}</b><div class="cod">${esc(x.c)}${x.m?" · "+esc(x.m):""}</div></td><td class="n">${Math.round(x.q).toLocaleString("pt-BR")}</td><td class="n">${brl(x.v)}</td><td class="n"><b>${pc(p)}</b></td>${S.ploja?"":`<td class="n">${Object.entries(x.l).filter(([lj,[v]])=>v>0&&ativas.has(lj)).length} de ${[...ativas].filter(lj=>!S.reg||regLoja(lj)===S.reg).length} lojas</td>`}<td><div class="bar"><div style="width:${Math.max(1,x.v/n1.v*100)}%;background:${corDe(S.pcat)}"></div></div></td></tr>`;
     if(ab){const lj=Object.entries(x.l).filter(([,[v]])=>v>0).sort((a,b)=>b[1][0]-a[1][0]),sem=[...ativas].filter(l=>(!S.reg||regLoja(l)===S.reg)&&!(x.l[l]&&x.l[l][0]>0)).sort((a,b)=>(P.lojas[a]?.num||0)-(P.lojas[b]?.num||0));
-      r+=`<tr class="det"><td colspan="7">${S.pmes?"":`<b style="font-size:12.5px">Mês a mês</b><div class="mes">${mesesP.map(m=>`<div>${MESES[+m.slice(5,7)-1]}<b>${x.pm[m]?mi(x.pm[m]):"—"}</b></div>`).join("")}</div>`}
+      r+=`<tr class="det"><td colspan="7">${S.pmes||S.pdia?"":`<b style="font-size:12.5px">Mês a mês</b><div class="mes">${mesesP.map(m=>`<div>${MESES[+m.slice(5,7)-1]}<b>${x.pm[m]?mi(x.pm[m]):"—"}</b></div>`).join("")}</div>`}
       <b style="font-size:12.5px">Por loja</b><div class="tw"><table class="mini"><thead><tr><th>Loja</th><th>Regional</th><th class="n">Qtd</th><th class="n">Vendido</th><th class="n">% do produto</th><th class="n">% na categoria da loja</th></tr></thead><tbody>
       ${lj.map(([l,[v,q]])=>`<tr><td>${esc(nomeLoja(l))}</td><td>${esc(regLoja(l))}</td><td class="n">${Math.round(q).toLocaleString("pt-BR")}</td><td class="n">${brl(v)}</td><td class="n">${pc(x.v?v/x.v:0)}</td><td class="n"><b>${pc(catLoja[l]?v/catLoja[l]:0)}</b></td></tr>`).join("")}</tbody></table></div>
       ${sem.length?`<p class="sub" style="margin:8px 0 0"><b>Não venderam este produto (${sem.length}):</b> ${sem.map(l=>esc(nomeLoja(l))).join(" · ")}</p>`:`<p class="sub" style="margin:8px 0 0"><b>Todas as lojas venderam este produto.</b></p>`}
@@ -310,7 +317,8 @@ function telaProdutos(){
   </tbody></table></div>${lista.length>S.lim?`<button class="mais" id="bMais">Ver mais ${Math.min(50,lista.length-S.lim)} produtos (de ${lista.length})</button>`:""}</div>`;
   h+=`<p class="foot">Fonte: portal Universo Baianão (Análise Dinâmica de Produto) · valores líquidos de devoluções, por isso o total pode diferir um pouco da venda mercantil da aba Categorias · atualiza sozinho todo dia à 01:00 com os dados até o dia anterior</p>`;
   $("#m").innerHTML=h;
-  $("#sMes").onchange=e=>{S.pmes=e.target.value;S.aberto="";S.lim=30;telaProdutos()};
+  $("#sMes").onchange=e=>{S.pmes=e.target.value;if(S.pdia&&S.pmes&&!S.pdia.startsWith(S.pmes))S.pdia="";S.aberto="";S.lim=30;telaProdutos()};
+  $("#sDia").onchange=e=>{S.pdia=e.target.value;if(S.pdia)S.pmes=S.pdia.slice(0,7);S.aberto="";S.lim=30;telaProdutos()};
   $("#sLoja").onchange=e=>{S.ploja=e.target.value;S.aberto="";S.lim=30;telaProdutos()};
   document.querySelectorAll(".cats button").forEach(b=>b.onclick=()=>{S.pcat=b.dataset.g;S.aberto="";S.lim=30;telaProdutos()});
   document.querySelectorAll("tr.cl").forEach(t=>t.onclick=()=>{S.aberto=S.aberto===t.dataset.p?"":t.dataset.p;telaProdutos()});

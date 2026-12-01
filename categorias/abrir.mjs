@@ -13,7 +13,7 @@ try {
   const d = crypto.createDecipheriv("aes-256-gcm", k, Buffer.from(e.iv, "base64"));
   d.setAuthTag(b.subarray(-16));
   const j = JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(0, -16)), d.final()])));
-  if (QUAL === "produtos") { fs.writeFileSync(process.argv[2], JSON.stringify({ ano: j.ano, lojas: j.lojas, grupos: j.grupos, meses: j.meses })); console.log(`✅ produtos anteriores: ${Object.keys(j.meses).length} meses`); }
+  if (QUAL === "produtos") { fs.writeFileSync(process.argv[2], JSON.stringify({ ano: j.ano, lojas: j.lojas, grupos: j.grupos, meses: j.meses, dias: j.dias || null })); console.log(`✅ produtos anteriores: ${Object.keys(j.meses).length} meses`); }
   else if (process.argv[4] === "completo") { fs.writeFileSync(process.argv[2], JSON.stringify(j)); console.log(`✅ categorias publicadas: até ${j.ate}`); }
   else { fs.writeFileSync(process.argv[2], JSON.stringify({ ano: j.ano, partes: j.partes })); console.log(`✅ leitura anterior: ${j.partes.length} quinzenas (até ${j.ate})`); }
 } catch (e) { console.log("⚠️ " + String(e.message).slice(0, 120) + " — vai ler tudo do portal"); }
