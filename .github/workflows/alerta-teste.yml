@@ -1,0 +1,18 @@
+name: Teste do aviso por e-mail
+# Só manual: testa o aviso reserva por e-mail (abre ou fecha o issue de teste).
+on:
+  workflow_dispatch:
+    inputs:
+      acao: { description: "abrir ou fechar", type: choice, options: [abrir, fechar], default: abrir }
+permissions:
+  issues: write
+jobs:
+  teste:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          bash .github/alerta-email.sh "${{ github.event.inputs.acao }}" "🧪 Teste do aviso por e-mail das automações" "Teste - se você recebeu este e-mail, o aviso reserva das automações está funcionando. Não precisa fazer nada."
