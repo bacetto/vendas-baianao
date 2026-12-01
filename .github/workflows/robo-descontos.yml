@@ -35,6 +35,7 @@ on:
 permissions:
   contents: write
   actions: write
+  issues: write
 
 jobs:
   robo:
@@ -109,7 +110,17 @@ jobs:
           DURACAO_MIN: ${{ github.event.inputs.minutos || '340' }}
         run: |
           set -o pipefail
-          node src/aprovacao/robo.js 2>&1 | grep --line-buffered -E '^(✅|⚠️|❌|▶|🧪|Fora)|rror' | sed -u -E 's/^(.{160}).*/\1/'
+          node src/aprovacao/robo.js 2>&1 | tee /tmp/robo.log | grep --line-buffered -E '^(✅|⚠️|❌|▶|🧪|Fora)|rror' | sed -u -E 's/^(.{160}).*/\1/'
+
+      - name: WhatsApp caiu? → aviso reserva por e-mail
+        if: always() && steps.vez.outputs.seguir == '1' && env.ACAO == 'rodar'
+        run: |
+          T="⚠️ WhatsApp do robô de descontos caiu"
+          if grep -qE "Tempo esgotado conectando no WhatsApp|foi desconectado do celular|ainda não foi conectado" /tmp/robo.log 2>/dev/null; then
+            bash "$GITHUB_WORKSPACE/.github/alerta-email.sh" abrir "$T" "O robô de descontos não conseguiu conectar no WhatsApp, então ele não aprova nem avisa no grupo até voltar. Os pedidos ficam com o Ed. Abra o chat com o Claude e peça pra olhar o robô."
+          elif grep -q "WhatsApp do robô conectado" /tmp/robo.log 2>/dev/null; then
+            bash "$GITHUB_WORKSPACE/.github/alerta-email.sh" fechar "$T" "WhatsApp do robô voltou"
+          fi
 
       - name: Chamar o próximo turno
         if: always() && steps.vez.outputs.seguir == '1' && env.ACAO == 'rodar'

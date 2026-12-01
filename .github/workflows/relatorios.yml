@@ -42,6 +42,7 @@ on:
 permissions:
   contents: read
   actions: write
+  issues: write
 
 concurrency:
   group: whatsapp
@@ -165,17 +166,24 @@ jobs:
             gh workflow run relatorios.yml --repo "$GITHUB_REPOSITORY" --ref main -f acao=auto -f tentativa=$N
           else
             timeout 150 $Q node src/alerta.js "❌ *Relatório NÃO enviado* ($CHAVE) depois de 6 tentativas — falhou em: $ETAPA. Precisa olhar: $LINK" || true
+            bash "$GITHUB_WORKSPACE/.github/alerta-email.sh" abrir "❌ Relatório do WhatsApp não enviado" "O relatório $CHAVE não saiu depois de 6 tentativas (falhou em: $ETAPA). Abra o chat com o Claude e peça pra olhar os relatórios."
           fi
 
       - name: Passou do horário → avisar
         if: steps.slot.outputs.desistiu == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           timeout 150 $Q node src/alerta.js "❌ *Relatório NÃO enviado*: as novas tentativas passaram do horário. Veja: ${{ github.server_url }}/${{ github.repository }}/actions" || true
+          bash "$GITHUB_WORKSPACE/.github/alerta-email.sh" abrir "❌ Relatório do WhatsApp não enviado" "As novas tentativas do relatório passaram do horário. Abra o chat com o Claude e peça pra olhar os relatórios."
 
       - name: Resolvido → avisar
         if: success() && github.event.inputs.tentativa != '' && github.event.inputs.tentativa != '0' && steps.envio.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           timeout 150 $Q node src/alerta.js "✅ *Resolvido*: ${{ steps.slot.outputs.chave }} enviado na tentativa ${{ github.event.inputs.tentativa }}." || true
+          bash "$GITHUB_WORKSPACE/.github/alerta-email.sh" fechar "❌ Relatório do WhatsApp não enviado" "Relatório voltou a sair"
 
       - name: Fechar sessão (criptografada)
         id: fechar
