@@ -26,6 +26,7 @@ export async function zap({ pasta = "sessao-aprov", onTexto } = {}) {
       if (u.connection === "close") {
         aberto = false;
         const code = u.lastDisconnect?.error?.output?.statusCode;
+        if (!aberto) console.log(`⚠️ WhatsApp do robô fechou ao conectar (código ${code ?? "?"}: ${String(u.lastDisconnect?.error?.message || "").slice(0, 60)})`);
         if (code === DisconnectReason.loggedOut) { console.log("❌ WhatsApp do robô foi desconectado do celular"); fim = true; return; }
         if (!fim) setTimeout(abrir, 3000);
       }
