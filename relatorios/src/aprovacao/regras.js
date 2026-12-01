@@ -140,7 +140,7 @@ export function projetar(item, base) {
 // Só entra na automação o pedido que APENAS o Ednilson pode liberar (grupo aprovador "... (Apenas Ednilson)").
 // Se mais alguém puder aprovar (Gerentes, Regionais, Compras...) ou o portal não disser quem aprova: fica fora (nem avisa).
 export function soEdnilson(item) {
-  if (item?.decision?.canDecide === false) return false;
+  // 01/12 (Gabriel): ACIMA de 20% TUDO passa pelo robô (mesmo sem lista de aprovadores ou se o portal ainda não liberou a decisão)
   // 01/12: o portal às vezes manda o pedido SEM a lista de aprovadores (ex.: "nível 1: margem ainda não disponível pra avaliar")
   // e o robô ignorava (ex.: #036296, 24%). Acima de 20% só o Ed aprova de qualquer jeito -> entra mesmo sem a lista.
   // 28/11 (Gabriel): desconto ATÉ 20% é sempre do regional/gerente -> NUNCA entra no robô (nem aprova, nem avisa),

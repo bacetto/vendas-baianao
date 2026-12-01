@@ -282,12 +282,14 @@ async function ciclo() {
   const itens = await portal.pendentes();
   for (const it of itens) {
     if (!it?.id) continue;
-    if (it?.decision?.canDecide === false || (it?.decision?.finalStatus && it.decision.finalStatus !== "PENDENTE")) continue;
+    if (it?.decision?.finalStatus && it.decision.finalStatus !== "PENDENTE") continue; // já decidido
     if (!soEdnilson(it)) continue; // outra pessoa também pode aprovar: fora da automação (nem aprova, nem avisa)
     primeiraVez[it.id] ||= Date.now();
     const reg = regionalDe(filial[String(it.branchCode).trim()] ?? it.regional);
     { const dp = diaPedidos(); const rg = reg || "?"; if (dp.ids[it.id] !== rg && (dp.ids[it.id] === undefined || dp.ids[it.id] === "?")) { dp.ids[it.id] = rg; sujo = true; } }
     let d = decidir(it, reg, est, servDe(reg));
+    // 01/12: portal ainda não deixa o Ed decidir esse pedido -> não tenta aprovar, mas avisa no grupo (fica pro Ed)
+    if (it?.decision?.canDecide === false && d.acao === "APROVAR") d = { acao: "MANUAL", motivo: "o portal ainda não liberou a decisão desse pedido pro Ed" };
     if (d.acao === "ESPERAR") {
       if (Date.now() - primeiraVez[it.id] < 10 * 60e3) continue; // números do dia chegando
       d = { acao: "MANUAL", motivo: "não consegui ler (ou conferir) os números do dia do regional no portal" };
