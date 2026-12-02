@@ -288,7 +288,7 @@ function telaProdutos(){
   const pr={};
   for(const m of sel)for(const [g,c,n,mc,l] of F[m].prods){if(g!==S.pcat)continue;
     for(const [lj,[v,q]] of Object.entries(l)){if(!dentro(lj))continue;const x=(pr[c]||={c,n,m:mc,v:0,q:0,l:{},pm:{}});x.v+=v;x.q+=q;const y=(x.l[lj]||=[0,0]);y[0]+=v;y[1]+=q;x.pm[m]=(x.pm[m]||0)+v}}
-  const lista=Object.values(pr).filter(x=>x.v>0).sort((a,b)=>b.v-a.v),top10=lista.slice(0,10).reduce((s,x)=>s+x.v,0);
+  const lista=juntarCores(pr),top10=lista.slice(0,10).reduce((s,x)=>s+x.v,0);
   const nomeCat=P.grupos[S.pcat]?D.nomes[S.pcat]||P.grupos[S.pcat]:S.pcat,per=S.pdia?"dia "+dtBR(S.pdia)+"/"+S.pdia.slice(0,4):S.pmes?MESES_L[+S.pmes.slice(5,7)-1]+" de "+S.pmes.slice(0,4):P.faltam?.length?mesesP.map(m=>MESES[+m.slice(5,7)-1]).join(" + ")+" (até "+dtBR(P.ate)+")":"o ano todo (01/01 a "+dtBR(P.ate)+")";
   const alvo=S.ploja?nomeLoja(S.ploja):S.reg?REGS.find(r=>r[0]===S.reg)[1]:"Rede toda";
   let h=`<div class="card"><div class="ctrl"><label>Mês</label><select id="sMes"><option value="">${P.faltam?.length?"Todos os meses já carregados":"Ano todo"}</option>${mesesP.map(m=>`<option value="${m}" ${S.pmes===m?"selected":""}>${MESES_L[+m.slice(5,7)-1][0].toUpperCase()+MESES_L[+m.slice(5,7)-1].slice(1)}${P.meses[m].ate<new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).toISOString().slice(0,10)?" (até "+dtBR(P.meses[m].ate)+")":""}</option>`).join("")}</select>
@@ -303,7 +303,7 @@ function telaProdutos(){
     <div class="kpi"><span class="sub">Produto que mais vendeu</span><b style="font-size:15px">${n1?esc(n1.n):"—"}</b><span class="sub">${n1?mi(n1.v)+" · "+pc(totCat?n1.v/totCat:0)+" da categoria":""}</span></div>
     <div class="kpi"><span class="sub">Os 10 mais vendidos somam</span><b>${pc(totCat?top10/totCat:0)}</b><span class="sub">da venda da categoria</span></div>
     <div class="kpi"><span class="sub">Produtos diferentes vendidos</span><b>${lista.length.toLocaleString("pt-BR")}</b><span class="sub">${S.ploja?"nesta loja":ativasCat.size+" lojas em funcionamento venderam"}</span></div></div>`;
-  h+=`<div class="card"><h2>Ranking dos produtos</h2><p class="sub" style="margin:0 0 8px">${S.ploja?"% da categoria = quanto o produto representou na venda da categoria nesta loja.":`Clique num produto para ver quanto cada loja vendeu dele, quanto ele representou na venda da categoria em cada loja e quais lojas não venderam. “Vendeu em” = em quantas das lojas em funcionamento o produto teve venda (loja em funcionamento = vendeu em ${MESES_L[+mesRef.slice(5,7)-1]}; quem não vendeu fechou e não entra na conta).`}</p>
+  h+=`<div class="card"><h2>Ranking dos produtos</h2><p class="sub" style="margin:0 0 8px">O mesmo produto em cores diferentes aparece uma vez só, com a soma de todas as cores. ${S.ploja?"% da categoria = quanto o produto representou na venda da categoria nesta loja.":`Clique num produto para ver quanto cada loja vendeu dele, quanto ele representou na venda da categoria em cada loja e quais lojas não venderam. “Vendeu em” = em quantas das lojas em funcionamento o produto teve venda (loja em funcionamento = vendeu em ${MESES_L[+mesRef.slice(5,7)-1]}; quem não vendeu fechou e não entra na conta).`}</p>
   <div class="tw"><table><thead><tr><th>#</th><th>Produto</th><th class="n">Qtd</th><th class="n">Vendido</th><th class="n">% da categoria</th>${S.ploja?"":`<th class="n" title="Em quantas lojas o produto vendeu, das lojas em funcionamento (as que tiveram venda em ${MESES_L[+mesRef.slice(5,7)-1]})">Vendeu em</th>`}<th style="width:16%"></th></tr></thead><tbody>
   ${lista.slice(0,S.lim).map((x,i)=>{const p=totCat?x.v/totCat:0,ab=!S.ploja&&S.aberto===x.c;
     let r=`<tr class="${S.ploja?"":"cl"}" data-p="${esc(x.c)}"><td>${i+1}</td><td><b>${esc(x.n)}</b><div class="cod">${esc(x.c)}${x.m?" · "+esc(x.m):""}</div></td><td class="n">${Math.round(x.q).toLocaleString("pt-BR")}</td><td class="n">${brl(x.v)}</td><td class="n"><b>${pc(p)}</b></td>${S.ploja?"":`<td class="n">${Object.entries(x.l).filter(([lj,[v]])=>v>0&&ativas.has(lj)).length} de ${[...ativas].filter(lj=>!S.reg||regLoja(lj)===S.reg).length} lojas</td>`}<td><div class="bar"><div style="width:${Math.max(1,x.v/n1.v*100)}%;background:${corDe(S.pcat)}"></div></div></td></tr>`;
@@ -336,6 +336,21 @@ function tokensSemCor(nome){
 }
 const semCor=n=>tokensSemCor(n).join(" ").replace(/\b(\d+)\s*(PORTAS|PORTA|PTS|PT|P)\b/g,"$1P").replace(/\b(\d+)\s*(GAVETAS|GAVETA|GVTS|GVT|G)\b/g,"$1G");
 const nomeSemCor=n=>tokensSemCor(n).join(" ").replace(/\s+/g," ").trim();
+/* junta o mesmo produto em cores diferentes (soma qtd, valor, lojas e meses); preço médio parecido confirma que é o mesmo */
+function juntarCores(pr){
+  const grp={};
+  for(const x of Object.values(pr)){if(!(x.v>0))continue;const kk=semCor(x.n);(grp[kk]||=[]).push(x)}
+  const juntos=[];
+  for(const [kk,lst] of Object.entries(grp)){
+    lst.sort((a,b)=>a.v/Math.max(a.q,1e-9)-b.v/Math.max(b.q,1e-9));let cl=null;
+    for(const x of lst){const pu=x.v/Math.max(x.q,1e-9);
+      if(!cl||pu>cl.pmin*1.15){cl={k:kk,pmin:pu,itens:[],v:0,q:0,l:{},pm:{}};juntos.push(cl)}
+      cl.itens.push(x);cl.v+=x.v;cl.q+=x.q;for(const [lj,[v,q]] of Object.entries(x.l)){const y=(cl.l[lj]||=[0,0]);y[0]+=v;y[1]+=q}
+      for(const [m,v] of Object.entries(x.pm||{}))cl.pm[m]=(cl.pm[m]||0)+v}}
+  for(const g of juntos){g.itens.sort((a,b)=>b.v-a.v);const p0=g.itens[0];g.n=g.itens.length>1?nomeSemCor(p0.n):p0.n;g.c=g.itens.map(i=>i.c).join(", ");g.m=p0.m;g.cores=g.itens.length;
+    if(g.cores>1)g.n+=` · ${g.cores} cores`}
+  return juntos.sort((a,b)=>b.v-a.v);
+}
 /* ---------- aba Metas por produto: 10 mais vendidos de cada categoria, média por dia e meta diária por loja ---------- */
 function telaMetas(){
   const mesesP=Object.keys(P.meses).sort(),grupos=Object.keys(P.grupos).filter(g=>/^\d+$/.test(g)).sort();
@@ -360,17 +375,8 @@ function telaMetas(){
   for(const m of sel){for(const [lj,v] of Object.entries(P.meses[m].gl[S.pcat]||{}))if(dentro.has(lj))totCat+=v;
     for(const [g,c,n,mc,l] of P.meses[m].prods){if(g!==S.pcat)continue;
       for(const [lj,[v,q]] of Object.entries(l)){if(!dentro.has(lj))continue;const x=(pr[c]||={c,n,m:mc,v:0,q:0,l:{}});x.v+=v;x.q+=q;const y=(x.l[lj]||=[0,0]);y[0]+=v;y[1]+=q}}}
-  // 02/12 (Gabriel): mesmo produto em cores diferentes vira UM produto (a cor sai do nome); preço médio parecido confirma que é o mesmo
-  const grp={};
-  for(const x of Object.values(pr)){if(!(x.v>0))continue;const kk=semCor(x.n);(grp[kk]||=[]).push(x)}
-  const juntos=[];
-  for(const [kk,lst] of Object.entries(grp)){
-    lst.sort((a,b)=>a.v/Math.max(a.q,1e-9)-b.v/Math.max(b.q,1e-9));let cl=null;
-    for(const x of lst){const pu=x.v/Math.max(x.q,1e-9);
-      if(!cl||pu>cl.pmin*1.15){cl={k:kk,pmin:pu,itens:[],v:0,q:0,l:{}};juntos.push(cl)}
-      cl.itens.push(x);cl.v+=x.v;cl.q+=x.q;for(const [lj,[v,q]] of Object.entries(x.l)){const y=(cl.l[lj]||=[0,0]);y[0]+=v;y[1]+=q}}}
-  for(const g of juntos){g.itens.sort((a,b)=>b.v-a.v);const p0=g.itens[0];g.n=g.itens.length>1?nomeSemCor(p0.n):p0.n;g.c=g.itens.map(i=>i.c).join(", ");g.m=p0.m;g.cores=g.itens.length;
-    if(g.cores>1)g.n+=` · ${g.cores} cores`}
+  // 02/12 (Gabriel): mesmo produto em cores diferentes vira UM produto (a cor sai do nome)
+  const juntos=juntarCores(pr);
   const top=juntos.sort((a,b)=>b.v-a.v).slice(0,10);
   const k=1+(Number(S.mcres)||0)/100,nomeCat=D.nomes[S.pcat]||P.grupos[S.pcat]||S.pcat;
   const q1=v=>v.toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1}),q2=v=>v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
