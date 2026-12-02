@@ -81,13 +81,20 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: relatorios/sessao-aprov.tar.enc
-          key: robo-wa-${{ github.run_id }}
-          restore-keys: robo-wa-
+          key: robo-wa2-${{ github.run_id }}
+          # 02/12: robo-wa2- = sessões novas; reserva = última sessão boa antes da troca de chave
+          restore-keys: |
+            robo-wa2-
+            robo-wa-46856692257
       - name: Abrir sessão
         if: steps.vez.outputs.seguir == '1'
         run: |
           if [ -f sessao-aprov.tar.enc ]; then
-            { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:SENHA -in sessao-aprov.tar.enc 2>/dev/null || openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:SENHA_ANTIGA -in sessao-aprov.tar.enc; } | tar xzf - && echo "Sessão aberta" || echo "⚠️ não abriu a sessão"
+            # 02/12: abre com a chave nova; se não for ela, com a antiga (decifra pra arquivo e confere antes de usar)
+            ok=""; for v in SENHA SENHA_ANTIGA; do
+              openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:$v -in sessao-aprov.tar.enc -out /tmp/sessao.tgz 2>/dev/null && tar tzf /tmp/sessao.tgz >/dev/null 2>&1 && { tar xzf /tmp/sessao.tgz && ok=1; break; }
+            done; rm -f /tmp/sessao.tgz
+            [ -n "$ok" ] && echo "Sessão aberta" || echo "⚠️ não abriu a sessão"
           else echo "Sem sessão salva"; fi
 
       - name: Conectar WhatsApp do robô (mostra o código)
@@ -133,11 +140,12 @@ jobs:
         id: fechar
         if: always() && steps.vez.outputs.seguir == '1'
         run: |
-          if [ -d sessao-aprov ]; then
+          # 02/12: só guarda sessão que está conectada de verdade (nunca troca uma boa por uma vazia)
+          if [ -d sessao-aprov ] && grep -q '"me"' sessao-aprov/creds.json 2>/dev/null; then
             tar czf - sessao-aprov | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:SENHA -out sessao-aprov.tar.enc && echo "ok=1" >> "$GITHUB_OUTPUT"
           fi
       - if: always() && steps.fechar.outputs.ok == '1'
         uses: actions/cache/save@v4
         with:
           path: relatorios/sessao-aprov.tar.enc
-          key: robo-wa-${{ github.run_id }}
+          key: robo-wa2-${{ github.run_id }}

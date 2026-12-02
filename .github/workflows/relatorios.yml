@@ -85,7 +85,11 @@ jobs:
       - name: Abrir sessão
         run: |
           if [ -f sessao.tar.enc ]; then
-            { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:SENHA -in sessao.tar.enc 2>/dev/null || openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:SENHA_ANTIGA -in sessao.tar.enc; } | tar xzf - && echo "Sessão aberta" || echo "⚠️ não abriu a sessão"
+            # 02/12: abre com a chave nova; se não for ela, com a antiga (decifra pra arquivo e confere antes de usar)
+            ok=""; for v in SENHA SENHA_ANTIGA; do
+              openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:$v -in sessao.tar.enc -out /tmp/sessao.tgz 2>/dev/null && tar tzf /tmp/sessao.tgz >/dev/null 2>&1 && { tar xzf /tmp/sessao.tgz && ok=1; break; }
+            done; rm -f /tmp/sessao.tgz
+            [ -n "$ok" ] && echo "Sessão aberta" || echo "⚠️ não abriu a sessão"
           else echo "Sem sessão salva"; fi
 
       - name: O que mandar agora?
@@ -190,7 +194,8 @@ jobs:
         id: fechar
         if: always() && (steps.ok.outputs.seguir == 'true' || env.ACAO == 'conectar-whatsapp')
         run: |
-          if [ -d sessao ]; then
+          # 02/12: só guarda sessão que está conectada de verdade (nunca troca uma boa por uma vazia)
+          if [ -d sessao ] && grep -q '"me"' sessao/creds.json 2>/dev/null; then
             tar czf - sessao | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:SENHA -out sessao.tar.enc && echo "ok=1" >> "$GITHUB_OUTPUT"
           fi
       - name: Guardar sessão do WhatsApp
