@@ -337,15 +337,21 @@ function tokensSemCor(nome){
 }
 const semCor=n=>tokensSemCor(n).join(" ").replace(/\b(\d+)\s*(PORTAS|PORTA|PTS|PT|P)\b/g,"$1P").replace(/\b(\d+)\s*(GAVETAS|GAVETA|GVTS|GVT|G)\b/g,"$1G");
 const nomeSemCor=n=>tokensSemCor(n).join(" ").replace(/\s+/g," ").trim();
+// chave do produto: palavras sem cor, em qualquer ordem, sem a marca (o portal às vezes põe a marca no nome, às vezes não)
+const chaveProd=(n,marca)=>{
+  const mk=String(marca||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/[\s/\-]+/).filter(t=>t.length>=3);
+  const tk=semCor(n).split(" ").filter(Boolean),trunc=String(n).length>=29;
+  return tk.filter((t,i)=>!mk.includes(t)&&!(i===tk.length-1&&trunc&&t.length>=3&&mk.some(m=>m.startsWith(t)))).sort().join(" ");
+};
 /* junta o mesmo produto em cores diferentes (soma qtd, valor, lojas e meses); preço médio parecido confirma que é o mesmo */
 function juntarCores(pr){
   const grp={};
-  for(const x of Object.values(pr)){if(!(x.v>0))continue;const kk=semCor(x.n);(grp[kk]||=[]).push(x)}
+  for(const x of Object.values(pr)){if(!(x.v>0))continue;const kk=chaveProd(x.n,x.m);(grp[kk]||=[]).push(x)}
   const juntos=[];
   for(const [kk,lst] of Object.entries(grp)){
     lst.sort((a,b)=>a.v/Math.max(a.q,1e-9)-b.v/Math.max(b.q,1e-9));let cl=null;
     for(const x of lst){const pu=x.v/Math.max(x.q,1e-9);
-      if(!cl||pu>cl.pmin*1.15){cl={k:kk,pmin:pu,itens:[],v:0,q:0,l:{},pm:{}};juntos.push(cl)}
+      if(!cl||pu>cl.pmin*1.35){cl={k:kk,pmin:pu,itens:[],v:0,q:0,l:{},pm:{}};juntos.push(cl)}
       cl.itens.push(x);cl.v+=x.v;cl.q+=x.q;for(const [lj,[v,q]] of Object.entries(x.l)){const y=(cl.l[lj]||=[0,0]);y[0]+=v;y[1]+=q}
       for(const [m,v] of Object.entries(x.pm||{}))cl.pm[m]=(cl.pm[m]||0)+v}}
   for(const g of juntos){g.itens.sort((a,b)=>b.v-a.v);const p0=g.itens[0];g.n=g.itens.length>1?nomeSemCor(p0.n):p0.n;g.c=g.itens.map(i=>i.c).join(", ");g.m=p0.m;g.cores=g.itens.length;
