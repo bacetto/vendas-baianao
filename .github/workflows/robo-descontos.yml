@@ -149,7 +149,10 @@ jobs:
         if: always() && steps.vez.outputs.seguir == '1' && env.ACAO == 'rodar'
         run: |
           H=$((10#$(TZ=America/Bahia date +%H)))
-          if [ "$H" -ge 7 ] && [ "$H" -lt 23 ]; then gh workflow run robo-descontos.yml -R "$REPO" --ref main -f acao=rodar -f sucessor=1 && echo "▶ próximo turno chamado"; fi
+          if [ "$H" -ge 7 ] && [ "$H" -lt 23 ]; then
+            # 02/12: se o WhatsApp deu muito "Bad MAC" (chaves fora de sincronia → mensagens não chegam no grupo), o próximo turno já repara sozinho
+            R=0; [ "$(grep -c 'Bad MAC' /tmp/robo.log 2>/dev/null || echo 0)" -gt 200 ] && R=1 && echo "🔧 muitos erros de criptografia: próximo turno repara"
+            gh workflow run robo-descontos.yml -R "$REPO" --ref main -f acao=rodar -f sucessor=1 -f reparar=$R && echo "▶ próximo turno chamado"; fi
 
       - name: Guardar WhatsApp do robô (criptografado)
         id: fechar
