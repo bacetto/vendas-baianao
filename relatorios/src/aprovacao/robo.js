@@ -104,6 +104,12 @@ if (!grupoId) grupoId = undefined; // o grupo LIBERAÇÃO não é mais necessár
 else console.log("✅ Grupo de liberação encontrado");
 for (const [t, i] of cedo.splice(0)) mensagem(t, i);
 for (const [d, t] of antes.splice(0)) wa.enviar(d, t);
+// 02/12: mensagens que não chegaram no grupo no turno anterior (WhatsApp com criptografia quebrada) → reenviadas agora
+if (!SIMULAR && est.reenviar?.length) {
+  const rs = est.reenviar.splice(0); sujo = true;
+  console.log(`🔁 reenviando ${rs.length} mensagem(ns) que não chegaram no grupo`);
+  for (const r of rs) wa.enviar(avisosId || r.para, `🔁 _reenvio (não tinha chegado)_\n${r.texto}`);
+}
 
 if (!SIMULAR && est.dia !== hoje()) {
   est.dia = hoje(); sujo = true;
@@ -349,6 +355,20 @@ async function temCodigoNovo() {
 while (!SO_RESUMO) {
   if (await temCodigoNovo()) { console.log("▶ Código novo no GitHub: encerrando este turno pra subir a versão nova"); break; }
   if (wa.desconectado()) { avisar("❌ O WhatsApp do robô foi desconectado. Precisa conectar de novo."); break; }
+  // 02/12: WhatsApp "conectado" mas sem entregar no grupo (criptografia fora de sincronia) → encerra o turno e o próximo repara sozinho
+  {
+    const sd = wa.saude();
+    if (sd.bad10 >= 80 || (sd.semEntrega >= 2 && sd.bad10 >= 10)) {
+      console.log(`❌ REPARAR_WHATSAPP: ${sd.bad10} erros de criptografia em 10 min, ${sd.semEntrega} mensagem(ns) sem entrega — encerrando o turno pra reparar`);
+      if (!SIMULAR) { est.reenviar = [...(est.reenviar || []), ...sd.naoEntregues].slice(-30); sujo = true; }
+      break;
+    }
+    if (sd.semEntrega >= 3 && Date.now() - (est.zapAlertaEm || 0) > 3600e3) {
+      est.zapAlertaEm = Date.now(); sujo = true;
+      console.log(`❌ SEM_ENTREGA: ${sd.semEntrega} mensagens sem recibo de entrega no grupo há mais de 6 min`);
+    }
+    if (Date.now() - (est.zap?.em || 0) > 5 * 60e3) { est.zap = { em: Date.now(), bad10: sd.bad10, semEntrega: sd.semEntrega, entregaEm: sd.entregaEm }; sujo = true; }
+  }
   try {
     await ciclo();
     if (falhas >= 3) avisar("✅ *Robô de descontos voltou* a ler o portal.");

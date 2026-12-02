@@ -4,9 +4,17 @@ import makeWASocket, { useMultiFileAuthState, fetchLatestBaileysVersion, Browser
 import { versaoWA } from "../versao-wa.js";
 import pino from "pino";
 
-for (const k of ["log", "info", "warn"]) {
+// 02/12: "Bad MAC" = chaves de criptografia fora de sincronia → as mensagens saem mas NÃO chegam no grupo.
+// Conta (sem poluir o registro) pra o robô perceber e se reparar sozinho.
+const badMac = [];
+for (const k of ["log", "info", "warn", "error"]) {
   const orig = console[k].bind(console);
-  console[k] = (...a) => { if (typeof a[0] === "string" && /session|SessionEntry|prekey|ratchet/i.test(a[0])) return; orig(...a); };
+  console[k] = (...a) => {
+    const t = a.map((x) => (x instanceof Error ? x.message : String(x))).join(" ");
+    if (/Bad MAC|No matching sessions|No session record|MessageCounterError/i.test(t)) { badMac.push(Date.now()); if (badMac.length > 5000) badMac.splice(0, 1000); return; }
+    if (typeof a[0] === "string" && /session|SessionEntry|prekey|ratchet/i.test(a[0])) return;
+    orig(...a);
+  };
 }
 
 const so = (j) => String(j || "").split("@")[0].split(":")[0];
@@ -15,7 +23,8 @@ export async function zap({ pasta = "sessao-aprov", onTexto } = {}) {
   const { state, saveCreds } = await useMultiFileAuthState(pasta);
   if (!state.creds.registered) throw new Error("WhatsApp do robô ainda não foi conectado (ação conectar-whatsapp-robo)");
   const version = await versaoWA();
-  const fila = [], meus = new Set();
+  const fila = [], meus = new Set(), enviados = new Map(); // enviados: id → {t, para, texto, entregue}
+  let entregaEm = 0, avisouEntrega = false;
   let sock = null, aberto = false, fim = false, primeiro;
   const pronto = new Promise((r) => (primeiro = r));
 
@@ -32,6 +41,11 @@ export async function zap({ pasta = "sessao-aprov", onTexto } = {}) {
         if (!fim) setTimeout(abrir, 3000);
       }
     });
+    // confirmação de entrega: recibo de algum participante (grupo) ou status ≥ 3 (entregue)
+    const entregou = (id) => { const e = enviados.get(id); if (!e || e.entregue) return; e.entregue = true; entregaEm = Date.now();
+      if (!avisouEntrega) { avisouEntrega = true; console.log("✅ entrega no grupo confirmada"); } };
+    sock.ev.on("message-receipt.update", (us) => { for (const u of us || []) if (u?.key?.fromMe) entregou(u.key.id); });
+    sock.ev.on("messages.update", (us) => { for (const u of us || []) if (u?.key?.fromMe && (u.update?.status ?? 0) >= 3) entregou(u.key.id); });
     sock.ev.on("messages.upsert", ({ messages, type }) => {
       if (type !== "notify") return;
       for (const m of messages) {
@@ -55,7 +69,8 @@ export async function zap({ pasta = "sessao-aprov", onTexto } = {}) {
       try {
         const jid = para === "eu" ? jidNormalizedUser(sock.user.id) : para.includes("@") ? para : `${para.replace(/\D/g, "").replace(/^(?!55)/, "55")}@s.whatsapp.net`;
         const r = await sock.sendMessage(jid, { text: texto }, citar ? { quoted: citar } : undefined);
-        if (r?.key?.id) meus.add(r.key.id);
+        if (r?.key?.id) { meus.add(r.key.id); if (para !== "eu") enviados.set(r.key.id, { t: Date.now(), para, texto, entregue: false }); }
+        for (const [id, e] of enviados) if (Date.now() - e.t > 3 * 3600e3) enviados.delete(id);
         fila.shift();
         try { ok?.(); } catch {}
       } catch (e) { console.log("⚠️ envio falhou, tento de novo:", String(e.message).slice(0, 80)); await new Promise((r) => setTimeout(r, 5000)); }
@@ -74,6 +89,11 @@ export async function zap({ pasta = "sessao-aprov", onTexto } = {}) {
       return (gs.find((g) => n(g.subject) === n(nome)) || gs.find((g) => n(g.subject).includes(n(nome))))?.id || null;
     },
     pendentes: () => fila.length,
+    // saúde do WhatsApp: erros de criptografia nos últimos 10 min e mensagens sem recibo de entrega há mais de 6 min (última meia hora)
+    saude: () => {
+      const ag = Date.now(), velhas = [...enviados.values()].filter((e) => !e.entregue && ag - e.t > 6 * 60e3 && ag - e.t < 40 * 60e3);
+      return { bad10: badMac.filter((t) => ag - t < 10 * 60e3).length, semEntrega: velhas.length, naoEntregues: velhas.map(({ para, texto }) => ({ para, texto })), entregaEm };
+    },
     desconectado: () => fim,
     fechar: async () => { for (let i = 0; i < 20 && fila.length && aberto; i++) await new Promise((r) => setTimeout(r, 1000)); fim = true; await new Promise((r) => setTimeout(r, 3000)); try { sock.end?.(); } catch {} },
   };

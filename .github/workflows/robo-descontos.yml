@@ -144,6 +144,13 @@ jobs:
           elif grep -q "WhatsApp do robô conectado" /tmp/robo.log 2>/dev/null; then
             bash "$GITHUB_WORKSPACE/.github/alerta-email.sh" fechar "$T" "WhatsApp do robô voltou"
           fi
+          # 02/12: conectado mas sem entregar no grupo (criptografia) → e-mail; fecha quando um turno confirmar entrega
+          T2="⚠️ Robô de descontos: mensagens não estavam chegando no grupo"
+          if grep -qE "REPARAR_WHATSAPP|SEM_ENTREGA" /tmp/robo.log 2>/dev/null; then
+            bash "$GITHUB_WORKSPACE/.github/alerta-email.sh" abrir "$T2" "O WhatsApp do robô estava conectado mas as mensagens não chegavam no grupo DETALHAMENTO APROVAÇÕES (erro de criptografia). As aprovações no portal continuaram normais. O robô já está se reparando sozinho e reenvia o que não chegou. Se continuar, abra o chat com o Claude."
+          elif grep -q "entrega no grupo confirmada" /tmp/robo.log 2>/dev/null; then
+            bash "$GITHUB_WORKSPACE/.github/alerta-email.sh" fechar "$T2" "Mensagens voltaram a chegar no grupo"
+          fi
 
       - name: Chamar o próximo turno
         if: always() && steps.vez.outputs.seguir == '1' && env.ACAO == 'rodar'
@@ -151,7 +158,7 @@ jobs:
           H=$((10#$(TZ=America/Bahia date +%H)))
           if [ "$H" -ge 7 ] && [ "$H" -lt 23 ]; then
             # 02/12: se o WhatsApp deu muito "Bad MAC" (chaves fora de sincronia → mensagens não chegam no grupo), o próximo turno já repara sozinho
-            R=0; [ "$(grep -c 'Bad MAC' /tmp/robo.log 2>/dev/null || echo 0)" -gt 200 ] && R=1 && echo "🔧 muitos erros de criptografia: próximo turno repara"
+            R=0; grep -q "REPARAR_WHATSAPP" /tmp/robo.log 2>/dev/null && R=1 && echo "🔧 WhatsApp sem entregar no grupo: próximo turno repara"
             gh workflow run robo-descontos.yml -R "$REPO" --ref main -f acao=rodar -f sucessor=1 -f reparar=$R && echo "▶ próximo turno chamado"; fi
 
       - name: Guardar WhatsApp do robô (criptografado)
