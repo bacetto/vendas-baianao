@@ -111,7 +111,7 @@ async function abre(enc,senha){
 }
 function sair(){try{localStorage.removeItem("painel-baianao-s")}catch(x){}D=null;location.reload()}
 function pedeSenha(enc,erro){
-  $("#app").innerHTML=`<div class="card lock"><img class="marca" src="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030" alt="Baianão"><b style="font-size:17px">Vendas por Categoria</b><p class="sub">Acesso restrito. Use a mesma senha do painel de vendas.</p>
+  $("#app").innerHTML=`<div class="card lock"><img class="marca" src="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030" alt="Baianão"><b style="font-size:17px">Vendas por Categoria</b><p class="sub">Acesso restrito. Digite a senha de acesso.</p>
   <form id="fS"><input type="password" id="iS" placeholder="Senha" autofocus><button>Entrar</button></form><p class="down" style="min-height:18px">${erro?"Senha incorreta.":""}</p></div>`;
   $("#fS").onsubmit=async e=>{e.preventDefault();const s=$("#iS").value;try{D=await abre(enc,s);SEN=s;try{localStorage.setItem("painel-baianao-s",s)}catch(x){}render()}catch(x){pedeSenha(enc,true)}};
 }
