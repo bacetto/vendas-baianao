@@ -1,0 +1,9 @@
+{
+  "_como_usar": "Produto do dia (ex.: Quarta Dobrada). Só envia na data abaixo. Pra outro dia/produto, troque data, titulo e codigos.",
+  "data": "2026-12-02",
+  "titulo": "QUARTA DOBRADA — Cômoda 4 gavetas (886/887)",
+  "codigos": ["886", "887"],
+  "nomeContem": [],
+  "destino": "LÍDERES REGIONAL",
+  "horas": [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+}
