@@ -30,6 +30,13 @@ jobs:
         run: |
           H=$((10#$(TZ=America/Bahia date +%H))); M=$((10#$(TZ=America/Bahia date +%M))); AGORA=$((H*60+M))
           if [ "$AGORA" -lt 430 ] || [ "$AGORA" -ge 1380 ]; then echo "Fora do horário do painel"; exit 0; fi   # 07:10–23:00
+          # Produto do dia (ex.: Quarta Dobrada): o cron do GitHub pula horários, então o vigia chama nas horas 11–22 (até :40).
+          # Só no dia do produto-dia.json e só se não houver outra execução viva; o próprio script pula a hora já enviada.
+          if [ "$H" -ge 11 ] && [ "$H" -le 22 ] && [ "$M" -le 40 ]; then
+            PD=$(gh api "repos/$REPO/contents/relatorios/produto-dia.json" --jq .content 2>/dev/null | base64 -d 2>/dev/null | jq -r .data 2>/dev/null || true)
+            PV=$(gh run list -R "$REPO" -w produto-dia.yml -L 10 --json status --jq '[.[]|select(.status!="completed")]|length' 2>/dev/null || echo 1)
+            if [ "$PD" = "$(TZ=America/Bahia date +%F)" ] && [ "$PV" = "0" ]; then gh workflow run produto-dia.yml -R "$REPO" --ref main && echo "▶ Produto do dia chamado" || true; fi
+          fi
           ULT=$(gh api "repos/$REPO/commits/dados" --jq .commit.committer.date)
           IDADE=$(( ( $(date +%s) - $(date -d "$ULT" +%s) ) / 60 ))
           HORA_DADOS=$(TZ=America/Bahia date -d "$ULT" +%H:%M)
