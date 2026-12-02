@@ -27,6 +27,10 @@ on:
         description: "Código fixo pra conectar o WhatsApp (8 letras/números)"
         required: false
         default: ""
+      reparar:
+        description: "Reparar criptografia do WhatsApp (apaga sessões com contatos/grupo, mantém o aparelho conectado)"
+        required: false
+        default: "0"
       sucessor:
         description: "(uso interno)"
         required: false
@@ -96,6 +100,13 @@ jobs:
             done; rm -f /tmp/sessao.tgz
             [ -n "$ok" ] && echo "Sessão aberta" || echo "⚠️ não abriu a sessão"
           else echo "Sem sessão salva"; fi
+          # 02/12: "Bad MAC" = chaves de criptografia com contatos/grupo fora de sincronia → mensagens não chegam no grupo.
+          # Reparar: apaga só as sessões e a memória de chaves do grupo (o aparelho continua conectado); o WhatsApp refaz tudo ao enviar.
+          if [ "${{ github.event.inputs.reparar }}" = "1" ] && [ -d sessao-aprov ]; then
+            n=$(ls sessao-aprov | grep -cE '^(session-|sender-key)' || true)
+            find sessao-aprov -maxdepth 1 -type f \( -name 'session-*' -o -name 'sender-key*' \) -delete
+            echo "🔧 criptografia reiniciada ($n arquivos de sessão apagados)"
+          fi
 
       - name: Conectar WhatsApp do robô (mostra o código)
         if: steps.vez.outputs.seguir == '1' && env.ACAO == 'conectar-whatsapp-robo'
