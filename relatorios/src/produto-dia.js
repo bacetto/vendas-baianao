@@ -105,6 +105,9 @@ if (manual && process.env.MOSTRAR_PRODUTOS === "1") { t.push(LINHA); t.push(`_Co
 const texto = t.join("\n");
 fs.writeFileSync(process.env.LOG_TEXTO || "/dev/null", texto);
 
+// Trava contra envio duplo: outra execução já mandou esta hora enquanto esta esperava na fila do WhatsApp
+if (process.env.CHAVE && enviados().includes(process.env.CHAVE)) { console.log(`Já enviado: ${process.env.CHAVE} (outra execução mandou).`); process.exit(0); }
+
 // ---------- WhatsApp ----------
 const { conectar, acharDestino } = await import("./whats.js");
 const sock = await conectar();
