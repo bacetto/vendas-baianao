@@ -56,7 +56,7 @@ async function erros(ip, u) { const r = await caches.default.match(chaveErro(ip,
 async function marcaErro(ip, u) { const n = (await erros(ip, u)) + 1; await caches.default.put(chaveErro(ip, u), new Response(String(n), { headers: { "Cache-Control": `max-age=${JANELA_ERROS}` } })); return n; }
 
 function resp(obj, status, origem) {
-  return new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": origem, "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Cache-Control": "no-store", "Vary": "Origin" } });
+  return new Response(status === 204 ? null : JSON.stringify(obj), { status, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": origem, "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Cache-Control": "no-store", "Vary": "Origin" } });
 }
 export default {
   async fetch(req, env) {
