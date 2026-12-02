@@ -18,13 +18,13 @@ on:
   workflow_dispatch:
     inputs:
       destino:
-        description: "Grupo ou contato (vazio = o do produto-dia.json). Preenchido = envio avulso de teste"
+        description: "Grupo, contato ou ED (vazio = o do produto-dia.json). Preenchido = envio avulso"
         required: false
         default: ""
       conferir:
         description: "Mostrar no fim quais produtos foram contados (só em teste)"
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: read
@@ -40,6 +40,7 @@ jobs:
     env:
       SENHA: ${{ secrets.DADOS_CHAVE }}
       SENHA_ANTIGA: ${{ secrets.PAINEL_SENHA }}
+      EDNILSON_NUM: ${{ secrets.EDNILSON_NUM }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
@@ -83,6 +84,7 @@ jobs:
     env:
       SENHA: ${{ secrets.DADOS_CHAVE }}
       SENHA_ANTIGA: ${{ secrets.PAINEL_SENHA }}
+      EDNILSON_NUM: ${{ secrets.EDNILSON_NUM }}
       REPO: ${{ github.repository }}
       LOG: ${{ github.workspace }}/log.txt
     steps:

@@ -10,7 +10,9 @@ const out = (k, v) => fs.appendFileSync(process.env.GITHUB_OUTPUT || "/dev/null"
 const agora = new Date(Date.now() - 3 * 3600e3);
 const hoje = agora.toISOString().slice(0, 10);
 const H = agora.getUTCHours(), M = agora.getUTCMinutes();
-const DESTINO = (process.env.DESTINO_MANUAL || "").trim() || CFG.destino;
+const destBruto = (process.env.DESTINO_MANUAL || "").trim() || CFG.destino;
+const DESTINO = /^ed(nilson)?$/i.test(destBruto) ? (process.env.EDNILSON_NUM || "") : destBruto; // "ED" = número do Ednilson (secret)
+if (!DESTINO) throw new Error("Falta o secret EDNILSON_NUM");
 const manual = !!(process.env.DESTINO_MANUAL || "").trim() || process.env.FORCAR === "1";
 const chave = `${hoje} produto ${String(H).padStart(2, "0")}h`;
 const enviados = () => { try { return fs.readFileSync(MARCAS, "utf8").split("\n").map((l) => l.trim()); } catch { return []; } };
@@ -21,7 +23,7 @@ if (process.env.PASSO === "ver") {
     if (!CFG.horas.includes(H) || M > 40) { console.log(`Fora de horário (${H}:${String(M).padStart(2, "0")}).`); out("pular", "true"); process.exit(0); }
     if (enviados().includes(chave)) { console.log(`Já enviado: ${chave}.`); out("pular", "true"); process.exit(0); }
   }
-  console.log(`▶ ${chave} → ${DESTINO}${manual ? " (avulso)" : ""}`);
+  console.log(`▶ ${chave} → ${destBruto}${manual ? " (avulso)" : ""}`);
   out("pular", "false"); out("chave", manual ? "" : chave);
   process.exit(0);
 }
