@@ -1,0 +1,28 @@
+name: Ler Central
+# Só manual. Entrega o conteúdo atual da Central de Automações SELADO pra uma chave pública temporária
+# (gerada com: node automacoes/selo.mjs par par.json). Só quem tem a chave privada desse par consegue abrir.
+# O resultado vai pro ramo "central-leitura" (arquivo leitura.enc). Nada sai em texto aberto.
+on:
+  workflow_dispatch:
+    inputs:
+      pub: { description: "chave pública temporária (base64, saída do 'selo.mjs par')", required: true }
+permissions:
+  contents: write
+jobs:
+  ler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      SENHA: ${{ secrets.DADOS_CHAVE }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PUB: ${{ github.event.inputs.pub }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          mkdir -p out && node automacoes/selo.mjs entregar "$PUB" out/leitura.enc
+          cd out && git init -q -b central-leitura && git config user.name "bacetto" && git config user.email "bacetto@users.noreply.github.com" \
+            && git add leitura.enc && git commit -qm "leitura $(date -u +%FT%TZ)" \
+            && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}" central-leitura && echo "✅ publicado no ramo central-leitura"
