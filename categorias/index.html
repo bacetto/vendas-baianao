@@ -353,7 +353,7 @@ function telaMetas(){
   const q1=v=>v.toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1}),q2=v=>v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
   // regra: todas as lojas vendem os 10 todo dia → meta por loja = média/dia da própria loja + %, arredondada pra cima, NO MÍNIMO 1 por dia
   const metaLoja=(x,lj)=>{const y=x.l[lj];const md=y&&y[1]>0?y[1]/dias:0;return Math.max(1,Math.ceil(md*k-1e-9))};
-  const minimo=(x,lj)=>{const y=x.l[lj];const md=y&&y[1]>0?y[1]/dias:0;return Math.ceil(md*k-1e-9)<1};
+  const minimo=(x,lj)=>{const y=x.l[lj];const md=y&&y[1]>0?y[1]/dias:0;return md*k<1};
   const metaRede=x=>lojas.reduce((s,lj)=>s+metaLoja(x,lj),0);
   const perTxt=sel.length>1?`${MESES[+sel[0].slice(5,7)-1]} a ${MESES[+sel[sel.length-1].slice(5,7)-1]}`:MESES_L[+sel[0].slice(5,7)-1];
   let h=`<div class="card"><div class="ctrl"><label>Período da média</label><select id="mPer">${opcoes.map(([v,t])=>`<option value="${v}" ${S.mper===v?"selected":""}>${t}</option>`).join("")}</select>
@@ -366,7 +366,7 @@ function telaMetas(){
   if(!top.length){$("#m").innerHTML=h+'<div class="card">Sem venda neste recorte.</div>';ligaMetas([],lojas,dias,k,nomeCat,perTxt);return}
   if(!S.mloja){
     // visão da rede/regional: 10 produtos com a média e a meta somando as lojas
-    h+=`<div class="card"><h2>Média e meta por dia — ${S.reg?"regional":"rede"}</h2><div class="tw"><table><thead><tr><th>#</th><th>Produto</th><th class="n">Vendido no período</th><th class="n">Média/dia</th><th class="n">Média/dia (R$)</th><th class="n">Meta/dia (soma das lojas)</th><th class="n">Meta/semana</th><th class="n">Meta/mês</th><th class="n">Lojas no mínimo de 1/dia</th></tr></thead><tbody>
+    h+=`<div class="card"><h2>Média e meta por dia — ${S.reg?"regional":"rede"}</h2><div class="tw"><table><thead><tr><th>#</th><th>Produto</th><th class="n">Vendido no período</th><th class="n">Média/dia</th><th class="n">Média/dia (R$)</th><th class="n">Meta/dia (soma das lojas)</th><th class="n">Meta/semana</th><th class="n">Meta/mês</th><th class="n">Lojas que vendiam menos de 1/dia</th></tr></thead><tbody>
     ${top.map((x,i)=>`<tr><td>${i+1}</td><td><b>${esc(x.n)}</b><div class="cod">${esc(x.c)}${x.m?" · "+esc(x.m):""}</div></td><td class="n">${Math.round(x.q).toLocaleString("pt-BR")} un · ${mi(x.v)}</td><td class="n">${q1(x.q/dias)} un</td><td class="n">${brl(x.v/dias)}</td><td class="n"><b>${metaRede(x)} un</b></td><td class="n">${metaRede(x)*7} un</td><td class="n">${metaRede(x)*30} un</td><td class="n">${lojas.filter(lj=>minimo(x,lj)).length} de ${lojas.length}</td></tr>`).join("")}
     </tbody></table></div><p class="sub" style="margin:8px 0 0">Esses 10 produtos são ${pc(totCat?top.reduce((s,x)=>s+x.v,0)/totCat:0)} da venda de ${esc(nomeCat)} no período. Meta/dia da ${S.reg?"regional":"rede"} = soma das metas das lojas: ${top.reduce((s,x)=>s+metaRede(x),0).toLocaleString("pt-BR")} unidades por dia nos 10 produtos.</p></div>`;
     // matriz loja × produto: meta por semana (inteiro, mais fácil de cobrar) com a média/dia no detalhe
