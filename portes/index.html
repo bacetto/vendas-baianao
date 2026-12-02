@@ -40,6 +40,12 @@ td{padding:9px 8px;border-bottom:1px solid var(--line)}
 td.n,th.n{text-align:right;white-space:nowrap}
 tr.tot td{font-weight:700;border-bottom:0}
 .tw{overflow-x:auto}
+/* 02/12 (Gabriel): ao rolar a tabela pro lado, a 1ª coluna (loja/produto) fica parada na tela */
+.tw>table>thead>tr>th:first-child,.tw>table>tbody>tr:not(.det)>td:first-child{position:sticky;left:0;z-index:2;background:#fff;box-shadow:1px 0 0 #e3e6ee}
+.tw>table.mz>tbody>tr.tot>td:first-child{background:#f3f5fa}
+.tw>table.c2>thead>tr>th:first-child,.tw>table.c2>tbody>tr:not(.det)>td:first-child{width:34px;min-width:34px;max-width:34px;box-sizing:border-box;box-shadow:none}
+.tw>table.c2>thead>tr>th:nth-child(2),.tw>table.c2>tbody>tr:not(.det)>td:nth-child(2){position:sticky;left:34px;z-index:2;background:#fff;box-shadow:1px 0 0 #e3e6ee}
+
 .bar{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;min-width:90px}
 .bar div{height:100%;border-radius:99px}
 .cor{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:8px;vertical-align:-1px}
@@ -73,6 +79,9 @@ tr.grp td{background:var(--soft);font-weight:700;color:var(--navy);border-bottom
 <div id="app"><div class="card lock">Carregando…</div></div>
 <script src="/vendas-baianao/porteiro.js"></script>
 <script>
+
+// 02/12: tabela que começa com "#" fixa também a 2ª coluna (nome do produto/loja)
+new MutationObserver(()=>document.querySelectorAll(".tw>table:not(.fx)").forEach(t=>{t.classList.add("fx");if((t.querySelector("th")?.textContent||"").trim()==="#")t.classList.add("c2")})).observe(document.documentElement,{childList:true,subtree:true});
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const mil=v=>"R$ "+Math.round((v||0)/1000).toLocaleString("pt-BR")+" mil";
