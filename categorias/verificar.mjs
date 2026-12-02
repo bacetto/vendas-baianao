@@ -82,6 +82,8 @@ try {
       const cel = async () => page.$$eval("table.mini tbody td.n b", (x) => x.map((b) => parseFloat(b.innerText.replace(/\./g, "").replace(",", "."))));
       const cm = await cel(); if (!cm.length) erros.push("metas sem matriz por loja");
       console.log(`metas/mês: ${cm.length} células, ${cm.filter((v) => v > 1).length} acima de 1`);
+      const tot = await page.$$eval("table.mini tr.tot", (x) => x.length), ov = await page.$$eval("table.mini .ov", (x) => x.length);
+      console.log(`metas: ${tot} linhas de total, ${ov} células com vendido ontem/mês`); if (tot < 5 || !ov) erros.push("metas sem total por regional ou sem vendido");
       await page.click("#vSem"); await ruim("metas semana"); const cs = await cel();
       console.log(`metas/semana: ${cs.length} células, ${cs.filter((v) => v >= 1).length} com 1 ou mais`);
       await page.click("#vMes");
