@@ -47,6 +47,7 @@ jobs:
     env:
       SENHA: ${{ secrets.PAINEL_SENHA }}        # senha das Categorias continua a mesma (pedido do Gabriel)
       RAW_SENHA: ${{ secrets.DADOS_CHAVE }}     # 02/12: base da coleta do painel (chave nova)
+      PRAZO: ${{ github.event.inputs.agora == '1' && '11:58' || '02:40' }}   # "agora" (manual): lê até 11:58
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
     steps:
@@ -97,7 +98,7 @@ jobs:
         env:
           PORTAL_CPF: ${{ secrets.PORTAL_CPF }}
           PORTAL_SENHA: ${{ secrets.PORTAL_SENHA }}
-          PRAZO: "02:40"
+          PRAZO: ${{ github.event.inputs.agora == '1' && '11:58' || '02:40' }}
         run: |
           if [ "${{ steps.vez.outputs.modo }}" = "prod" ]; then node categorias/abrir.mjs saida/categorias.json categorias completo; [ -s saida/categorias.json ] && exit 0 || exit 1; fi
           node categorias/abrir.mjs saida/base.json
@@ -121,7 +122,7 @@ jobs:
         env:
           PORTAL_CPF: ${{ secrets.PORTAL_CPF }}
           PORTAL_SENHA: ${{ secrets.PORTAL_SENHA }}
-          PRAZO: "02:40"
+          PRAZO: ${{ github.event.inputs.agora == '1' && '11:58' || '02:40' }}
           MAX_MESES: "2"
         run: |
           # produtos pesam no portal (o portal suspende a fonte se apertar): só lê com as lojas fechadas e nada mais usando o portal,

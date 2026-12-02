@@ -93,7 +93,7 @@ jobs:
         env:
           PORTAL_CPF: ${{ secrets.PORTAL_CPF }}
           PORTAL_SENHA: ${{ secrets.PORTAL_SENHA }}
-          PRAZO: "02:40"
+          PRAZO: ${{ github.event.inputs.agora == '1' && '11:58' || '02:40' }}   # "agora" (manual): lê até 11:58
         run: |
           node portes/abrir.mjs saida/base.json
           for t in 1 2 3; do
