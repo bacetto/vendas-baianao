@@ -405,7 +405,7 @@ function telaMetas(){
   const k=1.4,nomeCat=D.nomes[S.pcat]||P.grupos[S.pcat]||S.pcat,SEM=S.mvis==="sem";
   const q1=v=>v.toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1});
   // 02/12 (Gabriel): meta POR MÊS = vendido no mês passado (base) + 40%, dividida PROPORCIONAL AO FATURAMENTO de cada loja
-  // (venda total da loja no período, todas as categorias); arredondada pra cima, no mínimo 1 por mês.
+  // (venda total da loja no período, todas as categorias); arredondada pra cima, no mínimo 2 por mês.
   // Base com mais de um mês = média por mês; mês em andamento = projetado pro mês cheio.
   const diasMes=m=>Number(fimMes(m).slice(8,10)),mesesEq=sel.reduce((s,m)=>s+nDias(m)/diasMes(m),0)||1;
   const SEMANAS=30/7;   // semana = mês ÷ 4,3
@@ -414,8 +414,9 @@ function telaMetas(){
   const vendaTot=(P.rede?sel.reduce((s,m)=>s+(P.rede.meses?.[m]?.venda||0),0):Object.values(vendaLoja).reduce((a,b)=>a+b,0))||1,part=lj=>(vendaLoja[lj]||0)/vendaTot;
   const baseMes=x=>x.q/mesesEq;
   const metaBruta=(x,lj)=>baseMes(x)*k*part(lj);
-  const metaLoja=(x,lj)=>Math.max(1,Math.ceil(metaBruta(x,lj)-1e-9));          // por mês
-  const minimo=(x,lj)=>metaBruta(x,lj)<1;
+  const MIN_MES=2; // 02/12 (Gabriel): mínimo de 2 unidades por produto no mês
+  const metaLoja=(x,lj)=>Math.max(MIN_MES,Math.ceil(metaBruta(x,lj)-1e-9));          // por mês
+  const minimo=(x,lj)=>metaBruta(x,lj)<MIN_MES;
   const metaRede=x=>lojas.reduce((s,lj)=>s+metaLoja(x,lj),0);
   const vis=v=>SEM?q1(v/SEMANAS):v.toLocaleString("pt-BR");                     // mostra por mês ou média por semana
   const un=SEM?"un/semana":"un/mês";
@@ -435,7 +436,7 @@ function telaMetas(){
     <button class="mais" id="mCsv" style="margin:0">Baixar planilha (CSV)</button></div>
     <div class="cats">${grupos.map(g=>`<button data-g="${g}" class="${S.pcat===g?"on":""}" style="${S.pcat===g?`background:${corDe(g)};border-color:${corDe(g)}`:""}"><i class="cor" style="background:${corDe(g)}"></i>${esc(D.nomes[g]||P.grupos[g])}</button>`).join("")}</div>
     <p class="lead" style="margin:0"><b>10 mais vendidos de ${esc(nomeCat)} na rede toda</b> · base: ${perTxt} · ${S.reg?esc(REGS.find(r=>r[0]===S.reg)[1]):"Rede toda"} · ${lojas.length} lojas em funcionamento</p>
-    <p class="sub" style="margin:6px 0 0"><b>Regra da meta:</b> meta do mês = ${sel.length>1?"média por mês vendida":"o que foi vendido"} em ${perTxt} <b>+ 40%</b>, <b>dividida entre todas as lojas da rede proporcional ao faturamento de cada uma</b> (fatia da loja na venda total da rede em ${perTxt}), arredondada pra cima, no mínimo 1 por mês. Mesmo produto em cores diferentes conta como um só.${SEM?" <b>Por semana</b> = meta do mês ÷ 4,3 semanas (média por semana).":""}</p></div>`;
+    <p class="sub" style="margin:6px 0 0"><b>Regra da meta:</b> meta do mês = ${sel.length>1?"média por mês vendida":"o que foi vendido"} em ${perTxt} <b>+ 40%</b>, <b>dividida entre todas as lojas da rede proporcional ao faturamento de cada uma</b> (fatia da loja na venda total da rede em ${perTxt}), arredondada pra cima, no mínimo 2 por mês. Mesmo produto em cores diferentes conta como um só.${SEM?" <b>Por semana</b> = meta do mês ÷ 4,3 semanas (média por semana).":""}</p></div>`;
   if(!top.length){$("#m").innerHTML=h+'<div class="card">Sem venda neste recorte.</div>';ligaMetas.metaLoja=metaLoja;ligaMetas([],lojas,nomeCat,perTxt);return}
   if(!S.mloja){
     h+=`<div class="card"><h2>Meta ${SEM?"por semana":"do mês"} — ${S.reg?esc(REGS.find(r=>r[0]===S.reg)[1]):"rede toda"}</h2><div class="tw"><table class="mt"><thead><tr><th>#</th><th>Produto</th><th class="n">Vendeu em ${esc(perTxt)}${S.reg?" (regional)":""}</th><th class="n">Meta ${SEM?"por semana":"de "+esc(mesTxt)}</th><th class="n">Vendido ontem<br><span class="cod">${ontTxt}</span></th><th class="n">Vendido em ${esc(mesTxt)}</th><th class="n">Falta</th><th class="n">% da meta</th></tr></thead><tbody>
@@ -453,7 +454,7 @@ function telaMetas(){
     const linha=(rot,ls,tot)=>`<tr class="${tot?"tot":""}"><td style="white-space:nowrap">${rot}</td><td class="n">${pc(ls.reduce((s,lj)=>s+part(lj),0))}</td>${top.map((x,i)=>`<td class="n" style="${fundo(i,ls)}"><b>${fmt(val(i,ls))}</b>${sub(i,ls)}</td>`).join("")}<td class="n" style="${MC!=="ont"&&MC!=="falta"&&top.reduce((s,x,i)=>s+Math.max(0,soma(vMes[i],ls)),0)>=top.reduce((s,x)=>s+ls.reduce((a,lj)=>a+metaLoja(x,lj),0),0)?"background:#1e9e52;color:#fff":""}"><b>${fmt(top.reduce((s,x,i)=>s+val(i,ls),0))}</b>${subTot(ls)}</td></tr>`;
     const regs=[...new Set(lojas.map(regLoja))].sort();
     h+=`<div class="card"><h2>Por loja</h2><div class="ctrl" style="margin:4px 0 8px"><label>Mostrar</label><span class="vis">${OPC.map(([v,t])=>`<button data-mc="${v}" class="${MC===v?"on":""}">${t}</button>`).join("")}</span></div>
-    <p class="sub" style="margin:0 0 8px">${MC==="meta"?`Meta da loja para cada produto ${SEM?"(média por semana)":"no mês"}, proporcional à fatia dela no faturamento. Embaixo, pequeno: <b>vendido em ${mesTxt} até ${ontTxt}</b> - <b style="color:#c0392b">quanto falta</b> (atualiza todo dia à 01:00). <span style="background:#1e9e52;color:#fff;padding:1px 6px;border-radius:4px">Verde</span> = já bateu a meta do mês. <span style="background:#fff4e5;padding:1px 6px;border-radius:4px">Laranja</span> = ficou no mínimo de 1.`:MC==="ont"?`Unidades vendidas em ${ontTxt}.`:MC==="mes"?`Unidades vendidas em ${mesTxt} até ${ontTxt}. <span style="background:#e6f6ec;padding:1px 6px;border-radius:4px">Verde</span> = já bateu a meta do mês.`:`Quanto ainda falta vender no mês para bater a meta.`} No fim, o total de cada regional e da rede.</p>
+    <p class="sub" style="margin:0 0 8px">${MC==="meta"?`Meta da loja para cada produto ${SEM?"(média por semana)":"no mês"}, proporcional à fatia dela no faturamento. Embaixo, pequeno: <b>vendido em ${mesTxt} até ${ontTxt}</b> - <b style="color:#c0392b">quanto falta</b> (atualiza todo dia à 01:00). <span style="background:#1e9e52;color:#fff;padding:1px 6px;border-radius:4px">Verde</span> = já bateu a meta do mês. <span style="background:#fff4e5;padding:1px 6px;border-radius:4px">Laranja</span> = ficou no mínimo de 2.`:MC==="ont"?`Unidades vendidas em ${ontTxt}.`:MC==="mes"?`Unidades vendidas em ${mesTxt} até ${ontTxt}. <span style="background:#e6f6ec;padding:1px 6px;border-radius:4px">Verde</span> = já bateu a meta do mês.`:`Quanto ainda falta vender no mês para bater a meta.`} No fim, o total de cada regional e da rede.</p>
     <div class="tw"><table class="mini mz"><thead><tr><th>Loja</th><th class="n">Fatia</th>${top.map((x,i)=>`<th class="n" title="${esc(x.n)}">${i+1}. ${esc(x.n.replace(/ · \d+ cores$/,"").slice(0,14))}…</th>`).join("")}<th class="n">Total</th></tr></thead><tbody>
     ${lojas.map(lj=>linha(`<b>${esc(nomeLoja(lj))}</b> <span class="cod">${esc(regLoja(lj))}</span>`,[lj],false)).join("")}
     ${(S.reg?[]:regs.map(r=>[`Total ${r}`,lojas.filter(lj=>regLoja(lj)===r)])).concat([[S.reg?`Total ${S.reg}`:"Total rede",lojas]]).map(([t,ls])=>linha(`<b>${esc(t)}</b>`,ls,true)).join("")}
@@ -462,7 +463,7 @@ function telaMetas(){
     const lj=S.mloja;
     h+=`<div class="card"><h2>${esc(nomeLoja(lj))} — meta ${SEM?"por semana":"do mês"}</h2><div class="tw"><table><thead><tr><th>#</th><th>Produto</th><th class="n">Vendeu em ${esc(perTxt)}</th><th class="n">Meta ${SEM?"por semana":"do mês"}</th><th class="n">Vendido ontem (${ontTxt})</th><th class="n">Vendido em ${mesTxt}</th><th class="n">% da meta do mês</th><th class="n">Crescimento pedido</th></tr></thead><tbody>
     ${top.map((x,i)=>{const y=x.l[lj]||[0,0],mt=metaLoja(x,lj),vend=y[1]/mesesEq;return`<tr><td>${i+1}</td><td><b>${esc(x.n)}</b><div class="cod">${esc(x.c)}${x.m?" · "+esc(x.m):""}</div></td><td class="n">${Math.round(y[1])} un · ${brl(y[0])}</td><td class="n" style="${minimo(x,lj)?"background:#fff4e5":""}"><b>${vis(mt)} un</b>${minimo(x,lj)?' <span class="cod">mínimo</span>':""}</td><td class="n">${qt(Math.max(0,vOnt[i][lj]||0))}</td><td class="n">${qt(Math.max(0,vMes[i][lj]||0))}</td><td class="n">${pc(mt?Math.max(0,vMes[i][lj]||0)/mt:0,0)}</td><td class="n">${vend>0?`<span class="${mt>=vend?"up":"down"}">${mt>=vend?"+":""}${pc(mt/vend-1,0)}</span>`:"loja não vendeu"}</td></tr>`}).join("")}
-    </tbody></table></div><p class="sub" style="margin:8px 0 0">Fatia da loja no faturamento: ${pc(part(lj))}. Crescimento pedido = meta do mês comparada com o que a loja vendeu ${sel.length>1?"por mês ":""}em ${perTxt}. Fundo laranja = meta subiu para o mínimo de 1 por mês.</p></div>`;
+    </tbody></table></div><p class="sub" style="margin:8px 0 0">Fatia da loja no faturamento: ${pc(part(lj))}. Crescimento pedido = meta do mês comparada com o que a loja vendeu ${sel.length>1?"por mês ":""}em ${perTxt}. Fundo laranja = meta subiu para o mínimo de 2 por mês.</p></div>`;
   }
   h+=`<p class="foot">Fonte: portal Universo Baianão (Análise Dinâmica de Produto) · quantidades líquidas de devoluções · lojas em funcionamento = venderam em ${MESES_L[+mesRef.slice(5,7)-1]} · atualiza sozinho todo dia</p>`;
   $("#m").innerHTML=h;ligaMetas.metaLoja=metaLoja;ligaMetas.vend={o:vOnt,m:vMes};ligaMetas(top,lojas,nomeCat,perTxt);
