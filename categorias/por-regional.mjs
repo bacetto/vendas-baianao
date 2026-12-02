@@ -1,0 +1,53 @@
+// 02/12 (Gabriel): um acesso por regional na página Vendas por Categoria — cada líder só vê o próprio regional.
+// Gera, para R1..R4, uma cópia dos dados SÓ com as lojas daquele regional e cifra com a senha do regional.
+// A senha de cada regional é derivada da chave forte (DADOS_CHAVE): "r1-xxxxxxxx" (o prefixo diz qual arquivo abrir).
+// Quem tem a senha do R1 baixa e decifra só o arquivo do R1 — os números dos outros regionais nem chegam no aparelho.
+// Uso: RAW_SENHA=... node categorias/por-regional.mjs saida/categorias.json saida/produtos.json pub
+import fs from "node:fs"; import crypto from "node:crypto"; import zlib from "node:zlib";
+export const REGS = ["R1", "R2", "R3", "R4"];
+export function senhaRegional(chave, r) {
+  const h = crypto.createHmac("sha256", chave).update(`categorias-regional-${r}`).digest();
+  const a = "abcdefghjkmnpqrstuvwxyz23456789"; let s = "";
+  for (let i = 0; i < 8; i++) s += a[h[i] % a.length];
+  return `${r.toLowerCase()}-${s}`;
+}
+function cifra(obj, senha, sai) {
+  const iter = 600000, salt = crypto.randomBytes(16), iv = crypto.randomBytes(12);
+  const k = crypto.pbkdf2Sync(senha, salt, iter, 32, "sha256"), c = crypto.createCipheriv("aes-256-gcm", k, iv);
+  const d = Buffer.concat([c.update(zlib.gzipSync(Buffer.from(JSON.stringify(obj)))), c.final(), c.getAuthTag()]);
+  fs.writeFileSync(sai, JSON.stringify({ iter, salt: salt.toString("base64"), iv: iv.toString("base64"), dados: d.toString("base64") }));
+}
+const filtra = (o, ok) => Object.fromEntries(Object.entries(o || {}).filter(([lj]) => ok(lj)));
+export function soRegional(cat, prod, r) {
+  const c = { ...cat, soReg: r, partes: (cat.partes || []).map((p) => ({ ...p, reg: p.reg?.[r] ? { [r]: p.reg[r] } : {} })) };
+  if (!prod) return { c, p: null };
+  const ok = (lj) => prod.lojas?.[lj]?.regional === r;
+  const meses = {};
+  for (const [m, M] of Object.entries(prod.meses || {})) {
+    meses[m] = { ...M, prods: (M.prods || []).map(([g, cod, n, mc, l]) => [g, cod, n, mc, filtra(l, ok)]).filter((x) => Object.keys(x[4]).length),
+      gl: Object.fromEntries(Object.entries(M.gl || {}).map(([g, o]) => [g, filtra(o, ok)])) };
+  }
+  let dias = prod.dias;
+  if (dias?.d) {
+    const d = {}, usados = new Set();
+    for (const [dia, D] of Object.entries(dias.d)) {
+      const p = {}; for (const [k, l] of Object.entries(D.p || {})) { const f = filtra(l, ok); if (Object.keys(f).length) { p[k] = f; usados.add(k); } }
+      d[dia] = { ...D, p, gl: Object.fromEntries(Object.entries(D.gl || {}).map(([g, o]) => [g, filtra(o, ok)])) };
+    }
+    dias = { ...dias, d, cat: filtra(dias.cat, (k) => usados.has(k)) };
+  }
+  return { c, p: { ...prod, soReg: r, lojas: filtra(prod.lojas, ok), meses, dias } };
+}
+if (process.argv[1]?.endsWith("por-regional.mjs")) {
+  const [, , fc, fp, dir] = process.argv, chave = process.env.RAW_SENHA;
+  if (!chave) throw new Error("Falta RAW_SENHA");
+  const cat = JSON.parse(fs.readFileSync(fc, "utf8")), prod = fp && fs.existsSync(fp) ? JSON.parse(fs.readFileSync(fp, "utf8")) : null;
+  for (const r of REGS) {
+    const { c, p } = soRegional(cat, prod, r), senha = senhaRegional(chave, r);
+    // conferência: nenhuma loja de outro regional pode sair no arquivo do regional
+    if (p) { const fora = Object.values(p.lojas).filter((l) => l.regional !== r).length; if (fora || !Object.keys(p.lojas).length) throw new Error(`${r}: arquivo com loja de outro regional ou vazio`); }
+    cifra(c, senha, `${dir}/categorias-${r}.enc`);
+    if (p) cifra(p, senha, `${dir}/produtos-${r}.enc`);
+    console.log(`✅ ${r}: ${p ? Object.keys(p.lojas).length + " lojas" : "só categorias"}`);
+  }
+}

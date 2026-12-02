@@ -165,12 +165,18 @@ jobs:
           set -e
           rm -rf pub && mkdir pub
           if [ -s saida/produtos.json ] && node categorias/verificar.mjs saida/categorias.json - saida/produtos.json; then
-            node painel/cifrar.js saida/produtos.json pub/produtos.enc; echo "✅ produtos novos"
+            node painel/cifrar.js saida/produtos.json pub/produtos.enc; echo "✅ produtos novos"; P_OK=1
           else
             node categorias/verificar.mjs saida/categorias.json
             curl -sfL "https://raw.githubusercontent.com/${REPO}/categorias/produtos.enc" -o pub/produtos.enc && echo "⚠️ produtos: mantém a leitura anterior" || { rm -f pub/produtos.enc; echo "⚠️ produtos ainda sem leitura"; }
           fi
           node painel/cifrar.js saida/categorias.json pub/categorias.enc
+          # 02/12: um acesso por regional (cada líder só vê o próprio regional)
+          if [ "${P_OK:-}" = "1" ]; then node categorias/por-regional.mjs saida/categorias.json saida/produtos.json pub
+          else
+            for r in R1 R2 R3 R4; do curl -sfL "https://raw.githubusercontent.com/${REPO}/categorias/produtos-$r.enc" -o pub/produtos-$r.enc || rm -f pub/produtos-$r.enc; done
+            node categorias/por-regional.mjs saida/categorias.json - pub
+          fi
           cd pub && git init -q -b categorias && git config user.name "bacetto" && git config user.email "bacetto@users.noreply.github.com" \
             && git add -A && git commit -qm "categorias $(TZ=America/Bahia date +%F)" \
             && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}" categorias && echo "✅ vendas por categoria publicadas"
