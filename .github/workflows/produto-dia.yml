@@ -1,0 +1,131 @@
+name: Produto do dia
+
+# Produto do dia (ex.: Quarta Dobrada) no WhatsApp, de hora em hora: lojas que venderam (com quantidade)
+# e que não venderam, por regional. Config: relatorios/produto-dia.json (data, produto, destino, horas).
+# NÃO atrapalha as outras automações:
+#   - não consulta o portal: lê o dados.enc que a Coleta já publica a cada minuto;
+#   - usa a mesma sessão do WhatsApp dos Relatórios, mas só entra quando os Relatórios estão parados
+#     (o job "ver" espera) e na mesma fila "whatsapp", então nunca conecta ao mesmo tempo;
+#   - registro público só com status; nada de venda aparece.
+on:
+  schedule:
+    - cron: "3 13-23 * * *"    # 10:03 ... 20:03
+    - cron: "3 0,1 * * *"      # 21:03, 22:03
+    - cron: "18 13-23 * * *"   # reservas (pula se já foi)
+    - cron: "18 0,1 * * *"
+    - cron: "31 13-23 * * *"
+    - cron: "31 0,1 * * *"
+  workflow_dispatch:
+    inputs:
+      destino:
+        description: "Grupo ou contato (vazio = o do produto-dia.json). Preenchido = envio avulso de teste"
+        required: false
+        default: ""
+      conferir:
+        description: "Mostrar no fim quais produtos foram contados (só em teste)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  ver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      pular: ${{ steps.v.outputs.pular }}
+      chave: ${{ steps.v.outputs.chave }}
+    env:
+      SENHA: ${{ secrets.DADOS_CHAVE }}
+      SENHA_ANTIGA: ${{ secrets.PAINEL_SENHA }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with: { path: relatorios/sessao.tar.enc, key: "wa-${{ github.run_id }}", restore-keys: "wa-" }
+      - name: Já foi enviado nesta hora?
+        id: v
+        working-directory: relatorios
+        env:
+          PASSO: ver
+          DESTINO_MANUAL: ${{ github.event.inputs.destino }}
+        run: |
+          mkdir -p sessao
+          if [ -f sessao.tar.enc ]; then
+            for v in SENHA SENHA_ANTIGA; do
+              openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:$v -in sessao.tar.enc 2>/dev/null | tar xzf - sessao/enviados.txt 2>/dev/null && break
+            done
+          fi
+          node src/produto-dia.js
+      - name: Esperar os Relatórios terminarem (nunca disputa o WhatsApp)
+        if: steps.v.outputs.pular != 'true'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          for i in $(seq 1 50); do
+            N=$(gh run list -R "$GITHUB_REPOSITORY" -w relatorios.yml -L 15 --json status --jq '[.[]|select(.status!="completed")]|length' 2>/dev/null || echo 1)
+            [ "$N" = "0" ] && { echo "Relatórios parados, pode seguir"; exit 0; }
+            echo "Esperando os Relatórios ($i)"; sleep 30
+          done
+          echo "Relatórios ainda rodando; segue na fila do WhatsApp"
+
+  enviar:
+    needs: ver
+    if: needs.ver.outputs.pular != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: whatsapp
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: relatorios
+    env:
+      SENHA: ${{ secrets.DADOS_CHAVE }}
+      SENHA_ANTIGA: ${{ secrets.PAINEL_SENHA }}
+      REPO: ${{ github.repository }}
+      LOG: ${{ github.workspace }}/log.txt
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with: { path: relatorios/sessao.tar.enc, key: "wa-${{ github.run_id }}", restore-keys: "wa-" }
+      - name: Abrir sessão
+        run: |
+          ok=""; for v in SENHA SENHA_ANTIGA; do
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:$v -in sessao.tar.enc -out /tmp/s.tgz 2>/dev/null && tar tzf /tmp/s.tgz >/dev/null 2>&1 && { tar xzf /tmp/s.tgz && ok=1; break; }
+          done; rm -f /tmp/s.tgz
+          [ -n "$ok" ] && echo "Sessão aberta" || { echo "❌ não abriu a sessão"; exit 1; }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: relatorios/package-lock.json }
+      - run: npm ci --no-audit --no-fund > "$LOG" 2>&1
+      - name: Enviar
+        env:
+          PASSO: enviar
+          CHAVE: ${{ needs.ver.outputs.chave }}
+          DESTINO_MANUAL: ${{ github.event.inputs.destino }}
+          MOSTRAR_PRODUTOS: ${{ github.event.inputs.conferir == 'true' && '1' || '0' }}
+          LOG_TEXTO: ${{ github.workspace }}/texto.txt
+        run: |
+          set -o pipefail
+          timeout 600 node src/produto-dia.js 2>&1 | tee -a "$LOG" | { grep -E '^(✅|⚠️|❌|▶|Já enviado|Marcado)' || true; }
+      - name: Falhou → avisar
+        if: failure()
+        run: timeout 150 node src/alerta.js "⚠️ *Produto do dia* não saiu (${{ needs.ver.outputs.chave }}). A reserva tenta de novo em ~15 min." || true
+      - name: Fechar sessão (criptografada)
+        id: fechar
+        if: always()
+        run: |
+          if [ -d sessao ] && grep -q '"me"' sessao/creds.json 2>/dev/null; then
+            tar czf - sessao | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:SENHA -out sessao.tar.enc && echo "ok=1" >> "$GITHUB_OUTPUT"
+          fi
+      - if: always() && steps.fechar.outputs.ok == '1'
+        uses: actions/cache/save@v4
+        with: { path: relatorios/sessao.tar.enc, key: "wa-${{ github.run_id }}" }
+      - name: Registro (criptografado)
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/priv" && cp "$LOG" "$RUNNER_TEMP/priv/" 2>/dev/null; cp "$GITHUB_WORKSPACE/texto.txt" "$RUNNER_TEMP/priv/" 2>/dev/null || true
+          tar czf - -C "$RUNNER_TEMP" priv | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:SENHA -out "$RUNNER_TEMP/registro.tar.enc"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: registro-criptografado, path: "${{ runner.temp }}/registro.tar.enc", retention-days: 3, if-no-files-found: ignore }
