@@ -95,6 +95,23 @@ try {
     if (PRINT && vp.width < 1000) await page.screenshot({ path: PRINT.replace(".png", "-cel.png"), fullPage: true });
     await page.close();
   }
+  // 02/12: acesso do regional — a meta tem que sair IGUAL à que o Gabriel vê filtrando o mesmo regional (10 da rede, fatia na rede)
+  if (q) {
+    const { soRegional } = await import("./por-regional.mjs");
+    const celulas = async (pg) => { await pg.click('.tabs button[data-a="meta"]'); await pg.waitForSelector("table.mini"); return pg.$$eval("table.mini tbody tr", (x) => x.map((t) => t.innerText.replace(/\s+/g, " ")).join("|")); };
+    for (const r of ["R1", "R2", "R3", "R4"]) {
+      const { c, p } = soRegional(j, q, r);
+      const pr = await browser.newPage({ viewport: { width: 1366, height: 900 } }); pr.on("pageerror", (e) => erros.push(`${r}: ${e.message}`));
+      await pr.setContent(html.replace(/window\.__CAT__=[\s\S]*?<\/script>/, `window.__CAT__=${JSON.stringify(c).replace(/</g, "\\u003c")};window.__PROD__=${JSON.stringify(p).replace(/</g, "\\u003c")};</script>`), { waitUntil: "load" });
+      const pg = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+      await pg.setContent(html, { waitUntil: "load" }); await pg.click(`.filtros button[data-r="${r}"]`);
+      const a1 = await celulas(pr), a2 = await celulas(pg);
+      const outros = await pr.$$eval(".filtros button", (x) => x.length);
+      console.log(`acesso ${r}: metas ${a1 === a2 ? "iguais" : "DIFERENTES"} às do filtro ${r} · ${outros} botão de regional`);
+      if (a1 !== a2) erros.push(`acesso ${r}: metas diferentes do filtro ${r}`); if (outros !== 1) erros.push(`acesso ${r}: aparece outro regional`);
+      await pr.close(); await pg.close();
+    }
+  }
 } finally { await browser.close(); }
 if (erros.length) { console.log("❌ problema: " + erros.slice(0, 6).join(" | ").slice(0, 500)); process.exit(1); }
 console.log(`✅ dados conferidos (${ps.length} quinzenas até ${j.ate}) e página renderizou rede + 4 regionais, desktop e celular, sem erros`);

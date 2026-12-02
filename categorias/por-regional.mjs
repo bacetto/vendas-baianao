@@ -18,6 +18,23 @@ function cifra(obj, senha, sai) {
   fs.writeFileSync(sai, JSON.stringify({ iter, salt: salt.toString("base64"), iv: iv.toString("base64"), dados: d.toString("base64") }));
 }
 const filtra = (o, ok) => Object.fromEntries(Object.entries(o || {}).filter(([lj]) => ok(lj)));
+// Totais da REDE TODA (lojas em funcionamento) por mês: só somas por produto/categoria, sem nenhuma loja.
+// A aba Metas usa isso pra escolher os 10 mais vendidos da rede e calcular a fatia de cada loja na venda da rede.
+// Mesma regra da página: loja em funcionamento = vendeu no último mês fechado.
+function resumoRede(prod) {
+  const ms = Object.keys(prod.meses || {}).sort(), fim = (m) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10);
+  const fech = ms.filter((m) => (prod.meses[m].ate || "") >= fim(m)), ref = fech.at(-1) || ms.at(-1), ativas = new Set();
+  for (const o of Object.values(prod.meses[ref]?.gl || {})) for (const [lj, v] of Object.entries(o)) if (v > 0) ativas.add(lj);
+  const meses = {};
+  for (const m of ms) {
+    const M = prod.meses[m], cat = {}; let venda = 0;
+    for (const [g, o] of Object.entries(M.gl || {})) for (const [lj, v] of Object.entries(o)) if (ativas.has(lj)) { venda += v; cat[g] = (cat[g] || 0) + v; }
+    const prods = [];
+    for (const [g, c, n, mc, l] of M.prods || []) { let q = 0, v = 0; for (const [lj, [vv, qq]] of Object.entries(l)) if (ativas.has(lj)) { v += vv; q += qq; } if (v > 0 || q > 0) prods.push([g, c, n, mc, Math.round(q * 100) / 100, Math.round(v * 100) / 100]); }
+    meses[m] = { venda: Math.round(venda * 100) / 100, cat, prods };
+  }
+  return { meses };
+}
 export function soRegional(cat, prod, r) {
   const c = { ...cat, soReg: r, partes: (cat.partes || []).map((p) => ({ ...p, reg: p.reg?.[r] ? { [r]: p.reg[r] } : {} })) };
   if (!prod) return { c, p: null };
@@ -36,7 +53,7 @@ export function soRegional(cat, prod, r) {
     }
     dias = { ...dias, d, cat: filtra(dias.cat, (k) => usados.has(k)) };
   }
-  return { c, p: { ...prod, soReg: r, lojas: filtra(prod.lojas, ok), meses, dias } };
+  return { c, p: { ...prod, soReg: r, lojas: filtra(prod.lojas, ok), meses, dias, rede: resumoRede(prod) } };
 }
 if (process.argv[1]?.endsWith("por-regional.mjs")) {
   const [, , fc, fp, dir] = process.argv, chave = process.env.RAW_SENHA;
