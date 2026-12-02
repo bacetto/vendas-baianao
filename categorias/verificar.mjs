@@ -78,6 +78,13 @@ try {
       const nm = (await page.$$(".cats button")).length; for (let i = 1; i <= nm; i++) { await page.click(`.cats button:nth-child(${i})`); await ruim("metas categoria"); }
       const lm = await page.$$eval("#mLoja option", (x) => x.map((o) => o.value).filter(Boolean));
       if (lm.length) { await page.selectOption("#mLoja", lm[0]); await ruim("metas loja"); await page.selectOption("#mLoja", ""); }
+      await page.click('.cats button[data-g="05"]').catch(() => {});
+      const cel = async () => page.$$eval("table.mini tbody td.n b", (x) => x.map((b) => parseFloat(b.innerText.replace(/\./g, "").replace(",", "."))));
+      const cm = await cel(); if (!cm.length) erros.push("metas sem matriz por loja");
+      console.log(`metas/mês: ${cm.length} células, ${cm.filter((v) => v > 1).length} acima de 1`);
+      await page.click("#vSem"); await ruim("metas semana"); const cs = await cel();
+      console.log(`metas/semana: ${cs.length} células, ${cs.filter((v) => v >= 1).length} com 1 ou mais`);
+      await page.click("#vMes");
       await page.click('.filtros button[data-r="R3"]'); await ruim("metas regional");
       if (PRINT && vp.width > 1000) { await page.click('.filtros button[data-r=""]'); await page.screenshot({ path: PRINT.replace(".png", "-metas.png"), fullPage: true }); }
       await page.click('.tabs button[data-a="cat"]');
