@@ -58,6 +58,7 @@ tr.tot td{font-weight:700;border-bottom:0}
 .tabs{display:flex;gap:2px;max-width:1180px;margin:0 auto 8px}
 .tabs button{background:none;border:0;color:#d5e0f5;font:inherit;font-weight:600;padding:8px 14px;border-radius:8px;cursor:pointer}
 .tabs button.on{background:#fff;color:var(--navy)}
+.vis{display:inline-flex;border:1px solid #d5dbe8;border-radius:8px;overflow:hidden}.vis button{border:0;background:#fff;font:inherit;font-size:13px;font-weight:600;padding:6px 12px;cursor:pointer;color:#445}.vis button.on{background:var(--navy);color:#fff}
 .ctrl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .ctrl label{font-size:12px;color:var(--mut);font-weight:600}
 .ctrl select{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 10px;cursor:pointer;max-width:100%}
@@ -96,7 +97,7 @@ const COR={"05":"#00388a","02":"#e3262b","01":"#2a9d8f","04":"#f08a24","03":"#8e
 const corDe=c=>COR[c]||"#9aa1b3";
 const REGS=[["","Rede toda"],["R1","R1 · Uara"],["R2","R2 · Diego"],["R3","R3 · Alexandre"],["R4","R4 · Michel"]];
 const dtBR=s=>s.slice(8,10)+"/"+s.slice(5,7);
-let D=null,P=null,SEN="",S={reg:"",foco:"",aba:"cat",pmes:"",pcat:"",ploja:"",pdia:"",aberto:"",lim:30,mper:"3",mcres:10,mloja:""};
+let D=null,P=null,SEN="",S={reg:"",foco:"",aba:"cat",pmes:"",pcat:"",ploja:"",pdia:"",aberto:"",lim:30,mper:"1",mcres:40,mloja:"",mvis:"mes"};
 try{const x=JSON.parse(localStorage.getItem("categorias-baianao")||"{}");if(x.reg!=null)S.reg=x.reg;if(x.aba)S.aba=x.aba}catch(e){}
 const salva=()=>{try{localStorage.setItem("categorias-baianao",JSON.stringify({reg:S.reg,aba:S.aba}))}catch(e){}};
 
@@ -359,7 +360,7 @@ function telaMetas(){
   const fechados=mesesP.filter(m=>(P.meses[m].ate||"")>=fimMes(m));
   // período: últimos 3 meses fechados (padrão), último mês fechado, ou um mês específico
   const opcoes=[["3","Últimos 3 meses fechados"],["1","Último mês fechado"],...mesesP.slice().reverse().map(m=>[m,MESES_L[+m.slice(5,7)-1][0].toUpperCase()+MESES_L[+m.slice(5,7)-1].slice(1)+(fechados.includes(m)?"":" (até "+dtBR(P.meses[m].ate)+")")])];
-  if(!opcoes.some(o=>o[0]===S.mper))S.mper="3";
+  if(!opcoes.some(o=>o[0]===S.mper))S.mper="1";
   const sel=S.mper==="3"?fechados.slice(-3):S.mper==="1"?fechados.slice(-1):[S.mper];
   if(!sel.length){$("#m").innerHTML='<div class="card">Ainda não há mês fechado carregado.</div>';return}
   const diaIni=d=>d.slice(0,8)+"01",nDias=m=>Number((P.meses[m].ate||fimMes(m)).slice(8,10));
@@ -378,54 +379,59 @@ function telaMetas(){
   // 02/12 (Gabriel): mesmo produto em cores diferentes vira UM produto (a cor sai do nome)
   const juntos=juntarCores(pr);
   const top=juntos.sort((a,b)=>b.v-a.v).slice(0,10);
-  const k=1+(Number(S.mcres)||0)/100,nomeCat=D.nomes[S.pcat]||P.grupos[S.pcat]||S.pcat;
-  const q1=v=>v.toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1}),q2=v=>v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
-  // 02/12 (Gabriel): meta PROPORCIONAL AO VALOR VENDIDO de cada loja (venda total da loja no período, todas as categorias):
-  // meta da loja = média/dia do produto no recorte × (1 + %) × participação da loja na venda; arredondada pra cima, NO MÍNIMO 1 por dia
+  const k=1+(Number(S.mcres)||0)/100,nomeCat=D.nomes[S.pcat]||P.grupos[S.pcat]||S.pcat,SEM=S.mvis==="sem";
+  const q1=v=>v.toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1});
+  // 02/12 (Gabriel): meta POR MÊS = vendido no mês passado (base) + 40%, dividida PROPORCIONAL AO FATURAMENTO de cada loja
+  // (venda total da loja no período, todas as categorias); arredondada pra cima, no mínimo 1 por mês.
+  // Base com mais de um mês = média por mês; mês em andamento = projetado pro mês cheio.
+  const diasMes=m=>Number(fimMes(m).slice(8,10)),mesesEq=sel.reduce((s,m)=>s+nDias(m)/diasMes(m),0)||1;
+  const SEMANAS=30/7;   // semana = mês ÷ 4,3
   const vendaLoja={};for(const m of sel)for(const o of Object.values(P.meses[m].gl||{}))for(const [lj,v] of Object.entries(o))if(dentro.has(lj))vendaLoja[lj]=(vendaLoja[lj]||0)+v;
   const vendaTot=Object.values(vendaLoja).reduce((a,b)=>a+b,0)||1,part=lj=>(vendaLoja[lj]||0)/vendaTot;
-  const metaBruta=(x,lj)=>x.q/dias*k*part(lj);
-  const metaLoja=(x,lj)=>Math.max(1,Math.ceil(metaBruta(x,lj)-1e-9));
+  const baseMes=x=>x.q/mesesEq;
+  const metaBruta=(x,lj)=>baseMes(x)*k*part(lj);
+  const metaLoja=(x,lj)=>Math.max(1,Math.ceil(metaBruta(x,lj)-1e-9));          // por mês
   const minimo=(x,lj)=>metaBruta(x,lj)<1;
   const metaRede=x=>lojas.reduce((s,lj)=>s+metaLoja(x,lj),0);
+  const vis=v=>SEM?q1(v/SEMANAS):v.toLocaleString("pt-BR");                     // mostra por mês ou média por semana
+  const un=SEM?"un/semana":"un/mês";
   const perTxt=sel.length>1?`${MESES[+sel[0].slice(5,7)-1]} a ${MESES[+sel[sel.length-1].slice(5,7)-1]}`:MESES_L[+sel[0].slice(5,7)-1];
-  let h=`<div class="card"><div class="ctrl"><label>Período da média</label><select id="mPer">${opcoes.map(([v,t])=>`<option value="${v}" ${S.mper===v?"selected":""}>${t}</option>`).join("")}</select>
-    <label>Meta = média +</label><select id="mCres">${[0,5,10,15,20,25,30].map(v=>`<option value="${v}" ${Number(S.mcres)===v?"selected":""}>${v}%</option>`).join("")}</select>
+  let h=`<div class="card"><div class="ctrl"><label>Base</label><select id="mPer">${opcoes.map(([v,t])=>`<option value="${v}" ${S.mper===v?"selected":""}>${v==="1"?"Mês passado ("+MESES_L[+(fechados[fechados.length-1]||"0000-01").slice(5,7)-1]+")":t}</option>`).join("")}</select>
+    <label>Meta = base +</label><select id="mCres">${[0,10,20,30,40,50,60].map(v=>`<option value="${v}" ${Number(S.mcres)===v?"selected":""}>${v}%</option>`).join("")}</select>
+    <label>Ver</label><span class="vis"><button id="vMes" class="${SEM?"":"on"}">Por mês</button><button id="vSem" class="${SEM?"on":""}">Por semana</button></span>
     <label>Loja</label><select id="mLoja"><option value="">Todas as lojas${S.reg?" do "+S.reg:""}</option>${lojas.map(lj=>`<option value="${lj}" ${S.mloja===lj?"selected":""}>${esc(nomeLoja(lj))}</option>`).join("")}</select>
     <button class="mais" id="mCsv" style="margin:0">Baixar planilha (CSV)</button></div>
     <div class="cats">${grupos.map(g=>`<button data-g="${g}" class="${S.pcat===g?"on":""}" style="${S.pcat===g?`background:${corDe(g)};border-color:${corDe(g)}`:""}"><i class="cor" style="background:${corDe(g)}"></i>${esc(D.nomes[g]||P.grupos[g])}</button>`).join("")}</div>
-    <p class="lead" style="margin:0"><b>10 mais vendidos de ${esc(nomeCat)}</b> · ${perTxt} (${dias} dias) · ${S.reg?esc(REGS.find(r=>r[0]===S.reg)[1]):"Rede toda"} · ${lojas.length} lojas em funcionamento</p>
-    <p class="sub" style="margin:6px 0 0"><b>Regra da meta:</b> toda loja vende os 10 produtos todo dia. Meta da loja por dia = média por dia do produto ${S.reg?"na regional":"na rede"}${Number(S.mcres)?` + ${S.mcres}%`:""}, <b>dividida pela participação de cada loja no valor vendido</b> (venda total da loja no período), arredondada pra cima, <b>no mínimo 1 unidade</b>. Mesmo produto em cores diferentes conta como um só. Média por dia = vendido no período ÷ ${dias} dias corridos.</p></div>`;
-  if(!top.length){$("#m").innerHTML=h+'<div class="card">Sem venda neste recorte.</div>';ligaMetas([],lojas,dias,k,nomeCat,perTxt);return}
+    <p class="lead" style="margin:0"><b>10 mais vendidos de ${esc(nomeCat)}</b> · base: ${perTxt} · ${S.reg?esc(REGS.find(r=>r[0]===S.reg)[1]):"Rede toda"} · ${lojas.length} lojas em funcionamento</p>
+    <p class="sub" style="margin:6px 0 0"><b>Regra da meta:</b> meta do mês = ${sel.length>1?"média por mês vendida":"o que foi vendido"} em ${perTxt}${Number(S.mcres)?` <b>+ ${S.mcres}%</b>`:""}, <b>dividida entre as lojas proporcional ao faturamento de cada uma</b> (venda total da loja em ${perTxt}), arredondada pra cima, no mínimo 1 por mês. Mesmo produto em cores diferentes conta como um só.${SEM?" <b>Por semana</b> = meta do mês ÷ 4,3 semanas (média por semana).":""}</p></div>`;
+  if(!top.length){$("#m").innerHTML=h+'<div class="card">Sem venda neste recorte.</div>';ligaMetas.metaLoja=metaLoja;ligaMetas([],lojas,nomeCat,perTxt);return}
   if(!S.mloja){
-    // visão da rede/regional: 10 produtos com a média e a meta somando as lojas
-    h+=`<div class="card"><h2>Média e meta por dia — ${S.reg?"regional":"rede"}</h2><div class="tw"><table><thead><tr><th>#</th><th>Produto</th><th class="n">Vendido no período</th><th class="n">Média/dia</th><th class="n">Média/dia (R$)</th><th class="n">Meta/dia (soma das lojas)</th><th class="n">Meta/semana</th><th class="n">Meta/mês</th><th class="n">Lojas no mínimo de 1/dia</th></tr></thead><tbody>
-    ${top.map((x,i)=>`<tr><td>${i+1}</td><td><b>${esc(x.n)}</b><div class="cod">${esc(x.c)}${x.m?" · "+esc(x.m):""}</div></td><td class="n">${Math.round(x.q).toLocaleString("pt-BR")} un · ${mi(x.v)}</td><td class="n">${q1(x.q/dias)} un</td><td class="n">${brl(x.v/dias)}</td><td class="n"><b>${metaRede(x)} un</b></td><td class="n">${metaRede(x)*7} un</td><td class="n">${metaRede(x)*30} un</td><td class="n">${lojas.filter(lj=>minimo(x,lj)).length} de ${lojas.length}</td></tr>`).join("")}
-    </tbody></table></div><p class="sub" style="margin:8px 0 0">Esses 10 produtos são ${pc(totCat?top.reduce((s,x)=>s+x.v,0)/totCat:0)} da venda de ${esc(nomeCat)} no período. Meta/dia da ${S.reg?"regional":"rede"} = soma das metas das lojas: ${top.reduce((s,x)=>s+metaRede(x),0).toLocaleString("pt-BR")} unidades por dia nos 10 produtos.</p></div>`;
-    // matriz loja × produto: meta por semana (inteiro, mais fácil de cobrar) com a média/dia no detalhe
-    h+=`<div class="card"><h2>Meta por loja — unidades por dia</h2><p class="sub" style="margin:0 0 8px">Cada célula = meta diária da loja para o produto. <span style="background:#fff4e5;padding:1px 6px;border-radius:4px">Fundo laranja</span> = a parte da loja (pela participação no valor vendido) dava menos de 1 por dia e foi pro mínimo de 1. Passe o mouse para ver a média e o vendido no período.</p>
-    <div class="tw"><table class="mini"><thead><tr><th>Loja</th>${top.map((x,i)=>`<th class="n" title="${esc(x.n)}">${i+1}. ${esc(x.n.slice(0,16))}${x.n.length>16?"…":""}</th>`).join("")}<th class="n">Total/dia</th></tr></thead><tbody>
-    ${lojas.map(lj=>`<tr><td style="white-space:nowrap"><b>${esc(nomeLoja(lj))}</b> <span class="cod">${esc(regLoja(lj))}</span></td>${top.map(x=>{const y=x.l[lj]||[0,0],md=y[1]>0?y[1]/dias:0,mn=minimo(x,lj);return`<td class="n" style="${mn?"background:#fff4e5":""}" title="${esc(x.n)} · ${esc(nomeLoja(lj))}: ${y[1]>0?`vendeu ${Math.round(y[1])} un (${brl(y[0])}) no período · média ${q2(md)} un/dia`:"não vendeu no período"} · meta ${metaLoja(x,lj)} un/dia"><b>${metaLoja(x,lj)}</b></td>`}).join("")}<td class="n"><b>${top.reduce((s,x)=>s+metaLoja(x,lj),0)}</b></td></tr>`).join("")}
+    h+=`<div class="card"><h2>Meta ${SEM?"por semana":"do mês"} — ${S.reg?"regional":"rede"}</h2><div class="tw"><table><thead><tr><th>#</th><th>Produto</th><th class="n">Vendido em ${esc(perTxt)}</th><th class="n">Base ${SEM?"por semana":"por mês"}</th><th class="n">Meta ${SEM?"por semana":"do mês"} (soma das lojas)</th><th class="n">Lojas no mínimo de 1/mês</th></tr></thead><tbody>
+    ${top.map((x,i)=>`<tr><td>${i+1}</td><td><b>${esc(x.n)}</b><div class="cod">${esc(x.c)}${x.m?" · "+esc(x.m):""}</div></td><td class="n">${Math.round(x.q).toLocaleString("pt-BR")} un · ${mi(x.v)}</td><td class="n">${SEM?q1(baseMes(x)/SEMANAS):Math.round(baseMes(x)).toLocaleString("pt-BR")} un</td><td class="n"><b>${vis(metaRede(x))} un</b></td><td class="n">${lojas.filter(lj=>minimo(x,lj)).length} de ${lojas.length}</td></tr>`).join("")}
+    </tbody></table></div><p class="sub" style="margin:8px 0 0">Esses 10 produtos são ${pc(totCat?top.reduce((s,x)=>s+x.v,0)/totCat:0)} da venda de ${esc(nomeCat)} na base. Meta ${SEM?"por semana":"do mês"} da ${S.reg?"regional":"rede"} nos 10 produtos: ${vis(top.reduce((s,x)=>s+metaRede(x),0))} unidades.</p></div>`;
+    h+=`<div class="card"><h2>Meta por loja — ${un}</h2><p class="sub" style="margin:0 0 8px">Cada célula = meta da loja para o produto${SEM?" (média por semana)":" no mês"}. <span style="background:#fff4e5;padding:1px 6px;border-radius:4px">Fundo laranja</span> = a parte da loja dava menos de 1 no mês e foi pro mínimo de 1. Passe o mouse para ver quanto a loja vendeu na base e a fatia dela no faturamento.</p>
+    <div class="tw"><table class="mini"><thead><tr><th>Loja</th><th class="n">Fatia no faturamento</th>${top.map((x,i)=>`<th class="n" title="${esc(x.n)}">${i+1}. ${esc(x.n.slice(0,16))}${x.n.length>16?"…":""}</th>`).join("")}<th class="n">Total</th></tr></thead><tbody>
+    ${lojas.map(lj=>`<tr><td style="white-space:nowrap"><b>${esc(nomeLoja(lj))}</b> <span class="cod">${esc(regLoja(lj))}</span></td><td class="n">${pc(part(lj))}</td>${top.map(x=>{const y=x.l[lj]||[0,0],mn=minimo(x,lj);return`<td class="n" style="${mn?"background:#fff4e5":""}" title="${esc(x.n)} · ${esc(nomeLoja(lj))}: ${y[1]>0?`vendeu ${Math.round(y[1])} un (${brl(y[0])}) em ${perTxt}`:`não vendeu em ${perTxt}`} · meta ${metaLoja(x,lj)} un/mês"><b>${vis(metaLoja(x,lj))}</b></td>`}).join("")}<td class="n"><b>${vis(top.reduce((s,x)=>s+metaLoja(x,lj),0))}</b></td></tr>`).join("")}
     </tbody></table></div></div>`;
   }else{
-    // uma loja: os 10 produtos com média e meta da loja
-    const lj=S.mloja,tl=top.map(x=>({x,y:x.l[lj]||[0,0]}));
-    h+=`<div class="card"><h2>${esc(nomeLoja(lj))} — média e meta por dia</h2><div class="tw"><table><thead><tr><th>#</th><th>Produto</th><th class="n">Vendido no período</th><th class="n">Média/dia</th><th class="n">Meta/dia</th><th class="n">Meta/semana</th><th class="n">Meta/mês</th><th class="n">Média/dia da rede por loja</th></tr></thead><tbody>
-    ${tl.map(({x,y},i)=>{const md=y[1]/dias,mr=x.q/dias/lojas.length;return`<tr><td>${i+1}</td><td><b>${esc(x.n)}</b><div class="cod">${esc(x.c)}${x.m?" · "+esc(x.m):""}</div></td><td class="n">${Math.round(y[1])} un · ${brl(y[0])}</td><td class="n">${q2(md)} un</td><td class="n" style="${minimo(x,lj)?"background:#fff4e5":""}"><b>${metaLoja(x,lj)} un</b>${minimo(x,lj)?' <span class="cod">mínimo</span>':""}</td><td class="n">${metaLoja(x,lj)*7} un</td><td class="n">${metaLoja(x,lj)*30} un</td><td class="n">${q2(mr)} un <span class="${md>=mr?"up":"down"}">${md>=mr?"▲":"▼"}</span></td></tr>`}).join("")}
-    </tbody></table></div><p class="sub" style="margin:8px 0 0">Última coluna: média por dia de uma loja típica da ${S.reg?"regional":"rede"} (total ÷ ${lojas.length} lojas). ▲ = a loja vende acima dessa média; ▼ = abaixo. Fundo laranja = meta subiu para o mínimo de 1 por dia. Meta da loja = média/dia da ${S.reg?"regional":"rede"}${Number(S.mcres)?` + ${S.mcres}%`:""} × participação da loja no valor vendido (${pc(part(lj))}).</p></div>`;
+    const lj=S.mloja;
+    h+=`<div class="card"><h2>${esc(nomeLoja(lj))} — meta ${SEM?"por semana":"do mês"}</h2><div class="tw"><table><thead><tr><th>#</th><th>Produto</th><th class="n">Vendeu em ${esc(perTxt)}</th><th class="n">Meta ${SEM?"por semana":"do mês"}</th><th class="n">Crescimento pedido</th></tr></thead><tbody>
+    ${top.map((x,i)=>{const y=x.l[lj]||[0,0],mt=metaLoja(x,lj),vend=y[1]/mesesEq;return`<tr><td>${i+1}</td><td><b>${esc(x.n)}</b><div class="cod">${esc(x.c)}${x.m?" · "+esc(x.m):""}</div></td><td class="n">${Math.round(y[1])} un · ${brl(y[0])}</td><td class="n" style="${minimo(x,lj)?"background:#fff4e5":""}"><b>${vis(mt)} un</b>${minimo(x,lj)?' <span class="cod">mínimo</span>':""}</td><td class="n">${vend>0?`<span class="${mt>=vend?"up":"down"}">${mt>=vend?"+":""}${pc(mt/vend-1,0)}</span>`:"loja não vendeu"}</td></tr>`}).join("")}
+    </tbody></table></div><p class="sub" style="margin:8px 0 0">Fatia da loja no faturamento: ${pc(part(lj))}. Crescimento pedido = meta do mês comparada com o que a loja vendeu ${sel.length>1?"por mês ":""}em ${perTxt}. Fundo laranja = meta subiu para o mínimo de 1 por mês.</p></div>`;
   }
   h+=`<p class="foot">Fonte: portal Universo Baianão (Análise Dinâmica de Produto) · quantidades líquidas de devoluções · lojas em funcionamento = venderam em ${MESES_L[+mesRef.slice(5,7)-1]} · atualiza sozinho todo dia</p>`;
-  $("#m").innerHTML=h;ligaMetas.metaLoja=metaLoja;ligaMetas(top,lojas,dias,k,nomeCat,perTxt);
+  $("#m").innerHTML=h;ligaMetas.metaLoja=metaLoja;ligaMetas(top,lojas,nomeCat,perTxt);
 }
-function ligaMetas(top,lojas,dias,k,nomeCat,perTxt){
+function ligaMetas(top,lojas,nomeCat,perTxt){
   $("#mPer").onchange=e=>{S.mper=e.target.value;telaMetas()};
   $("#mCres").onchange=e=>{S.mcres=e.target.value;telaMetas()};
   $("#mLoja").onchange=e=>{S.mloja=e.target.value;telaMetas()};
+  $("#vMes").onclick=()=>{S.mvis="mes";telaMetas()};$("#vSem").onclick=()=>{S.mvis="sem";telaMetas()};
   document.querySelectorAll(".cats button").forEach(b=>b.onclick=()=>{S.pcat=b.dataset.g;telaMetas()});
   const metaL=ligaMetas.metaLoja;
   $("#mCsv").onclick=()=>{
-    const L=[["Categoria","Período","Loja","Regional","Produto","Código","Vendido no período (un)","Média por dia (un)","Meta por dia (un)","Meta por semana (un)","Meta por mês (un)"]];
-    for(const lj of lojas)for(const x of top){const y=x.l[lj]||[0,0],md=y[1]>0?y[1]/dias:0,mt=metaL(x,lj);L.push([nomeCat,perTxt,nomeLoja(lj),regLoja(lj),x.n,x.c,Math.round(y[1]),md.toFixed(2).replace(".",","),mt,mt*7,mt*30])}
+    const L=[["Categoria","Base","Loja","Regional","Produto","Código","Vendido na base (un)","Meta do mês (un)","Meta por semana (média, un)"]];
+    for(const lj of lojas)for(const x of top){const y=x.l[lj]||[0,0],mt=metaL(x,lj);L.push([nomeCat,perTxt,nomeLoja(lj),regLoja(lj),x.n,x.c,Math.round(y[1]),mt,(mt*7/30).toFixed(1).replace(".",",")])}
     const csv="﻿"+L.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(";")).join("\r\n");
     const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`metas-${nomeCat.toLowerCase().replace(/[^a-z0-9]+/gi,"-")}-${perTxt.replace(/\s+/g,"")}.csv`;a.click();};
 }
