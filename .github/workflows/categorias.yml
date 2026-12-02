@@ -15,6 +15,10 @@ on:
     - cron: "20 10 * * *"   # 07:20: só os produtos do mês atual e anterior, da base da coleta (NÃO consulta o portal)
   workflow_dispatch:
     inputs:
+      agora:
+        description: "1 = rodar agora mesmo fora da janela da madrugada (pedido manual do Gabriel)"
+        required: false
+        default: ""
       agenda:
         description: "1 = chamada do Guardião (pula se já publicou hoje); vazio = gerar de novo agora"
         required: false
@@ -103,7 +107,7 @@ jobs:
             [ -s saida/categorias.json ] && exit 0
             echo "⚠️ leitura do portal incompleta (tentativa $t)"
             H=$((10#$(TZ=America/Bahia date +%H)*60 + 10#$(TZ=America/Bahia date +%M)))
-            [ "$H" -ge 150 ] && [ "$H" -lt 720 ] && { echo "passou das 02:30 — para aqui para não encostar na carga das 03h"; exit 1; }
+            [ "${{ github.event.inputs.agora }}" != "1" ] && [ "$H" -ge 150 ] && [ "$H" -lt 720 ] && { echo "passou das 02:30 — para aqui para não encostar na carga das 03h"; exit 1; }
             sleep 60
           done
           exit 1
@@ -140,7 +144,7 @@ jobs:
             grep -q "suspendeu\|prazo das" saida/prod.log && { echo "parou de propósito (portal suspendeu ou prazo): sem nova tentativa"; exit 1; }
             echo "⚠️ leitura dos produtos incompleta (tentativa $t)"
             H=$((10#$(TZ=America/Bahia date +%H)*60 + 10#$(TZ=America/Bahia date +%M)))
-            [ "$H" -ge 150 ] && [ "$H" -lt 720 ] && { echo "passou das 02:30 — para aqui para não encostar na carga das 03h"; exit 1; }
+            [ "${{ github.event.inputs.agora }}" != "1" ] && [ "$H" -ge 150 ] && [ "$H" -lt 720 ] && { echo "passou das 02:30 — para aqui para não encostar na carga das 03h"; exit 1; }
             sleep 60
           done
           exit 1

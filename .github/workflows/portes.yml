@@ -15,6 +15,10 @@ on:
     - cron: "50 4 * * *"    # 01:50 (reserva: só roda se a das 01:10 não publicou)
   workflow_dispatch:
     inputs:
+      agora:
+        description: "1 = rodar agora mesmo fora da janela da madrugada (pedido manual do Gabriel)"
+        required: false
+        default: ""
       agenda:
         description: "1 = chamada do Guardião (pula se já publicou hoje); vazio = gerar de novo agora"
         required: false
@@ -62,7 +66,7 @@ jobs:
             done
             [ "$N" = "0" ] && { echo "portal livre"; exit 0; }
             H=$((10#$(TZ=America/Bahia date +%H)*60 + 10#$(TZ=America/Bahia date +%M)))
-            [ "$H" -ge 150 ] && [ "$H" -lt 720 ] && { echo "passou das 02:30 com o portal ocupado — fica para a próxima"; exit 1; }
+            [ "${{ github.event.inputs.agora }}" != "1" ] && [ "$H" -ge 150 ] && [ "$H" -lt 720 ] && { echo "passou das 02:30 com o portal ocupado — fica para a próxima"; exit 1; }
             echo "outra leitura do portal rodando — aguardando ($i)"; sleep 60
           done
           echo "portal ocupado há 70 min — fica para a próxima"; exit 1
@@ -98,7 +102,7 @@ jobs:
             [ -s saida/portes.json ] && exit 0
             echo "⚠️ leitura do portal incompleta (tentativa $t)"
             H=$((10#$(TZ=America/Bahia date +%H)*60 + 10#$(TZ=America/Bahia date +%M)))
-            [ "$H" -ge 150 ] && [ "$H" -lt 720 ] && { echo "passou das 02:30 — para aqui para não encostar na carga das 03h"; exit 1; }
+            [ "${{ github.event.inputs.agora }}" != "1" ] && [ "$H" -ge 150 ] && [ "$H" -lt 720 ] && { echo "passou das 02:30 — para aqui para não encostar na carga das 03h"; exit 1; }
             sleep 60
           done
           exit 1
