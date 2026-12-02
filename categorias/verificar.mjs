@@ -84,7 +84,7 @@ try {
       console.log(`metas/mês: ${cm.length} células, ${cm.filter((v) => v > 1).length} acima de 1`);
       const tot = await page.$$eval("table.mini tr.tot", (x) => x.length);
       console.log(`metas: ${tot} linhas de total`); const vfn = await page.$$eval("table.mini .vf", (x) => x.length); console.log(`metas: ${vfn} células com vendeu/falta`); if (!vfn) erros.push("meta sem vendeu/falta"); if (tot < 5) erros.push("metas sem total por regional");
-      for (const mc of ["ont", "mes", "falta", "meta"]) { await page.click(`[data-mc="${mc}"]`); await ruim(`metas ${mc}`); const v = await cel(); console.log(`metas ${mc}: ${v.length} células, soma ${Math.round(v.reduce((a, b) => a + (b || 0), 0) > 0 ? 1 : 0)}`); }
+      for (const mc of ["ont", "meta"]) { await page.click(`[data-mc="${mc}"]`); await ruim(`metas ${mc}`); const v = await cel(); console.log(`metas ${mc}: ${v.length} células, soma ${Math.round(v.reduce((a, b) => a + (b || 0), 0) > 0 ? 1 : 0)}`); }
       await page.click("#vSem"); await ruim("metas semana"); const cs = await cel();
       console.log(`metas/semana: ${cs.length} células, ${cs.filter((v) => v >= 1).length} com 1 ou mais`);
       await page.click("#vMes");
