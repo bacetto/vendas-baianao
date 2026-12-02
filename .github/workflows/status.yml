@@ -21,6 +21,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 02/12: Produto do dia (ex.: Quarta Dobrada) na hora certa — o cron do GitHub pula horários e o vigia só passa a cada ~15 min.
+  # Este status roda a cada 5 min: na data do produto-dia.json, nos 30 primeiros min de cada hora, chama o Produto do dia
+  # se não houver um rodando (ele mesmo pula a hora que já saiu, sem conectar no WhatsApp).
+  produto-dia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: { contents: read, actions: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          J=$(gh api "repos/$REPO/contents/relatorios/produto-dia.json" --jq .content 2>/dev/null | base64 -d 2>/dev/null || echo '{}')
+          [ "$(echo "$J" | jq -r .data)" = "$(TZ=America/Bahia date +%F)" ] || { echo "hoje não tem produto do dia"; exit 0; }
+          H=$((10#$(TZ=America/Bahia date +%H))); M=$((10#$(TZ=America/Bahia date +%M)))
+          echo "$J" | jq -e --argjson h $H '.horas|index($h)' >/dev/null || { echo "fora das horas"; exit 0; }
+          [ "$M" -lt 30 ] || { echo "já passou da meia hora"; exit 0; }
+          PV=$(gh run list -R "$REPO" -w produto-dia.yml -L 10 --json status --jq '[.[]|select(.status!="completed")]|length' 2>/dev/null || echo 1)
+          [ "$PV" = "0" ] && gh workflow run produto-dia.yml -R "$REPO" --ref main && echo "▶ Produto do dia chamado" || echo "já tem um rodando"
+
   status:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
