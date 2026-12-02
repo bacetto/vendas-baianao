@@ -41,7 +41,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      SENHA: ${{ secrets.PAINEL_SENHA }}
+      SENHA: ${{ secrets.PAINEL_SENHA }}        # senha das Categorias continua a mesma (pedido do Gabriel)
+      RAW_SENHA: ${{ secrets.DADOS_CHAVE }}     # 02/12: base da coleta do painel (chave nova)
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
     steps:

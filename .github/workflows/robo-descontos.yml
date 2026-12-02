@@ -46,7 +46,8 @@ jobs:
         working-directory: relatorios
     env:
       ACAO: ${{ github.event.inputs.acao || 'rodar' }}
-      SENHA: ${{ secrets.PAINEL_SENHA }}
+      SENHA: ${{ secrets.DADOS_CHAVE }}          # 02/12: chave forte nova (Porteiro)
+      SENHA_ANTIGA: ${{ secrets.PAINEL_SENHA }}  # só pra abrir o que ainda está com a senha antiga
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
     steps:
@@ -55,7 +56,7 @@ jobs:
       - name: Já tem robô rodando?
         id: vez
         run: |
-          [ -n "$SENHA" ] || { echo "Falta o secret PAINEL_SENHA"; exit 1; }
+          [ -n "$SENHA" ] || { echo "Falta o secret DADOS_CHAVE"; exit 1; }
           if [ "$ACAO" = "conectar-whatsapp-robo" ]; then echo "seguir=1" >> "$GITHUB_OUTPUT"; exit 0; fi
           outros() { gh run list -R "$REPO" -w robo-descontos.yml -L 20 --json databaseId,status \
             --jq "[.[]|select(.databaseId != ${{ github.run_id }} and .status != \"completed\")]|length"; }
@@ -86,7 +87,7 @@ jobs:
         if: steps.vez.outputs.seguir == '1'
         run: |
           if [ -f sessao-aprov.tar.enc ]; then
-            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:SENHA -in sessao-aprov.tar.enc | tar xzf - && echo "Sessão aberta" || echo "⚠️ não abriu a sessão"
+            { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:SENHA -in sessao-aprov.tar.enc 2>/dev/null || openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:SENHA_ANTIGA -in sessao-aprov.tar.enc; } | tar xzf - && echo "Sessão aberta" || echo "⚠️ não abriu a sessão"
           else echo "Sem sessão salva"; fi
 
       - name: Conectar WhatsApp do robô (mostra o código)

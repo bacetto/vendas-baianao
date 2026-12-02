@@ -86,6 +86,7 @@ svg text{font:11px system-ui,sans-serif;fill:var(--mut)}
 .al.alto{border-left-color:var(--bad)}.al.medio{border-left-color:var(--warn)}.al.bom{border-left-color:var(--ok)}.al .sub{margin-top:3px}
 @media(max-width:900px){.hero{grid-template-columns:1fr}.g4{grid-template-columns:repeat(2,1fr)}.big{font-size:40px}}
 </style>
+<script src="/vendas-baianao/porteiro.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -129,10 +130,8 @@ async function abre(enc,senha){
   return JSON.parse(txt);
 }
 function pedeSenha(enc,erro){
-  $("#app").innerHTML=`<div class="card" style="max-width:380px;margin:60px auto;text-align:center"><img class="marca" style="height:52px;margin:0 auto 14px" src="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030" alt="Baianão"><b style="font-size:17px">Painel de vendas</b><p class="sub">Acesso restrito. Digite a senha.</p>
-  <form id="fS"><input type="password" id="iS" placeholder="Senha" autofocus style="width:100%;margin-bottom:10px"><button style="width:100%;padding:9px;border:0;border-radius:8px;background:var(--navy);color:#fff;font:inherit;font-weight:700;cursor:pointer">Entrar</button></form>
-  <p class="down" style="min-height:18px">${erro?"Senha incorreta.":""}</p></div>`;
-  $("#fS").onsubmit=async e=>{e.preventDefault();const s=$("#iS").value;try{D=await abre(enc,s);try{localStorage.setItem("painel-baianao-s",s)}catch(x){}render()}catch(x){pedeSenha(enc,true)}};
+  // 02/12: acesso agora é pelo Porteiro (senha + Google Authenticator). Se a chave não abriu os dados, eles ainda estão sendo re-criptografados.
+  $("#app").innerHTML=`<div class="card" style="max-width:400px;margin:60px auto;text-align:center"><b style="font-size:16px">Dados sendo atualizados pro novo acesso</b><p class="sub">Tente de novo em alguns minutos.</p><button onclick="Porteiro.sair()" style="margin-top:8px;padding:8px 14px;border:0;border-radius:8px;background:var(--navy,#0b2a5b);color:#fff;font:inherit;font-weight:700;cursor:pointer">Sair e entrar de novo</button></div>`;
 }
 async function carrega(){
   try{const r=await fetch("dados.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;D=await r.json();render();return}catch(e){}
@@ -140,7 +139,7 @@ async function carrega(){
     // versão mais nova sem esperar o cache de 5 min: pega o commit atual do ramo "dados" e baixa por ele
     try{const c=await fetch("https://api.github.com/repos/bacetto/vendas-baianao/commits/dados",{cache:"no-cache",headers:{Accept:"application/vnd.github+json"}});
       if(c.ok){const sha=(await c.json()).sha;if(sha&&sha===window.__sha&&D)return;const r=await fetch(`https://raw.githubusercontent.com/bacetto/vendas-baianao/${sha}/dados.enc`);if(r.ok){enc=await r.json();window.__sha=sha}}}catch(x){}
-    for(const u of enc?[]:[...DADOS_URL.split(",").map(x=>x.trim()).filter(Boolean),"dados.enc"]){if(!u)continue;try{const r=await fetch(u+(u.includes("?")?"&":"?")+"t="+Date.now(),{cache:"no-store"});if(r.ok){enc=await r.json();break}}catch(x){}}if(!enc)throw 0;let s="";try{s=localStorage.getItem("painel-baianao-s")||""}catch(x){}
+    for(const u of enc?[]:[...DADOS_URL.split(",").map(x=>x.trim()).filter(Boolean),"dados.enc"]){if(!u)continue;try{const r=await fetch(u+(u.includes("?")?"&":"?")+"t="+Date.now(),{cache:"no-store"});if(r.ok){enc=await r.json();break}}catch(x){}}if(!enc)throw 0;const s=await Porteiro.chave();
     if(s){try{D=await abre(enc,s);render();return}catch(x){}}
     if(!D)pedeSenha(enc)}
   catch(e){if(!D)$("#app").innerHTML='<div class="card">Ainda sem dados. A primeira coleta do portal está a caminho.</div>'}
@@ -817,7 +816,7 @@ async function chamarIA(corpo,aviso){
   }
   throw new Error("a IA está muito ocupada agora, tente de novo em 1 minuto");
 }
-async function chave(){const s=localStorage.getItem("painel-baianao-s")||"";const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("")}
+async function chave(){const s=await Porteiro.chave();const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("")}
 async function perguntar(q){
   q=q.trim();if(!q)return;$(".sug")?.remove();addMsg("u",esc(q));const w=addMsg("a p","Analisando os números…");
   try{const ctx=contextoChat(),k=await chave(),idx=indice(ctx);

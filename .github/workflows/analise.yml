@@ -29,14 +29,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
-      SENHA: ${{ secrets.PAINEL_SENHA }}
+      SENHA: ${{ secrets.DADOS_CHAVE }}   # 02/12: chave forte nova (Porteiro)
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
     steps:
       - name: Já gerou hoje?
         id: vez
         run: |
-          [ -n "$SENHA" ] || { echo "Falta o secret PAINEL_SENHA"; exit 1; }
+          [ -n "$SENHA" ] || { echo "Falta o secret DADOS_CHAVE"; exit 1; }
           if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.agenda }}" = "1" ]; then
             ULT=$(gh api "repos/$REPO/commits/analise" --jq .commit.committer.date 2>/dev/null || echo "")
             if [ -n "$ULT" ] && [ "$(TZ=America/Bahia date -d "$ULT" +%F)" = "$(TZ=America/Bahia date +%F)" ]; then echo "Análise de hoje já publicada"; echo "seguir=0" >> "$GITHUB_OUTPUT"; exit 0; fi

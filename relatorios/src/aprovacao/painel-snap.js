@@ -4,7 +4,7 @@
 //   leadsLojas:   contatos com leads de cada loja (boletim "Lojas com menos de 3 contatos de leads")
 import crypto from "node:crypto";
 import zlib from "node:zlib";
-const { GH_TOKEN, REPO, SENHA } = process.env;
+const { GH_TOKEN, REPO, SENHA, SENHA_ANTIGA } = process.env;
 const gh = (url, accept = "application/vnd.github+json") => fetch(url.startsWith("http") ? url : `https://api.github.com/repos/${REPO}${url}`, {
   headers: { Authorization: `Bearer ${GH_TOKEN}`, Accept: accept, "User-Agent": "aprovacao" } });
 
@@ -28,10 +28,16 @@ async function abrir(sha) {
   const r = await gh(`/contents/dados.enc?ref=${sha}`, "application/vnd.github.raw");
   if (!r.ok) throw new Error("dados do painel: " + r.status);
   const e = await r.json(), b = Buffer.from(e.dados, "base64");
-  const k = await new Promise((ok, no) => crypto.pbkdf2(SENHA, Buffer.from(e.salt, "base64"), e.iter, 32, "sha256", (er, x) => (er ? no(er) : ok(x))));
-  const d = crypto.createDecipheriv("aes-256-gcm", k, Buffer.from(e.iv, "base64"));
-  d.setAuthTag(b.subarray(-16));
-  const D = JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(0, -16)), d.final()])));
+  let D, ultimo;
+  for (const senha of [SENHA, SENHA_ANTIGA].filter(Boolean)) {   // 02/12: versões antigas do painel ainda estão com a senha antiga
+    try {
+      const k = await new Promise((ok, no) => crypto.pbkdf2(senha, Buffer.from(e.salt, "base64"), e.iter, 32, "sha256", (er, x) => (er ? no(er) : ok(x))));
+      const d = crypto.createDecipheriv("aes-256-gcm", k, Buffer.from(e.iv, "base64"));
+      d.setAuthTag(b.subarray(-16));
+      D = JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(0, -16)), d.final()]))); break;
+    } catch (x) { ultimo = x; }
+  }
+  if (!D) throw ultimo;
   if (cache.size > 6) cache.delete(cache.keys().next().value);
   cache.set(sha, D);
   return D;

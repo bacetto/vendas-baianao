@@ -57,7 +57,8 @@ jobs:
         working-directory: relatorios
     env:
       ACAO: ${{ github.event.inputs.acao || 'auto' }}
-      SENHA: ${{ secrets.PAINEL_SENHA }}
+      SENHA: ${{ secrets.DADOS_CHAVE }}          # 02/12: chave forte nova (Porteiro)
+      SENHA_ANTIGA: ${{ secrets.PAINEL_SENHA }}  # só pra abrir o que ainda está com a senha antiga
       EDNILSON_NUM: ${{ secrets.EDNILSON_NUM }}
       LOG: ${{ github.workspace }}/log.txt
     steps:
@@ -66,7 +67,7 @@ jobs:
 
       - name: Preparar
         run: |
-          [ -n "$SENHA" ] || { echo "Falta o secret PAINEL_SENHA"; exit 1; }
+          [ -n "$SENHA" ] || { echo "Falta o secret DADOS_CHAVE"; exit 1; }
           : > "$LOG"
           # roda um comando mandando a saída pro arquivo; no registro público só status, sem números
           cat > "$RUNNER_TEMP/q.sh" <<'EOF'
@@ -84,7 +85,7 @@ jobs:
       - name: Abrir sessão
         run: |
           if [ -f sessao.tar.enc ]; then
-            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:SENHA -in sessao.tar.enc | tar xzf - && echo "Sessão aberta" || echo "⚠️ não abriu a sessão"
+            { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:SENHA -in sessao.tar.enc 2>/dev/null || openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:SENHA_ANTIGA -in sessao.tar.enc; } | tar xzf - && echo "Sessão aberta" || echo "⚠️ não abriu a sessão"
           else echo "Sem sessão salva"; fi
 
       - name: O que mandar agora?
@@ -121,7 +122,7 @@ jobs:
         env:
           PORTAL_CPF: ${{ secrets.PORTAL_CPF }}
           PORTAL_SENHA: ${{ secrets.PORTAL_SENHA }}
-          PAINEL_SENHA: ${{ secrets.PAINEL_SENHA }}
+          DADOS_CHAVE: ${{ secrets.DADOS_CHAVE }}   # 02/12: prints do painel com a chave (Porteiro)
           MODO: ${{ steps.slot.outputs.modo || (env.ACAO == 'mes-ler' && 'mes') || 'parcial' }}
           PERIODO: ${{ (steps.slot.outputs.modo == 'mes' || env.ACAO == 'mes-ler') && 'mes' || '' }}
         run: |

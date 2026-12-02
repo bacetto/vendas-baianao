@@ -1,0 +1,36 @@
+name: Trocar criptografia dos painéis
+# 02/12: só manual. Re-criptografa os dados dos painéis (Vendas ao vivo, base da coleta, Análise, Lojas) com a chave nova (DADOS_CHAVE),
+# que só o Porteiro entrega (senha + Google Authenticator). Portes e Vendas por Categoria NÃO mudam.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: recifrar, cancel-in-progress: false }
+jobs:
+  recifrar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SENHA: ${{ secrets.DADOS_CHAVE }}
+      SENHA_ANTIGA: ${{ secrets.PAINEL_SENHA }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Ramos dados, dados-raw e analise
+        run: |
+          [ -n "$SENHA" ] || { echo "Falta o secret DADOS_CHAVE"; exit 1; }
+          for par in dados:dados.enc dados-raw:raw.enc analise:analise.enc; do
+            ramo=${par%%:*}; arq=${par#*:}
+            rm -rf r && git clone -q --depth 1 -b "$ramo" "https://x-access-token:${GH_TOKEN}@github.com/${REPO}" r || { echo "sem ramo $ramo"; continue; }
+            node painel/recifrar.mjs "r/$arq" || exit 1
+            (cd r && git config user.name "bacetto" && git config user.email "bacetto@users.noreply.github.com" \
+              && { git diff --quiet || { git commit -qam "chave nova dos dados" && git push -q origin "$ramo" && echo "✅ $ramo publicado"; }; })
+          done
+      - name: Página das lojas (main)
+        run: |
+          node painel/recifrar.mjs lojas/dados.enc
+          git config user.name "bacetto"; git config user.email "bacetto@users.noreply.github.com"
+          git diff --quiet || { git commit -qam "Lojas: dados com a chave nova" && git pull -q --rebase origin main && git push -q origin HEAD:main && echo "✅ lojas publicado"; }

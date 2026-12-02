@@ -25,7 +25,8 @@ jobs:
         env:
           PORTAL_CPF: ${{ secrets.PORTAL_CPF }}
           PORTAL_SENHA: ${{ secrets.PORTAL_SENHA }}
-          SENHA: ${{ secrets.PAINEL_SENHA }}
+          SENHA: ${{ secrets.DADOS_CHAVE }}          # 02/12: chave forte nova dos dados (entregue só pelo Porteiro)
+          SENHA_ANTIGA: ${{ secrets.PAINEL_SENHA }}  # só pra ler o que ainda está com a senha antiga
           ZEP_EMAIL: ${{ secrets.ZEP_EMAIL }}
           ZEP_SENHA: ${{ secrets.ZEP_SENHA }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}

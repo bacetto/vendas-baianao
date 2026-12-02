@@ -1,0 +1,87 @@
+// Porteiro dos painéis do Baianão: senha + código do Google Authenticator (TOTP), um acesso por pessoa.
+// Entrega a chave dos dados só pra quem passou pelos dois. Sessão assinada (HMAC), por aparelho, com validade.
+// Secrets do worker: PORTEIRO = {"seg": "<hex>", "usuarios": {"gabriel": {nome, s(salt b64), h(pbkdf2 b64), t(base32), v}}}
+//                    CHAVE_DADOS = chave forte (hex) que cifra os dados dos painéis
+const ORIGENS = ["https://bacetto.github.io"];
+const DIAS_SESSAO = 30, MAX_ERROS = 5, JANELA_ERROS = 15 * 60;
+
+const enc = new TextEncoder();
+const b64 = (u8) => btoa(String.fromCharCode(...new Uint8Array(u8)));
+const ub64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const b64url = (s) => btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const ub64url = (s) => atob(s.replace(/-/g, "+").replace(/_/g, "/"));
+const igual = (a, b) => { if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
+
+function base32(s) {
+  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; let bits = 0, val = 0; const out = [];
+  for (const c of s.replace(/=+$/, "").toUpperCase()) { val = (val << 5) | A.indexOf(c); bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } }
+  return new Uint8Array(out);
+}
+async function totp(segredo, passo) {
+  const k = await crypto.subtle.importKey("raw", base32(segredo), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+  const m = new ArrayBuffer(8); new DataView(m).setUint32(4, passo);
+  const h = new Uint8Array(await crypto.subtle.sign("HMAC", k, m)); const o = h[19] & 15;
+  return String((((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]) % 1e6).padStart(6, "0");
+}
+async function codigoOk(segredo, codigo) {
+  if (!/^\d{6}$/.test(codigo || "")) return false;
+  const p = Math.floor(Date.now() / 30000);
+  for (const d of [0, -1, 1]) if (igual(await totp(segredo, p + d), codigo)) return true;
+  return false;
+}
+async function senhaOk(u, senha) {
+  if (!senha || senha.length > 200) return false;
+  const k = await crypto.subtle.importKey("raw", enc.encode(senha), "PBKDF2", false, ["deriveBits"]);
+  const h = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: ub64(u.s), iterations: 100000, hash: "SHA-256" }, k, 256);
+  return igual(b64(h), u.h);
+}
+async function hmac(seg, txt) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(seg), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return b64url(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(txt)))));
+}
+async function criaToken(cfg, usuario, v) {
+  const corpo = b64url(JSON.stringify({ u: usuario, v, exp: Math.floor(Date.now() / 1000) + DIAS_SESSAO * 86400 }));
+  return `${corpo}.${await hmac(cfg.seg, corpo)}`;
+}
+async function leToken(cfg, token) {
+  const [corpo, ass] = String(token || "").split(".");
+  if (!corpo || !ass || !igual(await hmac(cfg.seg, corpo), ass)) return null;
+  const t = JSON.parse(ub64url(corpo)); const u = cfg.usuarios[t.u];
+  if (!u || u.v !== t.v || t.exp < Date.now() / 1000) return null;
+  return { usuario: t.u, nome: u.nome, exp: t.exp };
+}
+// trava de tentativas erradas por IP+usuário (cache da borda; sem custo)
+const chaveErro = (ip, u) => new Request(`https://porteiro.erros/${encodeURIComponent(ip)}/${encodeURIComponent(u)}`);
+async function erros(ip, u) { const r = await caches.default.match(chaveErro(ip, u)); return r ? Number(await r.text()) || 0 : 0; }
+async function marcaErro(ip, u) { const n = (await erros(ip, u)) + 1; await caches.default.put(chaveErro(ip, u), new Response(String(n), { headers: { "Cache-Control": `max-age=${JANELA_ERROS}` } })); return n; }
+
+function resp(obj, status, origem) {
+  return new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": origem, "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Cache-Control": "no-store", "Vary": "Origin" } });
+}
+export default {
+  async fetch(req, env) {
+    const origem = req.headers.get("Origin") || "";
+    const okOrigem = ORIGENS.includes(origem) ? origem : ORIGENS[0];
+    if (req.method === "OPTIONS") return resp({}, 204, okOrigem);
+    if (req.method !== "POST") return resp({ ok: true, servico: "porteiro" }, 200, okOrigem);
+    if (!ORIGENS.includes(origem)) return resp({ erro: "origem" }, 403, okOrigem);
+    let cfg; try { cfg = JSON.parse(env.PORTEIRO); } catch { return resp({ erro: "config" }, 500, okOrigem); }
+    const rota = new URL(req.url).pathname;
+    const corpo = await req.json().catch(() => ({}));
+    const ip = req.headers.get("CF-Connecting-IP") || "?";
+    if (rota === "/entrar") {
+      const usuario = String(corpo.usuario || "").trim().toLowerCase();
+      if ((await erros(ip, usuario)) >= MAX_ERROS) return resp({ erro: "bloqueado", msg: "Muitas tentativas erradas. Espere 15 minutos." }, 429, okOrigem);
+      const u = cfg.usuarios[usuario];
+      const ok = u && (await senhaOk(u, String(corpo.senha || ""))) && (await codigoOk(u.t, String(corpo.codigo || "").replace(/\s/g, "")));
+      if (!ok) { const n = await marcaErro(ip, usuario); await new Promise((r) => setTimeout(r, 600)); return resp({ erro: "invalido", msg: n >= MAX_ERROS ? "Muitas tentativas erradas. Espere 15 minutos." : "Usuário, senha ou código incorreto." }, 401, okOrigem); }
+      return resp({ token: await criaToken(cfg, usuario, u.v), chave: env.CHAVE_DADOS, nome: u.nome, dias: DIAS_SESSAO }, 200, okOrigem);
+    }
+    if (rota === "/chave") {
+      const s = await leToken(cfg, corpo.token);
+      if (!s) return resp({ erro: "sessao" }, 401, okOrigem);
+      return resp({ chave: env.CHAVE_DADOS, nome: s.nome, exp: s.exp }, 200, okOrigem);
+    }
+    return resp({ erro: "rota" }, 404, okOrigem);
+  },
+};

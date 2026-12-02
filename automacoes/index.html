@@ -100,6 +100,7 @@ code{background:var(--soft);border-radius:6px;padding:2px 7px;font-weight:700;fo
 footer{color:var(--mut);font-size:12.5px;text-align:center;padding:20px 0 30px}
 @media(max-width:720px){.dois{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.relogio{display:none}.regra3{grid-template-columns:1fr}.ev{grid-template-columns:52px 12px 1fr;}.ev .p{grid-column:3;justify-self:start}th:nth-child(3),td:nth-child(3){display:none}}
 </style>
+<script src="/vendas-baianao/porteiro.js"></script>
 </head>
 <body>
 <header>
@@ -311,13 +312,13 @@ const A = [
     desc: "De 3 em 3 horas, as lojas que fizeram menos de 3 contatos com leads no DIA (desde a abertura até a hora do envio; contato com o lead, não a venda), por regional.",
     quando: ["11h", "14h", "17h", "20h"], regras: ["Contatos do Painel Vendas Leads do Universo, lidos pelo painel a cada ~1 min", "Conta o acumulado do dia até a hora do envio (não só as últimas 3h)", "Só lojas abertas dos regionais R1 a R4; \"nenhum contato hoje\" em destaque", "Se todas fizeram 3 ou mais, avisa que está tudo ok"],
     trava: "Se o painel não responder até :50, o Gabriel é avisado no WhatsApp." },
-  { id: "painel", em: "📈", nome: "Painel Vendas ao vivo", quem: "Gabriel e o patrão · com senha",
+  { id: "painel", em: "📈", nome: "Painel Vendas ao vivo", quem: "Gabriel e Ednilson · senha + código do Google Authenticator",
     desc: "Página com as vendas do Universo Baianão e do baianaoeletro (ZepSystem) por regional, loja, vendedor e produto, com assistente de IA.",
-    quando: ["07h às 23h", "atualiza a cada ~1 min"], regras: ["Visão por regional somando Universo + baianaoeletro", "Análises do mês sempre até ontem, com crescimento sobre o mês anterior", "Dados criptografados: só abre com a senha"],
+    quando: ["07h às 23h", "atualiza a cada ~1 min"], regras: ["Visão por regional somando Universo + baianaoeletro", "Análises do mês sempre até ontem, com crescimento sobre o mês anterior", "Dados criptografados com chave forte: só abre com usuário, senha e código do Google Authenticator"],
     trava: "O Vigia religa a coleta e avisa no WhatsApp se os dados ficarem velhos.", link: "../painel/site/v2.html" },
-  { id: "analise", em: "🧭", nome: "Análise de Vendas", quem: "Gabriel e o patrão · com senha (a mesma do painel)",
+  { id: "analise", em: "🧭", nome: "Análise de Vendas", quem: "Gabriel e Ednilson · senha + código do Google Authenticator",
     desc: "Análise completa do mês até ontem: pontos fracos e fortes, plano de ação com responsável e prazo, situação de cada regional, loja e vendedor, categorias e produtos.",
-    quando: ["00:05 todo dia", "reserva 00:40"], regras: ["Só dias fechados: o dia de hoje não entra", "Roda quando as outras automações estão paradas (não disputa o portal nem o WhatsApp)", "Confere sozinha se a página abre antes de publicar", "Dados criptografados: só abre com a senha"],
+    quando: ["00:05 todo dia", "reserva 00:40"], regras: ["Só dias fechados: o dia de hoje não entra", "Roda quando as outras automações estão paradas (não disputa o portal nem o WhatsApp)", "Confere sozinha se a página abre antes de publicar", "Dados criptografados com chave forte: só abre com usuário, senha e código do Google Authenticator"],
     trava: "Se o portal não responder, usa a última leitura do painel; se falhar de novo às 00:40, avisa o Gabriel no WhatsApp.", link: "../analise/" },
   { id: "categorias", em: "🧩", nome: "Vendas por Categoria", quem: "Gabriel e o patrão · com senha (a mesma do painel)",
     desc: "Venda do ano por categoria (Móveis, Eletro, Colchões, Estofado, Eletroportáteis): quanto cada uma vendeu, quanto representa do todo, a evolução mês a mês, a visão de cada regional e o que chamou atenção. Aba Produtos: os mais vendidos de cada categoria, por loja e por mês.",
@@ -508,7 +509,9 @@ async function atualizar() {
 function rodape() { document.getElementById("rodape").textContent = `Baianão Móveis · Central de Automações · status lido ${gerado ? "às " + new Date(gerado).toLocaleTimeString("pt-BR", { timeZone: "America/Bahia", hour: "2-digit", minute: "2-digit" }) : "—"} · conferido a cada 5 min`; }
 function relogio() { const t = tzNow(); document.getElementById("hora").textContent = hm(t.min); document.getElementById("data").textContent = new Date().toLocaleDateString("pt-BR", { timeZone: "America/Bahia", weekday: "long", day: "2-digit", month: "long" }); }
 
-relogio(); agenda(); cards(); atualizar();
+// 02/12: só abre depois do Porteiro (senha + Google Authenticator)
+document.body.style.visibility = "hidden";
+Porteiro.chave().then(() => { document.body.style.visibility = ""; relogio(); agenda(); cards(); atualizar(); });
 setInterval(relogio, 15e3); setInterval(agenda, 60e3);
 setInterval(() => { if (!document.hidden) atualizar(); }, 4 * 60e3);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - ultima > 4 * 60e3) atualizar(); });

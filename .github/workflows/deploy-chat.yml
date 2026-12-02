@@ -31,7 +31,7 @@ jobs:
         run: npx -y wrangler@4 deploy 2>&1 | grep -E "Uploaded|Deployed|https://|ERROR|✘" || true
       - name: Segredos do worker
         env:
-          SENHA: ${{ secrets.PAINEL_SENHA }}
+          SENHA: ${{ secrets.DADOS_CHAVE }}   # 02/12: o painel manda sha256 da chave dos dados (Porteiro)
           CF_AI_TOKEN: ${{ secrets.CF_AI_TOKEN }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
@@ -41,7 +41,7 @@ jobs:
           if [ -n "$GROQ_API_KEY" ]; then printf '%s' "$GROQ_API_KEY" | npx -y wrangler@4 secret put GROQ_API_KEY >/dev/null && echo "GROQ_API_KEY ok"; else echo "sem GROQ_API_KEY (só Cloudflare)"; fi
       - name: Testar
         env:
-          SENHA: ${{ secrets.PAINEL_SENHA }}
+          SENHA: ${{ secrets.DADOS_CHAVE }}
         run: |
           sub=$(curl -s "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).result?.subdomain||""))')
           URL="https://painel-baianao-chat.$sub.workers.dev"; echo "URL: $URL"

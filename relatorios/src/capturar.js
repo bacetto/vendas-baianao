@@ -3,7 +3,9 @@ import { chromium } from "playwright";
 import fs from "node:fs";
 
 const BASE = "https://universobaianao.com.br";
-const PAINEL_NETLIFY = "https://vendas-baianao.netlify.app";
+// 02/12: prints de categoria pelo painel no GitHub Pages (acesso com Porteiro; a automação injeta a chave dos dados)
+const PAINEL_NETLIFY = "https://bacetto.github.io/vendas-baianao/painel/site/v2.html";
+const DADOS_CHAVE = (process.env.DADOS_CHAVE || "").trim();
 const PORTAL_CPF = process.env.PORTAL_CPF;
 const PORTAL_SENHA = process.env.PORTAL_SENHA;
 const PAINEL_SENHA = (process.env.PAINEL_SENHA || "").trim();
@@ -144,6 +146,7 @@ async function leads() {
 // 3) Painel vendas-baianao.netlify.app -> prints "Por categoria" (Ontem e Mês)
 async function categoriasNetlify() {
   try {
+    if (DADOS_CHAVE) await page.addInitScript((k) => { window.__PORTEIRO_CHAVE = k; }, DADOS_CHAVE);
     await page.goto(PAINEL_NETLIFY, { waitUntil: "networkidle" });
     await page.waitForTimeout(1500);
 

@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { estadoInicial } from "./regras.js";
 
 const RAMO = "aprovacao", ARQ = "estado.enc";
-const { GH_TOKEN, REPO, SENHA } = process.env;
+const { GH_TOKEN, REPO, SENHA, SENHA_ANTIGA } = process.env; // 02/12: SENHA = chave nova dos dados; SENHA_ANTIGA só pra ler o estado antigo
 const gh = (path, opt = {}) => fetch(`https://api.github.com/repos/${REPO}${path}`, {
   ...opt, headers: { Authorization: `Bearer ${GH_TOKEN}`, Accept: "application/vnd.github+json", "User-Agent": "aprovacao", ...(opt.headers || {}) },
 });
@@ -18,10 +18,16 @@ function cifrar(obj) {
 }
 function decifrar(txt) {
   const e = JSON.parse(txt), b = Buffer.from(e.dados, "base64");
-  const k = crypto.pbkdf2Sync(SENHA, Buffer.from(e.salt, "base64"), 200000, 32, "sha256");
-  const d = crypto.createDecipheriv("aes-256-gcm", k, Buffer.from(e.iv, "base64"));
-  d.setAuthTag(b.subarray(-16));
-  return JSON.parse(Buffer.concat([d.update(b.subarray(0, -16)), d.final()]).toString());
+  let ultimo;
+  for (const senha of [SENHA, SENHA_ANTIGA].filter(Boolean)) {
+    try {
+      const k = crypto.pbkdf2Sync(senha, Buffer.from(e.salt, "base64"), 200000, 32, "sha256");
+      const d = crypto.createDecipheriv("aes-256-gcm", k, Buffer.from(e.iv, "base64"));
+      d.setAuthTag(b.subarray(-16));
+      return JSON.parse(Buffer.concat([d.update(b.subarray(0, -16)), d.final()]).toString());
+    } catch (x) { ultimo = x; }
+  }
+  throw ultimo;
 }
 
 let sha = null;

@@ -54,10 +54,14 @@ async function historicoHoras(dados) {
       if (r.ok) {
         const crypto = await import("node:crypto"), zlib = await import("node:zlib");
         const e = await r.json(), b = Buffer.from(e.dados, "base64");
-        const k = crypto.pbkdf2Sync(process.env.SENHA, Buffer.from(e.salt, "base64"), e.iter, 32, "sha256");
-        const d = crypto.createDecipheriv("aes-256-gcm", k, Buffer.from(e.iv, "base64"));
-        d.setAuthTag(b.subarray(-16));
-        hist = JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(0, -16)), d.final()]))).historicoHoras || null;
+        for (const senha of [process.env.SENHA, process.env.SENHA_ANTIGA].filter(Boolean)) {   // 02/12: chave nova; antiga só pra transição
+          try {
+            const k = crypto.pbkdf2Sync(senha, Buffer.from(e.salt, "base64"), e.iter, 32, "sha256");
+            const d = crypto.createDecipheriv("aes-256-gcm", k, Buffer.from(e.iv, "base64"));
+            d.setAuthTag(b.subarray(-16));
+            hist = JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(0, -16)), d.final()]))).historicoHoras || null; break;
+          } catch (x) {}
+        }
       }
     } catch (e) { console.log("Histórico anterior não lido:", e.message); }
   }

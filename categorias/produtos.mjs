@@ -120,9 +120,16 @@ async function sementeRaw() {
   const r = await fetch(`https://raw.githubusercontent.com/${process.env.REPO}/dados-raw/raw.enc?t=${Date.now()}`);
   if (!r.ok) throw new Error(`raw.enc HTTP ${r.status}`);
   const e = await r.json(), b = Buffer.from(e.dados, "base64");
-  const k = crypto.pbkdf2Sync(process.env.SENHA, Buffer.from(e.salt, "base64"), e.iter, 32, "sha256");
-  const d = crypto.createDecipheriv("aes-256-gcm", k, Buffer.from(e.iv, "base64")); d.setAuthTag(b.subarray(-16));
-  const raw = JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(0, -16)), d.final()])));
+  // 02/12: a base da coleta passou pra chave nova dos dados (RAW_SENHA); a senha das Categorias continua a mesma (SENHA)
+  let raw;
+  for (const senha of [process.env.RAW_SENHA, process.env.SENHA].filter(Boolean)) {
+    try {
+      const k = crypto.pbkdf2Sync(senha, Buffer.from(e.salt, "base64"), e.iter, 32, "sha256");
+      const d = crypto.createDecipheriv("aes-256-gcm", k, Buffer.from(e.iv, "base64")); d.setAuthTag(b.subarray(-16));
+      raw = JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(0, -16)), d.final()]))); break;
+    } catch (x) {}
+  }
+  if (!raw) throw new Error("raw.enc não abriu");
   const limpa = (x) => String(x ?? "").replace(/\s+/g, " ").trim();
   const numDaLoja = (t0) => { const t = limpa(t0); if (/^001\d{4}$/.test(t)) return t; const m = t.match(/(\d+)/); return m ? `001${m[1].padStart(4, "0")}` : t; };
   for (const f of raw.filiais || []) { const c = limpa(f.codigoProtheus); if (/^001\d{4}$/.test(c)) lojas[c] = { num: Number(c.slice(3)), nome: limpa(f.tradeName) || limpa(f.name), regional: limpa(f.regional) || "Sem regional" }; }

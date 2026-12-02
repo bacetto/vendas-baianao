@@ -85,6 +85,7 @@ input{cursor:text}
 @media print{header{position:static}.tabs,.filtros{display:none}body{background:#fff}}
 @media(max-width:640px){.marca{height:34px}.top .sep{display:none}main{padding:12px}.kpi b{font-size:19px}.big{font-size:23px}}
 </style>
+<script src="/vendas-baianao/porteiro.js"></script>
 </head>
 <body>
 <div id="app"><div class="card lock">Carregando…</div></div>
@@ -116,13 +117,12 @@ async function abre(enc,senha){
   return JSON.parse(await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
 }
 function pedeSenha(enc,erro){
-  $("#app").innerHTML=`<div class="card lock"><img class="marca" src="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030" alt="Baianão"><b style="font-size:17px">Análise de Vendas</b><p class="sub">Acesso restrito. Use a mesma senha do painel de vendas.</p>
-  <form id="fS"><input type="password" id="iS" placeholder="Senha" autofocus><button>Entrar</button></form><p class="down" style="min-height:18px">${erro?"Senha incorreta.":""}</p></div>`;
-  $("#fS").onsubmit=async e=>{e.preventDefault();const s=$("#iS").value;try{A=await abre(enc,s);try{localStorage.setItem("painel-baianao-s",s)}catch(x){}render()}catch(x){pedeSenha(enc,true)}};
+  // 02/12: acesso agora é pelo Porteiro (senha + Google Authenticator). Se a chave não abriu os dados, eles ainda estão sendo re-criptografados.
+  $("#app").innerHTML=`<div class="card" style="max-width:400px;margin:60px auto;text-align:center"><b style="font-size:16px">Dados sendo atualizados pro novo acesso</b><p class="sub">Tente de novo em alguns minutos.</p><button onclick="Porteiro.sair()" style="margin-top:8px;padding:8px 14px;border:0;border-radius:8px;background:var(--navy,#0b2a5b);color:#fff;font:inherit;font-weight:700;cursor:pointer">Sair e entrar de novo</button></div>`;
 }
 async function carrega(){
   if(window.__ANALISE__){A=window.__ANALISE__;render();return}
-  try{const r=await fetch(URL_DADOS+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const enc=await r.json();let s="";try{s=localStorage.getItem("painel-baianao-s")||""}catch(x){}
+  try{const r=await fetch(URL_DADOS+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const enc=await r.json();const s=await Porteiro.chave();
     if(s){try{A=await abre(enc,s);render();return}catch(x){}}pedeSenha(enc)}
   catch(e){$("#app").innerHTML='<div class="card lock">A primeira análise ainda está sendo gerada. Volte em alguns minutos.</div>'}
 }

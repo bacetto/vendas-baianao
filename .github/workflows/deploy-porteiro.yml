@@ -1,0 +1,38 @@
+name: Publicar Porteiro
+# Porteiro dos painéis (senha + Google Authenticator) no Cloudflare Workers (plano grátis).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["porteiro/**", ".github/workflows/deploy-porteiro.yml"]
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: porteiro
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_AI_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Publicar
+        run: npx -y wrangler@4 deploy 2>&1 | grep -E "Uploaded|Deployed|https://|ERROR|✘" || true
+      - name: Segredos do porteiro
+        env:
+          PORTEIRO: ${{ secrets.PORTEIRO }}
+          DADOS_CHAVE: ${{ secrets.DADOS_CHAVE }}
+        run: |
+          [ -n "$PORTEIRO" ] && [ -n "$DADOS_CHAVE" ] || { echo "Faltam os secrets PORTEIRO/DADOS_CHAVE"; exit 1; }
+          printf '%s' "$PORTEIRO" | npx -y wrangler@4 secret put PORTEIRO >/dev/null && echo "PORTEIRO ok"
+          printf '%s' "$DADOS_CHAVE" | npx -y wrangler@4 secret put CHAVE_DADOS >/dev/null && echo "CHAVE_DADOS ok"
+      - name: Testar
+        run: |
+          sleep 5
+          curl -s https://porteiro-baianao.gabriel-bacetto.workers.dev/ ; echo
+          curl -s -X POST https://porteiro-baianao.gabriel-bacetto.workers.dev/entrar -H "Origin: https://bacetto.github.io" -H "Content-Type: application/json" -d '{"usuario":"teste","senha":"x","codigo":"000000"}'; echo
