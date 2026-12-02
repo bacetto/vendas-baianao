@@ -66,7 +66,11 @@ jobs:
             --jq "[.[]|select(.databaseId != ${{ github.run_id }} and .status != \"completed\")]|length"; }
           if [ "${{ github.event.inputs.sucessor }}" = "1" ]; then
             # sucessor: espera o anterior soltar o WhatsApp (até 6 min)
-            for i in $(seq 1 36); do [ "$(outros)" = "0" ] && break; sleep 10; done
+            # 02/12: espera só os turnos MAIS ANTIGOS (dois sucessores esperando um pelo outro travavam e os dois saíam)
+            antigos() { gh run list -R "$REPO" -w robo-descontos.yml -L 20 --json databaseId,status \
+              --jq "[.[]|select(.databaseId < ${{ github.run_id }} and .status != \"completed\")]|length"; }
+            for i in $(seq 1 36); do [ "$(antigos)" = "0" ] && break; sleep 10; done
+            if [ "$(antigos)" = "0" ]; then echo "seguir=1" >> "$GITHUB_OUTPUT"; exit 0; fi
           fi
           if [ "$(outros)" != "0" ]; then echo "Robô já está rodando — nada a fazer"; echo "seguir=0" >> "$GITHUB_OUTPUT"; exit 0; fi
           H=$((10#$(TZ=America/Bahia date +%H)))
