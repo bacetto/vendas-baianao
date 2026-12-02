@@ -44,6 +44,8 @@ tr.tot td{font-weight:700;border-bottom:0}
 /* 02/12 (Gabriel): ao rolar a tabela pro lado, a 1ª coluna (loja/produto) fica parada na tela */
 .tw>table>thead>tr>th:first-child,.tw>table>tbody>tr:not(.det)>td:first-child{position:sticky;left:0;z-index:2;background:#fff;box-shadow:1px 0 0 #e3e6ee}
 .tw>table.mz>tbody>tr.tot>td:first-child{background:#f3f5fa}
+/* 02/12: na tabela por loja, a Fatia também fica parada junto com a loja */
+.tw>table.mz>thead>tr>th:nth-child(2),.tw>table.mz>tbody>tr>td:nth-child(2){position:sticky;left:var(--w1,180px);z-index:2;background:#fff;box-shadow:1px 0 0 #e3e6ee}.tw>table.mz>tbody>tr.tot>td:nth-child(2){background:#f3f5fa}.tw>table.mz>thead>tr>th:first-child,.tw>table.mz>tbody>tr>td:first-child{box-shadow:none}
 .tw>table.c2>thead>tr>th:first-child,.tw>table.c2>tbody>tr:not(.det)>td:first-child{width:34px;min-width:34px;max-width:34px;box-sizing:border-box;box-shadow:none}
 .tw>table.c2>thead>tr>th:nth-child(2),.tw>table.c2>tbody>tr:not(.det)>td:nth-child(2){position:sticky;left:34px;z-index:2;background:#fff;box-shadow:1px 0 0 #e3e6ee}
 
@@ -95,6 +97,9 @@ tr.det>td{background:#fafbfe;padding:12px 14px}
 
 // 02/12: tabela que começa com "#" fixa também a 2ª coluna (nome do produto/loja)
 new MutationObserver(()=>document.querySelectorAll(".tw>table:not(.fx)").forEach(t=>{t.classList.add("fx");if((t.querySelector("th")?.textContent||"").trim()==="#")t.classList.add("c2")})).observe(document.documentElement,{childList:true,subtree:true});
+// largura da coluna Loja → a Fatia gruda logo ao lado
+const w1=()=>document.querySelectorAll(".tw>table.mz").forEach(t=>{const th=t.querySelector("th");if(th)t.style.setProperty("--w1",th.getBoundingClientRect().width+"px")});
+new MutationObserver(()=>requestAnimationFrame(w1)).observe(document.documentElement,{childList:true,subtree:true});addEventListener("resize",w1);
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const brl=v=>"R$ "+(v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
