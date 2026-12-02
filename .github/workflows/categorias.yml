@@ -45,7 +45,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      SENHA: ${{ secrets.PAINEL_SENHA }}        # senha das Categorias continua a mesma (pedido do Gabriel)
+      SENHA: ${{ secrets.DADOS_CHAVE }}         # 02/12 (Gabriel): página completa só pelo Porteiro (Gabriel e Ed); regionais com senha própria
+      SENHA_ANTIGA: ${{ secrets.PAINEL_SENHA }} # só pra abrir o que foi publicado antes da troca
       RAW_SENHA: ${{ secrets.DADOS_CHAVE }}     # 02/12: base da coleta do painel (chave nova)
       PRAZO: ${{ github.event.inputs.agora == '1' && '11:58' || '02:40' }}   # "agora" (manual): lê até 11:58
       GH_TOKEN: ${{ github.token }}
@@ -54,7 +55,7 @@ jobs:
       - name: Já gerou hoje?
         id: vez
         run: |
-          [ -n "$SENHA" ] || { echo "Falta o secret PAINEL_SENHA"; exit 1; }
+          [ -n "$SENHA" ] || { echo "Falta o secret DADOS_CHAVE"; exit 1; }
           if [ "${{ github.event.schedule }}" = "20 10 * * *" ] || [ "${{ github.event.inputs.produtos }}" = "1" ]; then
             echo "modo=prod" >> "$GITHUB_OUTPUT"; echo "seguir=1" >> "$GITHUB_OUTPUT"; echo "só produtos, da base da coleta"; exit 0
           fi

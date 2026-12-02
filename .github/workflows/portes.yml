@@ -41,14 +41,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      SENHA: ${{ secrets.PAINEL_SENHA }}
+      SENHA: ${{ secrets.DADOS_CHAVE }}         # 02/12 (Gabriel): página completa só pelo Porteiro (Gabriel e Ed)
+      SENHA_ANTIGA: ${{ secrets.PAINEL_SENHA }} # só pra abrir o progresso guardado antes da troca
+      RAW_SENHA: ${{ secrets.DADOS_CHAVE }}     # senhas dos regionais saem dela
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
     steps:
       - name: Já gerou hoje?
         id: vez
         run: |
-          [ -n "$SENHA" ] || { echo "Falta o secret PAINEL_SENHA"; exit 1; }
+          [ -n "$SENHA" ] || { echo "Falta o secret DADOS_CHAVE"; exit 1; }
           if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.agenda }}" = "1" ]; then
             ULT=$(gh api "repos/$REPO/commits/portes" --jq .commit.committer.date 2>/dev/null || echo "")
             if [ -n "$ULT" ] && [ "$(TZ=America/Bahia date -d "$ULT" +%F)" = "$(TZ=America/Bahia date +%F)" ]; then echo "Portes de hoje já publicados"; echo "seguir=0" >> "$GITHUB_OUTPUT"; exit 0; fi
@@ -122,8 +124,9 @@ jobs:
           set -e
           node portes/verificar.mjs saida/portes.json
           rm -rf pub && mkdir pub && node painel/cifrar.js saida/portes.json pub/portes.enc
+          node portes/por-regional.mjs saida/portes.json pub   # 02/12: um arquivo por regional
           cd pub && git init -q -b portes && git config user.name "bacetto" && git config user.email "bacetto@users.noreply.github.com" \
-            && git add portes.enc && git commit -qm "portes $(TZ=America/Bahia date +%F)" \
+            && git add -A && git commit -qm "portes $(TZ=America/Bahia date +%F)" \
             && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}" portes && echo "✅ portes das lojas publicados"
 
       - name: Falhou → avisar no WhatsApp (só na última tentativa da noite ou se rodou à mão)

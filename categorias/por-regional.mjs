@@ -3,7 +3,7 @@
 // A senha de cada regional é derivada da chave forte (DADOS_CHAVE): "r1-xxxxxxxx" (o prefixo diz qual arquivo abrir).
 // Quem tem a senha do R1 baixa e decifra só o arquivo do R1 — os números dos outros regionais nem chegam no aparelho.
 // Uso: RAW_SENHA=... node categorias/por-regional.mjs saida/categorias.json saida/produtos.json pub
-import fs from "node:fs"; import crypto from "node:crypto"; import zlib from "node:zlib";
+import fs from "node:fs"; import crypto from "node:crypto"; import zlib from "node:zlib"; import { pathToFileURL } from "node:url";
 export const REGS = ["R1", "R2", "R3", "R4"];
 export function senhaRegional(chave, r) {
   const h = crypto.createHmac("sha256", chave).update(`categorias-regional-${r}`).digest();
@@ -11,7 +11,7 @@ export function senhaRegional(chave, r) {
   for (let i = 0; i < 8; i++) s += a[h[i] % a.length];
   return `${r.toLowerCase()}-${s}`;
 }
-function cifra(obj, senha, sai) {
+export function cifra(obj, senha, sai) {
   const iter = 600000, salt = crypto.randomBytes(16), iv = crypto.randomBytes(12);
   const k = crypto.pbkdf2Sync(senha, salt, iter, 32, "sha256"), c = crypto.createCipheriv("aes-256-gcm", k, iv);
   const d = Buffer.concat([c.update(zlib.gzipSync(Buffer.from(JSON.stringify(obj)))), c.final(), c.getAuthTag()]);
@@ -55,7 +55,7 @@ export function soRegional(cat, prod, r) {
   }
   return { c, p: { ...prod, soReg: r, lojas: filtra(prod.lojas, ok), meses, dias, rede: resumoRede(prod) } };
 }
-if (process.argv[1]?.endsWith("por-regional.mjs")) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [, , fc, fp, dir] = process.argv, chave = process.env.RAW_SENHA;
   if (!chave) throw new Error("Falta RAW_SENHA");
   const cat = JSON.parse(fs.readFileSync(fc, "utf8")), prod = fp && fs.existsSync(fp) ? JSON.parse(fs.readFileSync(fp, "utf8")) : null;

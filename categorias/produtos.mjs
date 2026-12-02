@@ -122,7 +122,7 @@ async function sementeRaw() {
   const e = await r.json(), b = Buffer.from(e.dados, "base64");
   // 02/12: a base da coleta passou pra chave nova dos dados (RAW_SENHA); a senha das Categorias continua a mesma (SENHA)
   let raw;
-  for (const senha of [process.env.RAW_SENHA, process.env.SENHA].filter(Boolean)) {
+  for (const senha of [process.env.RAW_SENHA, process.env.SENHA, process.env.SENHA_ANTIGA].filter(Boolean)) {
     try {
       const k = crypto.pbkdf2Sync(senha, Buffer.from(e.salt, "base64"), e.iter, 32, "sha256");
       const d = crypto.createDecipheriv("aes-256-gcm", k, Buffer.from(e.iv, "base64")); d.setAuthTag(b.subarray(-16));

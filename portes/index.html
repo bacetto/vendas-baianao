@@ -71,6 +71,7 @@ tr.grp td{background:var(--soft);font-weight:700;color:var(--navy);border-bottom
 </head>
 <body>
 <div id="app"><div class="card lock">Carregando…</div></div>
+<script src="/vendas-baianao/porteiro.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -90,7 +91,7 @@ const FAIXA_TXT={1:"até R$ 200 mil",2:"R$ 200 mil a R$ 450 mil",3:"R$ 450 mil a
 const porteDe=v=>v<=200e3?1:v<=450e3?2:v<=650e3?3:4;
 const dtBR=s=>s.slice(8,10)+"/"+s.slice(5,7);
 const LOGO="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030";
-let D=null,S={reg:"",per:""};
+let D=null,SEN="",S={reg:"",per:""};
 try{const x=JSON.parse(localStorage.getItem("portes-baianao")||"{}");if(x.reg!=null)S.reg=x.reg;if(x.per)S.per=x.per}catch(e){}
 
 /* ---------- acesso (mesma senha do painel de vendas) ---------- */
@@ -102,16 +103,38 @@ async function abre(enc,senha){
   const zip=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(enc.iv)},k,b64(enc.dados));
   return JSON.parse(await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
 }
-function sair(){try{localStorage.removeItem("painel-baianao-s")}catch(x){}D=null;location.reload()}
+// 02/12 (Gabriel): página COMPLETA só pelo Porteiro (senha + Google Authenticator: Gabriel e Ednilson).
+// Regionais: senha própria "r1-…" que abre só o arquivo do regional (os outros regionais nem chegam no aparelho).
+const LS_REG="baianao-regional";
+let REG_FIXO="";
+const ehRegional=s=>/^r[1-4]-/i.test(s);
+async function abreRegional(s){
+  s=s.trim().toLowerCase();const r="R"+s[1];
+  const x=await fetch(URL_DADOS.replace("portes.enc",`portes-${r}.enc`)+"?t="+Date.now(),{cache:"no-store"});if(!x.ok)throw 0;
+  const d=await abre(await x.json(),s);REG_FIXO=r;S.reg=r;SEN=s;return d;
+}
+function sair(){try{localStorage.removeItem(LS_REG);localStorage.removeItem("painel-baianao-s")}catch(x){}D=null;if(!REG_FIXO&&window.Porteiro)Porteiro.sair();else location.reload()}
 function pedeSenha(enc,erro){
-  $("#app").innerHTML=`<div class="card lock"><img class="marca" src="${LOGO}" alt="Baianão"><b style="font-size:17px">Portes das Lojas</b><p class="sub">Acesso restrito. Digite a senha de acesso.</p>
-  <form id="fS"><input type="password" id="iS" placeholder="Senha" autofocus><button>Entrar</button></form><p class="down" style="min-height:18px">${erro?"Senha incorreta.":""}</p></div>`;
-  $("#fS").onsubmit=async e=>{e.preventDefault();const s=$("#iS").value;try{D=await abre(enc,s);try{localStorage.setItem("painel-baianao-s",s)}catch(x){}render()}catch(x){pedeSenha(enc,true)}};
+  $("#app").innerHTML=`<div class="card lock"><img class="marca" src="${LOGO}" alt="Baianão"><b style="font-size:17px">Portes das Lojas</b><p class="sub">Regional: digite a sua senha de acesso.</p>
+  <form id="fS"><input type="password" id="iS" placeholder="Senha do regional (r1-…)" autocapitalize="none" autofocus><button>Entrar</button></form><p class="down" style="min-height:18px">${erro||""}</p>
+  <button type="button" id="bP" style="margin-top:6px;background:#fff;color:var(--navy);border:1px solid var(--line)">Gabriel e Ednilson: entrar com o autenticador</button></div>`;
+  $("#fS").onsubmit=async e=>{e.preventDefault();const s=$("#iS").value;
+    if(!ehRegional(s.trim()))return pedeSenha(enc,"Senha incorreta.");
+    try{D=await abreRegional(s);try{localStorage.setItem(LS_REG,s.trim().toLowerCase())}catch(x){}render()}catch(x){pedeSenha(enc,"Senha incorreta.")}};
+  $("#bP").onclick=()=>completo(enc);
+}
+async function completo(enc){
+  let k;try{k=await Porteiro.chave()}catch(x){return pedeSenha(enc,"Sem conexão com o servidor de acesso.")}
+  try{D=await abre(enc,k);SEN=k;render()}catch(x){pedeSenha(enc,"Os dados ainda estão sendo atualizados pro novo acesso. Tente de novo em alguns minutos.")}
 }
 async function carrega(){
-  if(window.__PORTES__){D=window.__PORTES__;render();return}
-  try{const r=await fetch(URL_DADOS+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const enc=await r.json();let s="";try{s=localStorage.getItem("painel-baianao-s")||""}catch(x){}
-    if(s){try{D=await abre(enc,s);render();return}catch(x){}}pedeSenha(enc)}
+  if(window.__PORTES__){D=window.__PORTES__;if(D.soReg){REG_FIXO=D.soReg;S.reg=D.soReg}render();return}
+  try{localStorage.removeItem("painel-baianao-s")}catch(x){}
+  try{const r=await fetch(URL_DADOS+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const enc=await r.json();
+    let s="",t="";try{s=localStorage.getItem(LS_REG)||"";t=localStorage.getItem("porteiro-token")||""}catch(x){}
+    if(s){try{D=await abreRegional(s);render();return}catch(x){}}
+    if(t||window.__PORTEIRO_CHAVE)return completo(enc);
+    pedeSenha(enc)}
   catch(e){$("#app").innerHTML=`<div class="card lock"><img class="marca" src="${LOGO}" alt="Baianão"><b>Portes das Lojas</b><p class="sub">A primeira atualização sai de madrugada (depois da 01:00), com os dados até o dia anterior. Volte depois desse horário.</p></div>`}
 }
 
@@ -192,7 +215,7 @@ function render(){
   const sub=S.per?`Venda de ${MESES_L[+S.per.slice(5,7)-1]}/${S.per.slice(0,4)}${S.per===mesUlt&&parcUlt?` até ${dtBR(D.ate)} (projetada para o mês inteiro pela média por dia)`:""}`:`Média mensal de 01/01 até ${dtBR(D.ate)}/${D.ate.slice(0,4)} (o dia de hoje não entra)`;
   $("#app").innerHTML=`<header><div class="brand"><div class="top"><img class="marca" src="${LOGO}" alt="Baianão"><div class="sep"></div><div style="flex:1;min-width:200px"><h1>Portes das Lojas · ${S.per?MESES[+S.per.slice(5,7)-1]+"/":""}${D.ano}</h1>
   <div class="hsub">${sub} · atualizado em ${ger}</div></div><button class="sair" type="button" onclick="sair()" title="Sair e esquecer a senha neste aparelho">Sair</button></div></div>
-  <div class="nav"><div class="filtros"><span>Ver:</span>${REGS.map(([k,t])=>`<button data-r="${k}" class="${S.reg===k?"on":""}">${t}</button>`).join("")}</div>
+  <div class="nav"><div class="filtros"><span>Ver:</span>${REGS.filter(([k])=>!REG_FIXO||k===REG_FIXO).map(([k,t])=>`<button data-r="${k}" class="${S.reg===k?"on":""}">${t}</button>`).join("")}</div>
   <div class="filtros per" style="margin-top:6px"><span>Período:</span><button data-p="" class="${!S.per?"on":""}">Ano todo</button>${mesesD.map(m=>`<button data-p="${m}" class="${S.per===m?"on":""}">${MESES[+m.slice(5,7)-1]}${m===mesUlt&&parcUlt?"*":""}</button>`).join("")}</div></div></header><main id="m"></main>`;
   const salva=()=>{try{localStorage.setItem("portes-baianao",JSON.stringify({reg:S.reg,per:S.per}))}catch(e){}};
   document.querySelectorAll(".filtros button[data-r]").forEach(b=>b.onclick=()=>{S.reg=b.dataset.r;salva();render()});
