@@ -398,14 +398,22 @@ const chaveProd=(n,marca)=>{
   const tk=semCor(n).split(" ").filter(Boolean),trunc=String(n).length>=29;
   return tk.filter((t,i)=>!mk.includes(t)&&!(i===tk.length-1&&trunc&&t.length>=3&&mk.some(m=>m.startsWith(t)))).sort().join(" ");
 };
+let PREF=null;
+function precoRef(c){
+  if(!PREF){PREF={};try{const t={};for(const M of Object.values(P.meses||{}))for(const [g,cc,n,mc,l] of M.prods){const y=(t[cc]||=[0,0]);for(const [v,q] of Object.values(l)){y[0]+=v;y[1]+=q}}
+    for(const [cc,[v,q]] of Object.entries(t))if(q>0&&v>0)PREF[cc]=v/q}catch(e){}}
+  return PREF[c];
+}
 /* junta o mesmo produto em cores diferentes (soma qtd, valor, lojas e meses); preço médio parecido confirma que é o mesmo */
 function juntarCores(pr){
   const grp={};
   for(const x of Object.values(pr)){if(!(x.v>0))continue;const kk=chaveProd(x.n,x.m);(grp[kk]||=[]).push(x)}
   const juntos=[];
   for(const [kk,lst] of Object.entries(grp)){
-    lst.sort((a,b)=>a.v/Math.max(a.q,1e-9)-b.v/Math.max(b.q,1e-9));let cl=null;
-    for(const x of lst){const pu=x.v/Math.max(x.q,1e-9);
+    // 03/12: preço de referência = preço médio do produto no ano todo (no recorte pequeno, uma devolução ou desconto distorce o preço)
+    const pr0=x=>precoRef(x.c)??x.v/Math.max(x.q,1e-9);
+    lst.sort((a,b)=>pr0(a)-pr0(b));let cl=null;
+    for(const x of lst){const pu=pr0(x);
       if(!cl||pu>cl.pult*1.35){cl={k:kk,pmin:pu,itens:[],v:0,q:0,l:{},pm:{}};juntos.push(cl)}
       cl.pult=pu;cl.itens.push(x);cl.v+=x.v;cl.q+=x.q;for(const [lj,[v,q]] of Object.entries(x.l)){const y=(cl.l[lj]||=[0,0]);y[0]+=v;y[1]+=q}
       for(const [m,v] of Object.entries(x.pm||{}))cl.pm[m]=(cl.pm[m]||0)+v}}
