@@ -166,8 +166,9 @@ function agregarPainel(raw) {
       if (l.tipo !== "DEVOLUCAO") continue;
       const cod = garanteLoja(numDaLoja(l.loja)), k = `${cod}|${l.pedido}`, d = dt(l.data), vp = vendaPed[k];
       const dias = vp ? Math.max(0, difDias(vp.ini, d)) : -1;
-      // pedido refeito: o mesmo cliente tem OUTRO pedido de venda de 2 dias antes até 3 dias depois (troca de nota/produto/condição)
-      const refeito = !!(l.cli && (cliVendas[l.cli] || []).some(([dv, k2]) => k2 !== k && difDias(d, dv) >= -2 && difDias(d, dv) <= 3));
+      // pedido refeito: o mesmo cliente abriu um pedido NOVO (que começou depois da venda original) no dia da devolução
+      // ou até 3 dias depois — troca de produto/nota/condição. Pedidos "irmãos" da mesma compra (mesma data) não contam.
+      const refeito = !!(l.cli && vp && (cliVendas[l.cli] || []).some(([dv, k2]) => k2 !== k && vendaPed[k2].ini > vp.ini && dv >= d && difDias(d, dv) <= 3));
       const classe = refeito ? "R" : dias < 0 ? "N" : dias === 0 ? "0" : dias <= 7 ? "7" : dias <= 30 ? "30" : "M";
       const parcial = vp && devPed[k] < vp.bruto * 0.9 ? 1 : 0;
       const vi = id("v", l.vendedor), pi = id("p", l.produto); usaV.add(vi); usaP.add(pi);
