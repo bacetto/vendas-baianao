@@ -15,6 +15,20 @@ page.on("response", async (r) => { const u = new URL(r.url()); if (!/api|\/v1\/|
   try { const j = await r.json(); const a = Array.isArray(j) ? j[0] : j; const ks = a && typeof a === "object" ? Object.keys(a).slice(0, 40) : [];
     const sub = {}; for (const k of ks) { const v = a[k]; if (Array.isArray(v) && v[0] && typeof v[0] === "object") sub[k] = Object.keys(v[0]).slice(0, 40); }
     xhr.set(u.pathname, { q: [...u.searchParams.keys()], ks, sub, arr: Array.isArray(j) }); } catch (e) {} });
+await page.goto(`${BASE}/portal/colaborador/bi/estoque/estoque-lojas`, { waitUntil: "networkidle" }).catch(() => {}); await page.waitForTimeout(3000);
+const r = await page.evaluate(async () => {
+  let req; self.webpackChunk_N_E.push([[Symbol()], {}, (x) => { req = x; }]);
+  let api = null; try { if (req(64665)?.x1?.get) api = req(64665).x1; } catch (e) {}
+  if (!api) for (const m of Object.values(req.c || {})) { const x = m?.exports?.x1; if (x?.get && x?.post) { api = x; break; } }
+  const t0 = Date.now(), j = await api.get("/estoque-lojas/resumo"), ms = Date.now() - t0;
+  const P = j.produtos || [], p0 = P[0] || {}, pl = p0.porLoja;
+  const plTipo = Array.isArray(pl) ? "array" : typeof pl, plEx = Array.isArray(pl) ? pl[0] : pl && Object.entries(pl)[0];
+  const cls = {}; for (const x of P) cls[x.classificacao] = (cls[x.classificacao] || 0) + 1;
+  const tot = P.reduce((s, x) => s + (Number(x.total) || 0), 0);
+  return { ms, n: P.length, tamanho: JSON.stringify(j).length, chavesProduto: Object.keys(p0), plTipo, plExemploChaves: plEx && (typeof plEx === "object" ? (Array.isArray(plEx) ? [typeof plEx[0], plEx[1] && typeof plEx[1] === "object" ? Object.keys(plEx[1]) : typeof plEx[1]] : Object.keys(plEx)) : typeof plEx),
+    lojas: (j.lojas || []).map((l) => [l.codigo, l.nome, l.regional]), classificacoes: j.classificacoes, grupos: (j.grupos || []).slice(0, 15), cls, somaTotalPositiva: tot > 0 };
+});
+console.log("ESTOQUE:", JSON.stringify(r));
 // 1) menu: todos os links do portal
 const links = new Set();
 for (const url of [`${BASE}/portal/colaborador`, `${BASE}/portal/colaborador/bi/vendas/vendas-lojas`]) {
@@ -39,7 +53,7 @@ const info = await page.evaluate(async () => {
 console.log("ROTAS:", JSON.stringify(info));
 for (const r of info.rotas) links.add(r);
 // 2) visita as páginas que podem ter estoque/mostruário/produto
-for (const h of ["/portal/colaborador/bi/estoque/estoque-lojas", "/portal/colaborador/processos/compras/sugestao-compras", "/portal/colaborador/bi/estoque/movimentacao-produto", "/portal/colaborador/bi/estoque/analise-reserva"]) {
+for (const h of []) {
   xhr.clear(); await page.goto(BASE + h, { waitUntil: "networkidle" }).catch(() => {}); await page.waitForTimeout(4000);
   const tit = await page.$$eval("h1,h2,h3", (x) => x.map((e) => e.textContent.trim()).slice(0, 6)).catch(() => []);
   const txt = (await page.innerText("main").catch(() => "")).replace(/\d[\d.,]*/g, "#").replace(/\s+/g, " ").slice(0, 900);
