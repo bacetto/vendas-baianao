@@ -66,7 +66,7 @@ tr.tot td{font-weight:700;border-bottom:0}
 .tabs{display:flex;gap:2px;max-width:1180px;margin:0 auto 8px}
 .tabs button{background:none;border:0;color:#d5e0f5;font:inherit;font-weight:600;padding:8px 14px;border-radius:8px;cursor:pointer}
 .tabs button.on{background:#fff;color:var(--navy)}
-table.mt td.pn{min-width:240px}table.mt td.pn b{white-space:normal}.vf{font-size:11px;font-weight:500;white-space:nowrap;line-height:1.25;color:#687087}.vf .fa{color:#c0392b}.vf.ok{color:#fff;font-weight:700}table.mz th.pc{white-space:normal;min-width:96px;max-width:118px;font-size:10.5px;line-height:1.2;vertical-align:bottom;word-break:break-word}table.mz tr.tot td{background:#f3f5fa;border-top:1px solid #d5dbe8}.vis{display:inline-flex;border:1px solid #d5dbe8;border-radius:8px;overflow:hidden}.vis button{border:0;background:#fff;font:inherit;font-size:13px;font-weight:600;padding:6px 12px;cursor:pointer;color:#445}.vis button.on{background:var(--navy);color:#fff}
+table.mt td.pn{min-width:240px}table.mt td.pn b{white-space:normal}.subg{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px;margin-top:14px}.subg .card{margin:0}.sch{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}.sch h2{margin:0;font-size:16px}table.st td,table.st th{padding:6px 8px}@media(max-width:600px){.subg{grid-template-columns:1fr}}.vf{font-size:11px;font-weight:500;white-space:nowrap;line-height:1.25;color:#687087}.vf .fa{color:#c0392b}.vf.ok{color:#fff;font-weight:700}table.mz th.pc{white-space:normal;min-width:96px;max-width:118px;font-size:10.5px;line-height:1.2;vertical-align:bottom;word-break:break-word}table.mz tr.tot td{background:#f3f5fa;border-top:1px solid #d5dbe8}.vis{display:inline-flex;border:1px solid #d5dbe8;border-radius:8px;overflow:hidden}.vis button{border:0;background:#fff;font:inherit;font-size:13px;font-weight:600;padding:6px 12px;cursor:pointer;color:#445}.vis button.on{background:var(--navy);color:#fff}
 .ctrl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .ctrl label{font-size:12px;color:var(--mut);font-weight:600}
 .ctrl select{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 10px;cursor:pointer;max-width:100%}
@@ -195,10 +195,10 @@ function render(){
   const ger=new Date(D.geradoEm).toLocaleString("pt-BR",{timeZone:"America/Bahia",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
   $("#app").innerHTML=`<header><div class="brand"><div class="top"><img class="marca" src="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030" alt="Baianão"><div class="sep"></div><div style="flex:1;min-width:200px"><h1>Vendas por Categoria · ${D.ano}</h1>
   <div class="hsub">01/01 até ${dtBR(D.ate)}/${D.ate.slice(0,4)} (o dia de hoje não entra) · atualizado em ${ger}</div></div><button class="sair" type="button" onclick="sair()" title="Sair e esquecer a senha neste aparelho">Sair</button></div></div>
-  <div class="nav"><div class="tabs"><button data-a="cat" class="${S.aba==="cat"?"on":""}">Categorias</button><button data-a="prod" class="${S.aba==="prod"?"on":""}">Produtos mais vendidos</button><button data-a="meta" class="${S.aba==="meta"?"on":""}">Metas por produto</button></div><div class="filtros"><span>Ver:</span>${REGS.filter(([k])=>!REG_FIXO||k===REG_FIXO).map(([k,t])=>`<button data-r="${k}" class="${S.reg===k?"on":""}">${t}</button>`).join("")}</div></div></header><main id="m"></main>`;
+  <div class="nav"><div class="tabs"><button data-a="cat" class="${S.aba==="cat"?"on":""}">Categorias</button><button data-a="prod" class="${S.aba==="prod"?"on":""}">Produtos mais vendidos</button><button data-a="meta" class="${S.aba==="meta"?"on":""}">Metas por produto</button><button data-a="sub" class="${S.aba==="sub"?"on":""}">Top 5 por subcategoria</button></div><div class="filtros"><span>Ver:</span>${REGS.filter(([k])=>!REG_FIXO||k===REG_FIXO).map(([k,t])=>`<button data-r="${k}" class="${S.reg===k?"on":""}">${t}</button>`).join("")}</div></div></header><main id="m"></main>`;
   document.querySelectorAll(".filtros button").forEach(b=>b.onclick=()=>{S.reg=b.dataset.r;S.ploja="";S.aberto="";salva();render()});
   document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{S.aba=b.dataset.a;salva();render()});
-  if(S.aba==="prod"||S.aba==="meta")produtos();else corpo();
+  if(S.aba==="prod"||S.aba==="meta"||S.aba==="sub")produtos();else corpo();
 }
 function corpo(){
   const X=calcula(),{ms,total,acum,cmp}=X,alvo=S.reg?REGS.find(r=>r[0]===S.reg)[1]:"A rede";
@@ -335,6 +335,23 @@ function telaProdutos(){
     <div class="cats">${grupos.map(g=>`<button data-g="${g}" class="${S.pcat===g?"on":""}" style="${S.pcat===g?`background:${corDe(g)};border-color:${corDe(g)}`:""}"><i class="cor" style="background:${corDe(g)}"></i>${esc(D.nomes[g]||P.grupos[g])}</button>`).join("")}</div>
     ${P.faltam?.length?`<p class="sub" style="margin:0 0 8px;color:var(--at)">Carregando o histórico: ${P.faltam.map(m=>MESES[+m.slice(5,7)-1]).join(", ")} ainda não ${P.faltam.length>1?"entraram":"entrou"} — entra${P.faltam.length>1?"m":""} sozinho${P.faltam.length>1?"s":""} na atualização desta madrugada.</p>`:""}
     <p class="lead" style="margin:0"><b>${esc(nomeCat)}</b> · ${esc(alvo)} · ${per}</p></div>`;
+  // 03/12 (Gabriel): aba Top 5 por subcategoria — mesmos filtros, os 5 mais vendidos de cada subcategoria (cores somadas)
+  if(S.aba==="sub"){
+    const SUB=P.subs||{},porSub={};
+    for(const [c,x] of Object.entries(pr)){const sg=SUB[c]||"Sem subcategoria";(porSub[sg]||={})[c]=x}
+    const grupos2=Object.entries(porSub).map(([sg,o])=>{const l=juntarCores(o);return {sg,l,v:l.reduce((a,x)=>a+x.v,0),q:l.reduce((a,x)=>a+x.q,0)}}).filter(g=>g.v>0).sort((a,b)=>(a.sg==="Sem subcategoria")-(b.sg==="Sem subcategoria")||b.v-a.v);
+    const semSub=porSub["Sem subcategoria"]?Object.values(porSub["Sem subcategoria"]).reduce((a,x)=>a+x.v,0):0;
+    h+=`<div class="card"><p class="sub" style="margin:0">Os <b>5 produtos mais vendidos de cada subcategoria</b> de ${esc(nomeCat)} (${esc(alvo)}, ${per}), por valor vendido. O mesmo produto em cores diferentes aparece uma vez só, com a soma das cores. As subcategorias estão em ordem de venda.${semSub>0?` <span style="color:var(--at)">${pc(totCat?semSub/totCat:0)} da venda ainda está sem subcategoria (produtos só vendidos em meses antigos; completa sozinho nas próximas atualizações).</span>`:""}</p></div>
+    <div class="subg">${grupos2.map(g=>`<div class="card sc"><div class="sch"><h2>${esc(g.sg)}</h2><span class="sub">${mi(g.v)} · ${pc(totCat?g.v/totCat:0)} de ${esc(nomeCat)} · ${g.l.length} produto${g.l.length>1?"s":""}</span></div>
+      <table class="st"><thead><tr><th>#</th><th>Produto</th><th class="n">Qtd</th><th class="n">Vendido</th><th class="n">% da sub.</th></tr></thead><tbody>${g.l.slice(0,5).map((x,i)=>`<tr><td>${i+1}</td><td><b>${esc(x.n)}</b><div class="cod">${esc(x.c)}${x.m?" · "+esc(x.m):""}</div></td><td class="n">${Math.round(x.q).toLocaleString("pt-BR")}</td><td class="n">${mi(x.v)}</td><td class="n"><b>${pc(g.v?x.v/g.v:0)}</b></td></tr>`).join("")}</tbody></table></div>`).join("")||'<div class="card">Sem venda neste recorte.</div>'}</div>`;
+    h+=`<p class="foot">Fonte: portal Universo Baianão (Análise Dinâmica de Produto) · valores já tirando devoluções · atualiza sozinho todo dia</p>`;
+    $("#m").innerHTML=h;
+    $("#sMes").onchange=e=>{S.pmes=e.target.value;if(S.pdia&&S.pmes&&!S.pdia.startsWith(S.pmes))S.pdia="";telaProdutos()};
+    $("#sDia").onchange=e=>{S.pdia=e.target.value;if(S.pdia)S.pmes=S.pdia.slice(0,7);telaProdutos()};
+    $("#sLoja").onchange=e=>{S.ploja=e.target.value;telaProdutos()};
+    document.querySelectorAll(".cats button").forEach(b=>b.onclick=()=>{S.pcat=b.dataset.g;telaProdutos()});
+    return;
+  }
   const n1=lista[0];
   h+=`<div class="grid">
     <div class="kpi"><span class="sub">Venda de ${esc(nomeCat)}</span><b>${mi(totCat)}</b><span class="sub">soma dos produtos, já tirando devoluções</span></div>

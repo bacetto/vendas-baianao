@@ -34,6 +34,7 @@ for (let m = 1; m <= Number(ontem.slice(5, 7)); m++) {
 
 let anterior = { meses: {} };
 try { const b = JSON.parse(fs.readFileSync(ARQ_BASE, "utf8")); if (b.ano === ANO) anterior = b; } catch (e) {}
+const subs = anterior.subs || {};   // 03/12: código do produto → subcategoria (aba Top 5 por subcategoria)
 const mesAtual = ontem.slice(0, 7), mesAnt = (() => { const [y, m] = mesAtual.split("-").map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`; })();
 // O portal suspende a fonte de vendas quando a consulta de produtos pesa (e isso derruba as outras automações).
 // Por isso: mês atual e anterior vêm SEMPRE da base da coleta do painel (sem consultar o portal); o portal só é usado
@@ -88,18 +89,18 @@ async function lerPeriodo({ ini, fim, teste }) {
     const l0 = linhas[0] || {};
     return { n: linhas.length, grupos: g, exProduto: limpa(l0.produto), exLoja: limpa(l0.loja), tipos: [...new Set(linhas.map((l) => l.tipo))], campos: Object.keys(l0), exData: String(l0.data), datasComHora: linhas.filter((l) => /T\d\d:\d\d|\d\d:\d\d/.test(String(l.data)) && !/T00:00(:00)?/.test(String(l.data))).length, camposHora: Object.keys(l0).filter((k) => /hora|time|emissao|criad|created|dt/i.test(k)).map((k) => k + "=" + String(l0[k]).slice(0, 25)) };
   }
-  const prod = {}, gl = {}, gnome = {};
+  const prod = {}, gl = {}, gnome = {}, sub = {};
   for (const l of linhas) {
     const gr = limpa(l.grupo), gc = (gr.match(/^(\d+)\s*-/) || [])[1] || gr || "??";
     gnome[gc] = gr.replace(/^\d+\s*-\s*/, "");
     const loja = numDaLoja(l.loja), v = Number(l.valorTotal) || 0, q = l.tipo === "DEVOLUCAO" ? -Math.abs(Number(l.quantidade) || 0) : Number(l.quantidade) || 0;
     const [pc, ...pn] = limpa(l.produto).split(" - ");
-    const k = `${gc}|${pc}`;
+    const k = `${gc}|${pc}`; if (limpa(l.subgrupo)) sub[pc] = limpa(l.subgrupo);
     const p = (prod[k] ||= { g: gc, c: pc, n: pn.join(" - ") || pc, m: limpa(l.marca), l: {} });
     const x = (p.l[loja] ||= [0, 0]); x[0] += v; x[1] += q;
     (gl[gc] ||= {})[loja] = ((gl[gc] ||= {})[loja] || 0) + v;
   }
-  return { prod, gl, gnome, n: linhas.length };
+  return { prod, gl, gnome, sub, n: linhas.length };
 }
 async function filiais() {
   return page.evaluate(async () => {
@@ -142,7 +143,7 @@ async function sementeRaw() {
     for (const l of linhas) {
       const dia = String(l.data).slice(0, 10), gr = limpa(l.grupo), gc = (gr.match(/^(\d+)\s*-/) || [])[1] || gr || "??";
       const lj = numDaLoja(l.loja), v = Number(l.valorTotal) || 0, q = l.tipo === "DEVOLUCAO" ? -Math.abs(Number(l.quantidade) || 0) : Number(l.quantidade) || 0;
-      const [pc, ...pn] = limpa(l.produto).split(" - "), k = `${gc}|${pc}`;
+      const [pc, ...pn] = limpa(l.produto).split(" - "), k = `${gc}|${pc}`; if (limpa(l.subgrupo)) subs[pc] = limpa(l.subgrupo);
       cat[k] ||= [gc, pc, pn.join(" - ") || pc, limpa(l.marca)];
       const o = (d[dia] ||= { p: {}, gl: {} }), x = ((o.p[k] ||= {})[lj] ||= [0, 0]); x[0] += v; x[1] += q;
       (o.gl[gc] ||= {})[lj] = (o.gl[gc][lj] || 0) + v;
@@ -163,7 +164,7 @@ async function sementeRaw() {
     for (const l of ls) {
       const gr = limpa(l.grupo), gc = (gr.match(/^(\d+)\s*-/) || [])[1] || gr || "??"; gnomes[gc] = gr.replace(/^\d+\s*-\s*/, "");
       const lj = numDaLoja(l.loja), v = Number(l.valorTotal) || 0, q = l.tipo === "DEVOLUCAO" ? -Math.abs(Number(l.quantidade) || 0) : Number(l.quantidade) || 0;
-      const [pc, ...pn] = limpa(l.produto).split(" - "), kk = `${gc}|${pc}`;
+      const [pc, ...pn] = limpa(l.produto).split(" - "), kk = `${gc}|${pc}`; if (limpa(l.subgrupo)) subs[pc] = limpa(l.subgrupo);
       const p = (prod[kk] ||= { g: gc, c: pc, n: pn.join(" - ") || pc, m: limpa(l.marca), l: {} });
       const x = (p.l[lj] ||= [0, 0]); x[0] += v; x[1] += q;
       (gl[gc] ||= {})[lj] = (gl[gc][lj] || 0) + v;
@@ -175,7 +176,7 @@ async function sementeRaw() {
   }
 }
 let lojas = anterior.lojas || {}, gnomes = anterior.grupos || {}, falhas = 0;
-const salvar = () => fs.writeFileSync(ARQ_BASE, JSON.stringify({ ano: ANO, lojas, grupos: gnomes, meses: { ...anterior.meses, ...lidos }, dias: diasOut }));
+const salvar = () => fs.writeFileSync(ARQ_BASE, JSON.stringify({ ano: ANO, lojas, grupos: gnomes, subs, meses: { ...anterior.meses, ...lidos }, dias: diasOut }));
 if (!TESTE) { try { await sementeRaw(); salvar(); } catch (e) { console.log("⚠️ base da coleta não usada: " + String(e.message).slice(0, 80)); } }
 // o que já veio da base da coleta não precisa ir ao portal
 for (let i = fila.length - 1; i >= 0; i--) if (lidos[fila[i].mes]) fila.splice(i, 1);
@@ -202,7 +203,7 @@ if (!SO_RAW) try {
       const prod = {}, gl = {}; let n = 0;
       for (const p of m.partes) {
         const x = await page.evaluate(lerPeriodo, { ...p, teste: false });
-        n += x.n; Object.assign(gnomes, x.gnome);
+        n += x.n; Object.assign(gnomes, x.gnome); Object.assign(subs, x.sub || {});
         for (const [k, a] of Object.entries(x.prod)) { const b = (prod[k] ||= { g: a.g, c: a.c, n: a.n, m: a.m, l: {} }); for (const [lj, [v, q]] of Object.entries(a.l)) { const y = (b.l[lj] ||= [0, 0]); y[0] += v; y[1] += q; } }
         for (const [g, o] of Object.entries(x.gl)) for (const [lj, v] of Object.entries(o)) (gl[g] ||= {})[lj] = (gl[g][lj] || 0) + v;
         await page.waitForTimeout(PAUSA);
@@ -237,6 +238,6 @@ const faltam = meses.filter((m) => !todos[m.mes]).map((m) => m.mes);
 if (!Object.keys(lidos).length && faltam.length) throw new Error("nenhum mês lido do portal");
 // parcial também publica: a aba mostra o que já entrou e avisa os meses que faltam (a próxima rodada completa)
 if (faltam.length) console.log(`⚠️ ainda faltam: ${faltam.join(", ")} — publica o que já entrou`);
-const out = { geradoEm: new Date().toISOString(), ano: ANO, ate: ontem, lojas, grupos: gnomes, faltam, dias: diasOut, meses: Object.fromEntries(meses.filter((m) => todos[m.mes]).map((m) => [m.mes, todos[m.mes]])) };
+const out = { geradoEm: new Date().toISOString(), ano: ANO, ate: ontem, lojas, grupos: gnomes, subs, faltam, dias: diasOut, meses: Object.fromEntries(meses.filter((m) => todos[m.mes]).map((m) => [m.mes, todos[m.mes]])) };
 fs.writeFileSync("saida/produtos.json", JSON.stringify(out));
 console.log(`✅ produtos.json: ${meses.length} meses (${Object.keys(lidos).length} lidos agora, ${falhas} falha(s)) · ${(fs.statSync("saida/produtos.json").size / 1048576).toFixed(1)} MB`);

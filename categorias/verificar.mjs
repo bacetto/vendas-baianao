@@ -95,6 +95,10 @@ try {
     if (PRINT && vp.width < 1000) await page.screenshot({ path: PRINT.replace(".png", "-cel.png"), fullPage: true });
     await page.close();
   }
+  // 03/12: aba Top 5 por subcategoria
+  if (q) { const pg = await browser.newPage({ viewport: { width: 1366, height: 900 } }); pg.on("pageerror", (e) => erros.push(`sub: ${e.message}`));
+    await pg.setContent(html, { waitUntil: "load" }); await pg.click('.tabs button[data-a="sub"]'); await pg.waitForSelector(".subg", { timeout: 20000 }).catch(() => erros.push("aba sub não abriu"));
+    const n = await pg.$$eval(".subg .sc", (x) => x.length).catch(() => 0); console.log(`top 5 por subcategoria: ${n} subcategorias em Móveis`); if (!n) erros.push("aba sub vazia"); await pg.close(); }
   // 02/12: acesso do regional — a meta tem que sair IGUAL à que o Gabriel vê filtrando o mesmo regional (10 da rede, fatia na rede)
   if (q) {
     const { soRegional } = await import("./por-regional.mjs");
