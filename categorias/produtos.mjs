@@ -175,8 +175,8 @@ async function sementeRaw() {
     console.log(`✅ ${mm.mes} montado da base da coleta (${ls.length} linhas, ${lista.length} produtos) — sem consulta ao portal`);
   }
 }
-let lojas = anterior.lojas || {}, gnomes = anterior.grupos || {}, falhas = 0;
-const salvar = () => fs.writeFileSync(ARQ_BASE, JSON.stringify({ ano: ANO, lojas, grupos: gnomes, subs, meses: { ...anterior.meses, ...lidos }, dias: diasOut }));
+let lojas = anterior.lojas || {}, gnomes = anterior.grupos || {}, falhas = 0, estoque = null;
+const salvar = () => fs.writeFileSync(ARQ_BASE, JSON.stringify({ ano: ANO, lojas, grupos: gnomes, subs, estoque: estoque || anterior.estoque, meses: { ...anterior.meses, ...lidos }, dias: diasOut }));
 if (!TESTE) { try { await sementeRaw(); salvar(); } catch (e) { console.log("⚠️ base da coleta não usada: " + String(e.message).slice(0, 80)); } }
 // o que já veio da base da coleta não precisa ir ao portal
 for (let i = fila.length - 1; i >= 0; i--) if (lidos[fila[i].mes]) fila.splice(i, 1);
@@ -184,6 +184,22 @@ if (!SO_RAW) try {
   await login();
   await page.goto(`${BASE}/portal/colaborador/bi/vendas/vendas-lojas`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => !!self.webpackChunk_N_E, null, { timeout: 90000 });
+  // 03/12 (Gabriel): estoque por loja (BI > Estoque por Loja): disponível (01 ARMAZEM GERAL) e mostruário (03 MOSTRUARIO); loja 97 = CD
+  try {
+    estoque = await page.evaluate(async () => {
+      let req; self.webpackChunk_N_E.push([[Symbol()], {}, (x) => { req = x; }]);
+      let api = null; try { if (req(64665)?.x1?.get) api = req(64665).x1; } catch (e) {}
+      if (!api) for (const m of Object.values(req.c || {})) { const x = m?.exports?.x1; if (x?.get && x?.post) { api = x; break; } }
+      const j = await api.get("/estoque-lojas/resumo"), d = {}, m = {};
+      for (const p of j.produtos || []) {
+        const alvo = /MOSTRU/i.test(p.classificacao) ? m : d, o = {};
+        for (const [lj, q] of Object.entries(p.porLoja || {})) if (Number(q)) o[lj] = Number(q);
+        if (Object.keys(o).length) alvo[String(p.codigo).trim()] = Object.assign(alvo[String(p.codigo).trim()] || {}, o);
+      }
+      return { em: new Date().toISOString(), d, m };
+    });
+    console.log(`✅ estoque: ${Object.keys(estoque.d).length} produtos com estoque, ${Object.keys(estoque.m).length} em mostruário`);
+  } catch (e) { console.log("⚠️ estoque não lido:", String(e.message).slice(0, 80)); }
   if (TESTE) {
     const x = await page.evaluate(lerPeriodo, { ...fila[0].partes[0], teste: true });
     console.log(`✅ TESTE: ${x.n} linhas · tipos ${JSON.stringify(x.tipos)} · loja ex. "${x.exLoja}" · produto ex. "${x.exProduto}"`);
@@ -238,6 +254,6 @@ const faltam = meses.filter((m) => !todos[m.mes]).map((m) => m.mes);
 if (!Object.keys(lidos).length && faltam.length) throw new Error("nenhum mês lido do portal");
 // parcial também publica: a aba mostra o que já entrou e avisa os meses que faltam (a próxima rodada completa)
 if (faltam.length) console.log(`⚠️ ainda faltam: ${faltam.join(", ")} — publica o que já entrou`);
-const out = { geradoEm: new Date().toISOString(), ano: ANO, ate: ontem, lojas, grupos: gnomes, subs, faltam, dias: diasOut, meses: Object.fromEntries(meses.filter((m) => todos[m.mes]).map((m) => [m.mes, todos[m.mes]])) };
+const out = { geradoEm: new Date().toISOString(), ano: ANO, ate: ontem, lojas, grupos: gnomes, subs, estoque: estoque || anterior.estoque || null, faltam, dias: diasOut, meses: Object.fromEntries(meses.filter((m) => todos[m.mes]).map((m) => [m.mes, todos[m.mes]])) };
 fs.writeFileSync("saida/produtos.json", JSON.stringify(out));
 console.log(`✅ produtos.json: ${meses.length} meses (${Object.keys(lidos).length} lidos agora, ${falhas} falha(s)) · ${(fs.statSync("saida/produtos.json").size / 1048576).toFixed(1)} MB`);
