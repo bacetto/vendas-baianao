@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { agregarPainel, periodosPainel } = require("./agregar.cjs");
-const { coletarRawPainel, coletarRawLeve, coletarRawOntem } = require("./coleta-pagina.cjs");
+const { coletarRawPainel, coletarRawLeve, coletarRawOntem, coletarResumosDias } = require("./coleta-pagina.cjs");
 import { coletarZep } from "./zep.mjs";
 import { ultimaAnalise } from "./ia.mjs";
 
@@ -127,6 +127,17 @@ try {
     raw.versao = 3;
     if (Array.isArray(raw.metasDia) && !raw.metasDia.includes(null)) fs.writeFileSync(CACHE, JSON.stringify({ dia: P.hoje.inicio, metas: raw.metasDia }));
   }
+  // 03/12: resumo do portal dia a dia (mês passado + este mês) pro "Período personalizado": guarda na base e lê só o que falta
+  // (no máximo 8 dias por ciclo; ontem é relido nas leituras completas e na reconferência de ontem)
+  {
+    const velho = base?.resumoDias || {};
+    raw.resumoDias = { ...velho, ...(raw.resumoDias || {}) };
+    if (!leve || process.env.LEVE === "2") delete raw.resumoDias[P.ontem.inicio];
+    const dias = []; for (let t = Date.parse(P.mesAnt.inicio + "T12:00:00Z"); t <= Date.parse(P.ontem.inicio + "T12:00:00Z"); t += 864e5) dias.push(new Date(t).toISOString().slice(0, 10));
+    for (const d of Object.keys(raw.resumoDias)) if (!dias.includes(d)) delete raw.resumoDias[d];
+    const faltam = dias.filter((d) => !raw.resumoDias[d]).reverse().slice(0, 8);
+    if (faltam.length) { try { Object.assign(raw.resumoDias, await page.evaluate(coletarResumosDias, faltam)); } catch (e) { console.log("⚠️ resumo por dia:", String(e.message).slice(0, 80)); } }
+  }
   fs.writeFileSync(RAW, JSON.stringify(raw));
   await ctx.storageState({ path: ESTADO }).catch(() => {});
   const dados = agregarPainel(raw);
@@ -141,6 +152,8 @@ try {
   if (!dados.zep) { try { const z = JSON.parse(fs.readFileSync(ZULT, "utf8")); if (z?.periodos?.hoje?.inicio === P.hoje.inicio) dados.zep = z; } catch (e) {} }
   // analista de IA (GitHub Models, grátis): a cada 30 min; se falhar, o painel usa o resumo automático
   { const ia = ultimaAnalise(dados.periodos.hoje.inicio); if (ia) dados.ia = ia; } // a IA roda em paralelo (painel/ia-run.mjs)
+  // 03/12: detalhe dia a dia (período personalizado) vai num arquivo à parte, que o painel só baixa quando alguém escolhe as datas
+  if (dados.diasDet) { fs.writeFileSync("saida/dias.json", JSON.stringify(dados.diasDet)); delete dados.diasDet; }
   fs.writeFileSync("saida/dados.json", JSON.stringify(dados));
   const m = dados.periodos.mes, h = dados.periodos.hoje;
   // registro público: sem valores de venda

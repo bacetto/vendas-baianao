@@ -186,6 +186,29 @@ function agregarPainel(raw) {
     }
     out.devol = { completo: todas.some((l) => "cli" in l), dic, L: L.sort((a, b) => (a[0] < b[0] ? 1 : -1)), B };
   }
+  // 03/12 (Gabriel): período personalizado — por dia: vendedor×loja e produto×loja (das linhas) + resumo do portal (meta, lucro…)
+  {
+    const V = new Map(), PR = new Map(), id = (m, k, info) => { if (!m.has(k)) m.set(k, [m.size, info]); return m.get(k)[0]; };
+    const d = {};
+    for (const l of [...(raw.dados.anterior || []), ...(raw.dados.atual || [])]) {
+      const dia = String(l.data).slice(0, 10), cod = garanteLoja(numDaLoja(l.loja)), v = l.valorTotal || 0, q = l.quantidade || 0, dev = l.tipo === "DEVOLUCAO";
+      const o = (d[dia] ||= { v: {}, p: {}, ped: {} });
+      const vi = id(V, limpa(l.vendedor), limpa(l.vendedor)), kv = vi + "|" + cod, y = (o.v[kv] ||= [0, 0, new Set(), 0]);
+      y[0] += v; if (dev) y[1] += v; else { y[2].add(l.pedido); y[3] += q; (o.ped[cod] ||= new Set()).add(l.pedido); }
+      const pi = id(PR, limpa(l.produto), [limpa(l.produto), limpa(l.grupo).replace(/^\d+ - /, ""), limpa(l.marca)]), kp = pi + "|" + cod, z = (o.p[kp] ||= [0, 0]);
+      z[0] += q; z[1] += v;
+    }
+    const dd = {};
+    for (const [dia, o] of Object.entries(d)) dd[dia] = {
+      v: Object.entries(o.v).map(([k, y]) => { const [vi, c] = k.split("|"); return [+vi, c, r2(y[0]), r2(y[1]), y[2].size, y[3]]; }),
+      p: Object.entries(o.p).map(([k, z]) => { const [pi, c] = k.split("|"); return [+pi, c, z[0], r2(z[1])]; }),
+      ped: Object.fromEntries(Object.entries(o.ped).map(([c, s]) => [c, s.size])),
+    };
+    const rd = {};
+    for (const [dia, r] of Object.entries(raw.resumoDias || {})) { const x = resumo(r); if (x) rd[dia] = x; }
+    if (raw.resumo?.hoje) { const x = resumo(raw.resumo.hoje); if (x) rd[p.hoje.inicio] = x; }
+    out.diasDet = { v: [...V.values()].map((x) => x[1]), p: [...PR.values()].map((x) => x[1]), d: dd, r: rd, ini: p.mesAnt.inicio, fim: p.hoje.inicio };
+  }
   // só as lojas que aparecem em algum período
   const usadas = new Set();
   for (const x of Object.values(out.periodos)) { for (const l of x.resumo?.lojas || []) if (l.venda || l.meta) usadas.add(l.cod); for (const v of x.vendedores) usadas.add(v.loja); }

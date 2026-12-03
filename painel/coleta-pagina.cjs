@@ -99,4 +99,13 @@ async function coletarRawOntem(P) {
   const [leadsOntem, leadsMesAteOntem] = await Promise.all([lq(P.ontem), lq(P.mesAteOntem)]);
   return { resumoOntem: rO, resumoMesAteOntem: rAO, linhasOntem: enxuga(linhas), leadsOntem, leadsMesAteOntem };
 }
-if (typeof module !== "undefined") module.exports = { coletarRawPainel, coletarRawLeve, coletarRawOntem };
+// 03/12: resumo do portal dia a dia (meta, venda, lucro por loja) pro "Período personalizado" do painel. Poucos dias por vez.
+async function coletarResumosDias(dias) {
+  let req; self.webpackChunk_N_E.push([[Symbol()], {}, (r) => { req = r; }]);
+  let api = null; try { if (req(64665)?.x1?.get) api = req(64665).x1; } catch (e) {}
+  if (!api) for (const m of Object.values(req.c || {})) { const x = m?.exports?.x1; if (x?.get && x?.post) { api = x; break; } }
+  const out = {};
+  for (let i = 0; i < dias.length; i += 3) await Promise.all(dias.slice(i, i + 3).map((d) => api.get(`/vendas-lojas/resumo?dataInicio=${d}&dataFim=${d}`).then((r) => { out[d] = r; }).catch(() => {})));
+  return out;
+}
+if (typeof module !== "undefined") module.exports = { coletarRawPainel, coletarRawLeve, coletarRawOntem, coletarResumosDias };
