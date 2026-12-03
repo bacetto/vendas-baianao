@@ -958,11 +958,11 @@ const DV_CLASSE={R:["Troca / pedido refeito","o mesmo cliente abriu um pedido no
 const DV_ORDEM=["R","0","7","30","M","N"];
 // enquanto o coletor ao vivo não traz D.devol, a aba usa a leitura avulsa (ramo "devol")
 const DVX={dados:null,tentou:0};
-async function dvCarregaAvulso(){if(DVX.tentou&&Date.now()-DVX.tentou<60000)return;DVX.tentou=Date.now();
+async function dvCarregaAvulso(){if(DVX.tentou&&Date.now()-DVX.tentou<(DVX.dados?180000:60000))return;DVX.tentou=Date.now();
   try{const r=await fetch("https://raw.githubusercontent.com/bacetto/vendas-baianao/devol/devol.enc?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;
     const k=window.__PORTEIRO_CHAVE||(window.Porteiro?await Porteiro.chave():null);if(!k)return;const o=await abre(await r.json(),k);
-    for(const [c,l] of Object.entries(o.lojas||{}))if(!D.lojas[c])D.lojas[c]=l;DVX.dados=o.devol;if(S.sec==="dev")render()}catch(e){}}
-const DVD=()=>D.devol||DVX.dados;
+    for(const [c,l] of Object.entries(o.lojas||{}))if(!D.lojas[c])D.lojas[c]=l;DVX.dados=o.devol;DVX.em=o.geradoEm;if(S.sec==="dev")render()}catch(e){}}
+const DVD=()=>{if(!D.devol&&DVX.dados)dvCarregaAvulso();return D.devol||DVX.dados};
 S.dp??="mes";S.dr??="";S.dl??="";S.dq??="";S.dv??="loja";
 function dvPeriodo(){
   const P=D.periodos,h=P.hoje.inicio,menos=n=>new Date(Date.parse(h+"T12:00:00Z")-n*864e5).toISOString().slice(0,10);
@@ -991,7 +991,8 @@ function secDev(){
   const lojasF=[...new Set(X.L.map(l=>l[1]))].filter(c=>!S.dr||regLoja(c)===S.dr).sort((a,b)=>(D.lojas[a]?.num||0)-(D.lojas[b]?.num||0));
   const per=`<div class="tabs" id="dvP" style="flex-wrap:wrap">${[["hoje","Hoje"],["ontem","Ontem"],["7d","Últimos 7 dias"],["mes",D.periodos.mes.label||"Este mês"],["mesAnt",D.periodos.mesAnt.label]].map(([k,t])=>`<button data-k="${k}" class="${S.dp===k?"on":""}" style="text-transform:none">${t}</button>`).join("")}</div>`;
   const regs=`<div class="tabs" id="dvR">${[["","Rede toda"],["R1","R1"],["R2","R2"],["R3","R3"],["R4","R4"]].map(([k,t])=>`<button data-k="${k}" class="${S.dr===k?"on":""}" style="text-transform:none">${t}</button>`).join("")}</div>`;
-  const filtros=`<div class="card dvf">${per}${regs}<select id="dvL"><option value="">Todas as lojas${S.dr?" do "+S.dr:""}</option>${lojasF.map(c=>`<option value="${c}" ${S.dl===c?"selected":""}>${esc(nomeLoja(c))}</option>`).join("")}</select></div>`;
+  const avulso=!D.devol&&DVX.em?`<span class="sub" style="margin-left:auto">devoluções lidas às ${new Date(new Date(DVX.em).getTime()-3*3600e3).toISOString().slice(11,16)} · a partir das ~12h30 atualizam junto com o painel</span>`:"";
+  const filtros=`<div class="card dvf">${per}${regs}<select id="dvL"><option value="">Todas as lojas${S.dr?" do "+S.dr:""}</option>${lojasF.map(c=>`<option value="${c}" ${S.dl===c?"selected":""}>${esc(nomeLoja(c))}</option>`).join("")}</select>${avulso}</div>`;
   if(!L.length)return filtros+`<div class="card sec">Nenhuma devolução em ${esc(lab)}${S.dr?" no "+S.dr:""}${S.dl?" em "+esc(nomeLoja(S.dl)):""}. 🎉</div>`;
   // ---- KPIs
   const kpis=`<div class="grid g4">
@@ -1077,7 +1078,7 @@ function render(){
 }
 
 // versão nova do painel publicada? recarrega sozinho (o navegador guarda a página antiga em cache por alguns minutos)
-const VERSAO="2026-12-03c";
+const VERSAO="2026-12-03d";
 async function confereVersao(){try{const h=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=h.match(/const VERSAO="([^"]+)"/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}}
 setInterval(confereVersao,3*60*1000);setTimeout(confereVersao,5000);
 carrega();setInterval(carrega,20*1000); // sem dado novo o GitHub responde 304 (não conta no limite)setInterval(()=>D&&cabecalho(),60*1000);
