@@ -956,13 +956,20 @@ const DV_CLASSE={R:["Pedido refeito","o mesmo cliente fez outro pedido em até 3
   "30":["8 a 30 dias depois","depois de entregue (defeito, montagem, insatisfação)","#b91c1c"],
   M:["Mais de 30 dias","troca/garantia tardia","#7f1d1d"],N:["Venda mais antiga","a venda foi antes do mês passado (fora do período lido)","#9aa1b5"]};
 const DV_ORDEM=["R","0","7","30","M","N"];
+// enquanto o coletor ao vivo não traz D.devol, a aba usa a leitura avulsa (ramo "devol")
+const DVX={dados:null,tentou:0};
+async function dvCarregaAvulso(){if(DVX.tentou&&Date.now()-DVX.tentou<60000)return;DVX.tentou=Date.now();
+  try{const r=await fetch("https://raw.githubusercontent.com/bacetto/vendas-baianao/devol/devol.enc?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;
+    const k=window.__PORTEIRO_CHAVE||(window.Porteiro?await Porteiro.chave():null);if(!k)return;const o=await abre(await r.json(),k);
+    for(const [c,l] of Object.entries(o.lojas||{}))if(!D.lojas[c])D.lojas[c]=l;DVX.dados=o.devol;if(S.sec==="dev")render()}catch(e){}}
+const DVD=()=>D.devol||DVX.dados;
 S.dp??="mes";S.dr??="";S.dl??="";S.dq??="";S.dv??="loja";
 function dvPeriodo(){
   const P=D.periodos,h=P.hoje.inicio,menos=n=>new Date(Date.parse(h+"T12:00:00Z")-n*864e5).toISOString().slice(0,10);
   return {hoje:[h,h,"Hoje"],ontem:[P.ontem.inicio,P.ontem.inicio,"Ontem"],"7d":[menos(6),h,"Últimos 7 dias"],mes:[h.slice(0,8)+"01",h,P.mes.label||"Este mês"],mesAnt:[P.mesAnt.inicio,P.mesAnt.fim,P.mesAnt.label]}[S.dp]||[h.slice(0,8)+"01",h,"Este mês"];
 }
 function dvDados(){
-  const X=D.devol,[ini,fim]=dvPeriodo(),okLj=c=>(!S.dr||regLoja(c)===S.dr)&&(!S.dl||c===S.dl);
+  const X=DVD(),[ini,fim]=dvPeriodo(),okLj=c=>(!S.dr||regLoja(c)===S.dr)&&(!S.dl||c===S.dl);
   const L=X.L.filter(l=>l[0]>=ini&&l[0]<=fim&&okLj(l[1]));
   let bruto=0;const bL={},bG={},bV={},bP={},bSG={},dias=[];
   for(const [d,b] of Object.entries(X.B)){if(d<ini||d>fim)continue;let bd=0;
@@ -976,7 +983,7 @@ const dvAgrupa=(L,kf)=>{const m=new Map();for(const l of L){const k=kf(l);let x=
 function dvCor(p,ref){return !ref?"var(--ink)":p>ref*1.3?"var(--bad)":p>ref*1.05?"var(--warn)":"var(--ok)"}
 function dvBarraClasse(c){const t=DV_ORDEM.reduce((s,k)=>s+(c[k]||0),0)||1;return `<span class="dvst">${DV_ORDEM.filter(k=>c[k]).map(k=>`<i style="width:${c[k]/t*100}%;background:${DV_CLASSE[k][2]}" title="${DV_CLASSE[k][0]}: ${mil(c[k])}"></i>`).join("")}</span>`}
 function secDev(){
-  const X=D.devol;if(!X)return `<div class="card">A aba Devoluções aparece depois da próxima leitura completa do portal (alguns minutos).</div>`;
+  const X=DVD();if(!X){dvCarregaAvulso();return `<div class="card">Carregando as devoluções… (se demorar, a leitura do portal ainda está terminando — tente de novo em alguns minutos)</div>`}
   const R=dvDados(),{L,bruto}=R,[ini,fim,lab]=dvPeriodo(),tot=L.reduce((s,l)=>s+l[9],0),ref=bruto?tot/bruto:0;
   const cls={};for(const l of L)cls[l[12]]=(cls[l[12]]||0)+l[9];const refeito=cls.R||0,perda=tot-refeito;
   const peds=new Set(L.map(l=>l[1]+"|"+l[10])),pedInt=new Set(L.filter(l=>!l[13]).map(l=>l[1]+"|"+l[10])).size,itens=L.reduce((s,l)=>s+l[8],0);
@@ -1047,7 +1054,7 @@ function ligaDev(){
   $("#dvA")&&($("#dvA").onclick=e=>{const k=e.target.dataset.k;if(k)set("dv",k)});
   $("#dvQ")&&($("#dvQ").onchange=e=>{S.dq=e.target.value;render();setTimeout(()=>{const i=$("#dvQ");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}})});
   document.querySelectorAll(".dvlk").forEach(a=>a.onclick=()=>{if(a.dataset.r)set("dr",a.dataset.r);else{S.dl=a.dataset.l;render()}});
-  $("#dvCsv")&&($("#dvCsv").onclick=()=>{const {L}=dvDados(),dic=D.devol.dic,[ini,fim]=dvPeriodo();
+  $("#dvCsv")&&($("#dvCsv").onclick=()=>{const {L}=dvDados(),dic=DVD().dic,[ini,fim]=dvPeriodo();
     const rows=[["Data","Loja","Regional","Vendedor","Produto","Categoria","Subcategoria","Marca","Qtd","Valor","Pedido","Venda em","Dias desde a venda","Situação","Pedido inteiro ou parte","Entrega/saída"]].concat(L.map(l=>[l[0].split("-").reverse().join("/"),nomeLoja(l[1]),regLoja(l[1]),dic.v[l[2]],dic.p[l[3]],dic.g[l[4]],dic.sg[l[5]],dic.mc[l[6]],l[8],String(l[9]).replace(".",","),l[10],l[14]?l[14].split("-").reverse().join("/"):"",l[11]>=0?l[11]:"",DV_CLASSE[l[12]][0],l[13]?"parte":"inteiro",dic.ls[l[7]]]));
     const csv="﻿"+rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";")).join("\r\n");
     const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`devolucoes-${ini}-a-${fim}${S.dr?"-"+S.dr:""}.csv`;a.click()});
@@ -1070,7 +1077,7 @@ function render(){
 }
 
 // versão nova do painel publicada? recarrega sozinho (o navegador guarda a página antiga em cache por alguns minutos)
-const VERSAO="2026-12-03a";
+const VERSAO="2026-12-03b";
 async function confereVersao(){try{const h=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=h.match(/const VERSAO="([^"]+)"/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}}
 setInterval(confereVersao,3*60*1000);setTimeout(confereVersao,5000);
 carrega();setInterval(carrega,20*1000); // sem dado novo o GitHub responde 304 (não conta no limite)setInterval(()=>D&&cabecalho(),60*1000);
