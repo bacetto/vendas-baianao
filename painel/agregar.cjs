@@ -112,10 +112,8 @@ function agregarPainel(raw) {
       };
     })() : null,
     diario: { atual: porDia(raw.dados.atual, raw.diasMesAtual), anterior: porDia(raw.dados.anterior, raw.diasMesAnterior) },
-    leads: {
-      hoje: raw.leads.hoje ? { ...raw.leads.hoje.cards, porLoja: (raw.leads.hoje.resumoPorLoja || []).map((l) => ({ nome: limpa(l.nome), num: Number(l.extra) || 0, regional: l.regional, contatos: l.contatos, convertidos: l.convertidos, valor: l.valor, taxa: l.taxaConversao })) } : null,
-      mes: raw.leads.mes ? { ...raw.leads.mes.cards, porLoja: (raw.leads.mes.resumoPorLoja || []).map((l) => ({ nome: limpa(l.nome), num: Number(l.extra) || 0, regional: l.regional, contatos: l.contatos, convertidos: l.convertidos, valor: l.valor, taxa: l.taxaConversao })) } : null,
-    },
+    // 03/12: leads de hoje, ontem, mês (até hoje), mês até ontem e mês passado
+    leads: Object.fromEntries(["hoje", "ontem", "mes", "mesAteOntem", "mesAnt"].map((k) => [k, raw.leads?.[k] ? { ...raw.leads[k].cards, porLoja: (raw.leads[k].resumoPorLoja || []).map((l) => ({ nome: limpa(l.nome), num: Number(l.extra) || 0, regional: l.regional, contatos: l.contatos, convertidos: l.convertidos, valor: l.valor, taxa: l.taxaConversao })) } : null])),
   };
   // meta acumulada dia a dia (linha da meta no gráfico)
   const metaG = (m) => (typeof m === "number" ? m : m?.g || 0);

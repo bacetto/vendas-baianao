@@ -83,7 +83,7 @@ jobs:
           }
           while :; do
             T0=$(date +%s); h=$(hora); HOJE=$(TZ=America/Bahia date +%F)
-            tem_base() { node -e 'const r=require("./saida/raw.json");process.exit(r?.versao===2&&r?.periodos?.hoje?.inicio?.startsWith(process.argv[1])?0:1)' "$HOJE" 2>/dev/null; }
+            tem_base() { node -e 'const r=require("./saida/raw.json");process.exit(r?.versao===3&&r?.periodos?.hoje?.inicio?.startsWith(process.argv[1])?0:1)' "$HOJE" 2>/dev/null; }
             ciclo() {   # $1 = modo (0 completa · 1 leve · 2 leve+ontem); $2 = tempo máximo
               rm -f saida/dados.json
               LEVE=$1 timeout $2 node painel/coletar.js && [ -s saida/dados.json ] && publicar && {

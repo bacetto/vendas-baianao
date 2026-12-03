@@ -103,7 +103,7 @@ try {
   try { base = JSON.parse(fs.readFileSync(RAW, "utf8")); } catch (e) {}
   // LEVE=1: só hoje · LEVE=2: só hoje + reconferência de ONTEM · LEVE=0 (ou sem base de hoje): leitura completa
   // 03/12: base sem o campo novo (cliente embaralhado / local de saída) → uma leitura completa pra montar a aba Devoluções
-  const leve = (process.env.LEVE === "1" || process.env.LEVE === "2") && base && base.periodos?.hoje?.inicio === P.hoje.inicio && base.versao === 2;
+  const leve = (process.env.LEVE === "1" || process.env.LEVE === "2") && base && base.periodos?.hoje?.inicio === P.hoje.inicio && base.versao === 3;
   let raw;
   if (leve) {
     const l = await page.evaluate(coletarRawLeve, P);
@@ -116,13 +116,15 @@ try {
       const o = await page.evaluate(coletarRawOntem, P);
       if (o.resumoOntem) raw.resumo.ontem = o.resumoOntem;
       if (o.resumoMesAteOntem) raw.resumo.mesAteOntem = o.resumoMesAteOntem;
+      if (o.leadsOntem) raw.leads.ontem = o.leadsOntem;
+      if (o.leadsMesAteOntem) raw.leads.mesAteOntem = o.leadsMesAteOntem;
       const arr = P.ontem.inicio.slice(0, 7) === P.hoje.inicio.slice(0, 7) ? "atual" : "anterior";
       raw.dados[arr] = raw.dados[arr].filter((x) => !String(x.data).startsWith(P.ontem.inicio)).concat(o.linhasOntem);
       console.log(`✅ ontem reconferido (${o.linhasOntem.length} linhas)`);
     }
   } else {
     raw = await page.evaluate(coletarRawPainel, P);
-    raw.versao = 2;
+    raw.versao = 3;
     if (Array.isArray(raw.metasDia) && !raw.metasDia.includes(null)) fs.writeFileSync(CACHE, JSON.stringify({ dia: P.hoje.inicio, metas: raw.metasDia }));
   }
   fs.writeFileSync(RAW, JSON.stringify(raw));

@@ -22,6 +22,9 @@ async function coletarRawPainel(P) {
   const dAt = await dados(P.mes.inicio, P.mes.fim);
   const dAn = await dados(P.mesAnt.inicio, P.mesAnt.fim);
   const [lH, lM] = await Promise.all([leads(P.hoje.inicio, P.hoje.fim), leads(P.mes.inicio, P.mes.fim)]);
+  // 03/12: leads também de ontem, do mês até ontem e do mês passado (abas Ontem / Mês até ontem / mês passado)
+  const mAO = P.mesAteOntem || P.mes;
+  const [lO, lAO, lA] = await Promise.all([leads(P.ontem.inicio, P.ontem.fim), leads(mAO.inicio, mAO.fim), leads(P.mesAnt.inicio, P.mesAnt.fim)]);
   // mês cheio (meta do mês inteiro) e mês passado até o mesmo dia
   const [rC, rAH] = await Promise.all([resumo(P.mesCheio), resumo(P.mesAntAteHoje)]);
   // meta de cada dia do mês (pra linha da meta no gráfico) — vem em cache quando já foi lida hoje
@@ -49,7 +52,7 @@ async function coletarRawPainel(P) {
     resumo: { hoje: rH, ontem: rO, mes: rM, mesAnt: rA, mesAteOntem: rAO, mesAntParcial: rAP, mesCheio: rC, mesAntAteHoje: rAH },
     metasDia,
     dados: { atual: enxuga(dAt), anterior: enxuga(dAn) },
-    leads: { hoje: lH, mes: lM },
+    leads: { hoje: lH, mes: lM, ontem: lO, mesAteOntem: lAO, mesAnt: lA },
   };
 }
 // Leitura LEVE (a cada ~2 min): só o que muda durante o dia (resumo de hoje e do mês, linhas de hoje, leads de hoje)
@@ -92,6 +95,8 @@ async function coletarRawOntem(P) {
   const hc = (c) => { c = String(c || "").replace(/\D/g, ""); if (!c) return ""; const t = (P.sal || "") + c; let a = 0x811c9dc5, b = 0x9747b28c;
     for (let i = 0; i < t.length; i++) { const x = t.charCodeAt(i); a = Math.imul(a ^ x, 16777619); b = Math.imul(b ^ x, 0x5bd1e995); b ^= b >>> 13; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
   const enxuga = (ls) => ls.map((l) => ({ grupo: l.grupo, subgrupo: l.subgrupo, produto: l.produto, loja: l.loja, data: l.data, vendedor: l.vendedor, pedido: l.pedido, tipo: l.tipo, marca: l.marca, quantidade: l.quantidade, valorTotal: l.valorTotal, localSaida: l.localSaida, cli: hc(l.cpfCliente) }));
-  return { resumoOntem: rO, resumoMesAteOntem: rAO, linhasOntem: enxuga(linhas) };
+  const lq = (x) => x ? get(`/vendas-leads?${q({ dataInicio: x.inicio, dataFim: x.fim, janelaDias: 15 })}`).catch(() => null) : null;
+  const [leadsOntem, leadsMesAteOntem] = await Promise.all([lq(P.ontem), lq(P.mesAteOntem)]);
+  return { resumoOntem: rO, resumoMesAteOntem: rAO, linhasOntem: enxuga(linhas), leadsOntem, leadsMesAteOntem };
 }
 if (typeof module !== "undefined") module.exports = { coletarRawPainel, coletarRawLeve, coletarRawOntem };
