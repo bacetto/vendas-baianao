@@ -386,10 +386,11 @@ function tokensSemCor(nome){
   const s=String(nome).toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
   const tk=s.split(/[\s/\-]+/).filter(Boolean),trunc=String(nome).length>=29,out=[];   // o portal corta o nome em 30 caracteres
   tk.forEach((t,i)=>{const ult=i===tk.length-1,antCor=i>0&&(CORSET.has(tk[i-1])||corParcial(tk[i-1]));
-    if(CORSET.has(t))return; if(ult&&trunc&&(corParcial(t)||(t.length===1&&antCor)))return; out.push(t)});
+    // 03/12: no nome cortado, letra solta no fim é a inicial da cor (ex.: "MAGNUS 2MOD C" / "2MOD T")
+    if(CORSET.has(t))return; if(ult&&trunc&&(corParcial(t)||t.length===1))return; out.push(t)});
   return out;
 }
-const semCor=n=>tokensSemCor(n).join(" ").replace(/\b(\d+)\s*(PORTAS|PORTA|PTS|PT|P)\b/g,"$1P").replace(/\b(\d+)\s*(GAVETAS|GAVETA|GVTS|GVT|G)\b/g,"$1G");
+const semCor=n=>tokensSemCor(n).join(" ").replace(/\b(\d+)\s*(PORTAS|PORTA|PTS|PT|P)\b/g,"$1P").replace(/\b(\d+)\s*(MODULOS|MODULO|MODS|MOD|MOB)\b/g,"$1MOD").replace(/\b(\d+)\s*(GAVETAS|GAVETA|GVTS|GVT|G)\b/g,"$1G");
 const nomeSemCor=n=>tokensSemCor(n).join(" ").replace(/\s+/g," ").trim();
 // chave do produto: palavras sem cor, em qualquer ordem, sem a marca (o portal às vezes põe a marca no nome, às vezes não)
 const chaveProd=(n,marca)=>{
