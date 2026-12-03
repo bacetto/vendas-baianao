@@ -24,6 +24,17 @@ for (const url of [`${BASE}/portal/colaborador`, `${BASE}/portal/colaborador/bi/
   for (const h of await page.$$eval("a[href]", (as) => as.map((a) => a.getAttribute("href")))) if (h?.startsWith("/portal")) links.add(h);
 }
 console.log("LINKS:", JSON.stringify([...links].sort()));
+// rotas do Next (todas as páginas do portal) + rotas de API citadas no código
+const info = await page.evaluate(async () => {
+  const bm = self.__BUILD_MANIFEST || {}, rotas = Object.keys(bm).filter((k) => k.startsWith("/"));
+  const srcs = new Set(performance.getEntriesByType("resource").map((e) => e.name).filter((u) => /\/_next\/static\/.*\.js/.test(u)));
+  for (const k of rotas) for (const f of bm[k] || []) srcs.add(location.origin + "/_next/" + f);
+  const api = new Set();
+  for (const u of srcs) { try { const t = await (await fetch(u)).text(); for (const m of t.matchAll(/["'`](\/[a-z][a-z0-9\-_/]{2,70})["'`?]/gi)) if (/estoq|mostru|saldo|vitrin|exposi|deposit|produto/i.test(m[1])) api.add(m[1]); } catch (e) {} }
+  return { rotas: rotas.filter((r) => /estoq|mostru|produt|saldo|vitrin|exposi|bi\//i.test(r)), nRotas: rotas.length, api: [...api].sort() };
+});
+console.log("ROTAS:", JSON.stringify(info));
+for (const r of info.rotas) links.add(r);
 // 2) visita as páginas que podem ter estoque/mostruário/produto
 for (const h of [...links].filter((h) => /estoq|mostru|produt|vitrin|exposi|saldo|compra|ruptur/i.test(h)).slice(0, 12)) {
   xhr.clear(); await page.goto(BASE + h, { waitUntil: "networkidle" }).catch(() => {}); await page.waitForTimeout(4000);
