@@ -21,7 +21,12 @@ const P = periodosPainel();
 P.sal = crypto.createHash("sha256").update("cliente|" + (process.env.SENHA || "")).digest("hex").slice(0, 16);
 const raw = await page.evaluate(coletarRawPainel, P);
 const o = agregarPainel(raw);
+// conferência (só contagens, vai DENTRO do arquivo criptografado; nada no registro público)
+const diag = (() => { const todas = [...raw.dados.anterior, ...raw.dados.atual], dv = todas.filter((l) => l.tipo === "DEVOLUCAO");
+  const porCli = {}; for (const l of todas) if (l.cli) porCli[l.cli] = (porCli[l.cli] || 0) + 1;
+  return { semCli: dv.filter((l) => !l.cli).length, linhasDev: dv.length, topRepeticoes: Object.values(porCli).sort((a, b) => b - a).slice(0, 8),
+    vendasSemCli: todas.filter((l) => l.tipo !== "DEVOLUCAO" && !l.cli).length, vendas: todas.length - dv.length }; })();
 fs.mkdirSync("saida", { recursive: true });
-fs.writeFileSync("saida/devol.json", JSON.stringify({ geradoEm: o.geradoEm, devol: o.devol, lojas: o.lojas }));
-console.log(`✅ devoluções: ${o.devol.L.length} linhas · ${Object.keys(o.devol.B).length} dias · refeitos ${o.devol.L.filter((l) => l[12] === "R").length}`);
+fs.writeFileSync("saida/devol.json", JSON.stringify({ geradoEm: o.geradoEm, devol: o.devol, lojas: o.lojas, diag }));
+console.log(`✅ devoluções: ${o.devol.L.length} linhas · ${Object.keys(o.devol.B).length} dias`);
 await browser.close();
