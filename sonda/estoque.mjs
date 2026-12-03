@@ -39,10 +39,11 @@ const info = await page.evaluate(async () => {
 console.log("ROTAS:", JSON.stringify(info));
 for (const r of info.rotas) links.add(r);
 // 2) visita as páginas que podem ter estoque/mostruário/produto
-for (const h of [...links].filter((h) => /estoq|mostru|produt|vitrin|exposi|saldo|compra|ruptur/i.test(h)).slice(0, 12)) {
+for (const h of ["/portal/colaborador/bi/estoque/estoque-lojas", "/portal/colaborador/processos/compras/sugestao-compras", "/portal/colaborador/bi/estoque/movimentacao-produto", "/portal/colaborador/bi/estoque/analise-reserva"]) {
   xhr.clear(); await page.goto(BASE + h, { waitUntil: "networkidle" }).catch(() => {}); await page.waitForTimeout(4000);
   const tit = await page.$$eval("h1,h2,h3", (x) => x.map((e) => e.textContent.trim()).slice(0, 6)).catch(() => []);
+  const txt = (await page.innerText("main").catch(() => "")).replace(/\d[\d.,]*/g, "#").replace(/\s+/g, " ").slice(0, 900);
   const ths = await page.$$eval("th, label", (x) => [...new Set(x.map((e) => e.textContent.trim()))].slice(0, 30)).catch(() => []);
-  console.log("PAGINA", h, JSON.stringify({ tit, ths, xhr: Object.fromEntries(xhr) }));
+  console.log("PAGINA", h, JSON.stringify({ tit, ths, txt, xhr: Object.fromEntries(xhr) }));
 }
 await browser.close();
