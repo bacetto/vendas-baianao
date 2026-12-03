@@ -112,14 +112,14 @@ jobs:
               N=$((N+1))
               # durante o dia: só a leitura LEVE (1 min). Às 10h, 14h e 18h: leve + reconferência de ONTEM (cancelamentos).
               # Sem base de hoje (madrugada falhou): completa — se ela falhar, a próxima tentativa é de novo completa só no ciclo seguinte.
-              MODO=1; TO=180
+              MODO=1; TO=240
               if ! tem_base; then MODO=0; TO=600
               elif { [ "$h" = 10 ] || [ "$h" = 14 ] || [ "$h" = 18 ]; } && [ ! -f "/tmp/ontem-$HOJE-$h" ]; then MODO=2; TO=300; fi
               for t in 1 2 3; do
                 if ciclo $MODO $TO; then [ "$MODO" = 2 ] && touch "/tmp/ontem-$HOJE-$h"; break; fi
                 echo "tentativa $t falhou"; sleep 10
                 # reconferência de ontem falhou: o painel não espera por ela (volta pra leve; tenta ontem de novo no próximo ciclo)
-                [ "$MODO" = 2 ] && { MODO=1; TO=180; }
+                [ "$MODO" = 2 ] && { MODO=1; TO=240; }
               done
             fi
             if [ $(( $(date +%s) - INICIO )) -gt 19500 ]; then
