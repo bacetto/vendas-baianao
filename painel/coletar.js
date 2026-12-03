@@ -92,6 +92,8 @@ try {
   await page.waitForFunction(() => !!self.webpackChunk_N_E, null, { timeout: 90000 });
   await page.getByText(/^Total Geral$/i).first().waitFor({ timeout: 30000 }).catch(() => {});
   const P = periodosPainel();
+  // 03/12: chave secreta pra embaralhar o cliente (aba Devoluções: "pedido refeito pelo mesmo cliente")
+  P.sal = (await import("node:crypto")).createHash("sha256").update("cliente|" + (process.env.SENHA || "")).digest("hex").slice(0, 16);
   // meta de cada dia: lê do portal uma vez por dia e guarda
   const CACHE = "saida/metas-dia-v2.json";
   try { const c = JSON.parse(fs.readFileSync(CACHE, "utf8")); if (c.dia === P.hoje.inicio && !c.metas.includes(null)) P.metasDia = c.metas; } catch (e) {}
@@ -100,7 +102,8 @@ try {
   let base = null;
   try { base = JSON.parse(fs.readFileSync(RAW, "utf8")); } catch (e) {}
   // LEVE=1: só hoje · LEVE=2: só hoje + reconferência de ONTEM · LEVE=0 (ou sem base de hoje): leitura completa
-  const leve = (process.env.LEVE === "1" || process.env.LEVE === "2") && base && base.periodos?.hoje?.inicio === P.hoje.inicio;
+  // 03/12: base sem o campo novo (cliente embaralhado / local de saída) → uma leitura completa pra montar a aba Devoluções
+  const leve = (process.env.LEVE === "1" || process.env.LEVE === "2") && base && base.periodos?.hoje?.inicio === P.hoje.inicio && base.versao === 2;
   let raw;
   if (leve) {
     const l = await page.evaluate(coletarRawLeve, P);
@@ -119,6 +122,7 @@ try {
     }
   } else {
     raw = await page.evaluate(coletarRawPainel, P);
+    raw.versao = 2;
     if (Array.isArray(raw.metasDia) && !raw.metasDia.includes(null)) fs.writeFileSync(CACHE, JSON.stringify({ dia: P.hoje.inicio, metas: raw.metasDia }));
   }
   fs.writeFileSync(RAW, JSON.stringify(raw));

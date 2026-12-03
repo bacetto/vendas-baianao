@@ -71,6 +71,14 @@ svg text{font:11px system-ui,sans-serif;fill:var(--mut)}
 .iam{font-size:20px;font-weight:800;margin-top:8px;letter-spacing:-.3px}.iagrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px}
 .ialst{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}.ialst ul{margin:6px 0 0;padding-left:18px}.ialst li{margin:4px 0}
 .ialst.ok{border-top:3px solid var(--ok)}.ialst.at{border-top:3px solid var(--warn)}.ialst.ac{border-top:3px solid var(--navy)}
+.dvf{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px;padding:12px 14px}.dvf select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card)}
+.dvq{display:flex;flex-direction:column;gap:10px;margin-top:12px}.dvql{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr 86px;gap:12px;align-items:center;font-size:13px}.dvql i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.dvqb{height:12px;background:var(--soft);border-radius:9px;overflow:hidden}.dvqb i{display:block;height:100%;border-radius:9px;margin:0!important;width:auto}.dvql .n{text-align:right}
+.dvst{display:inline-flex;width:90px;height:9px;border-radius:5px;overflow:hidden;background:var(--soft);vertical-align:middle}.dvst i{display:block;height:100%}
+.dvat{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:7px;font-size:13.5px;line-height:1.45}
+.dvtag{color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:9px;white-space:nowrap}.dvlk{cursor:pointer;color:var(--navy);text-decoration:underline dotted}
+.dvcsv{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:7px 12px;font:inherit;font-weight:600;color:var(--navy);cursor:pointer}
+table.dvlist td,table.dvlist th{white-space:nowrap}
 @media(max-width:900px){.iagrid{grid-template-columns:1fr}}
 #chatBtn{position:fixed;right:22px;bottom:22px;z-index:20;border:0;border-radius:30px;padding:13px 20px;font:inherit;font-weight:800;color:#fff;background:linear-gradient(135deg,#14246b,#4f46e5);box-shadow:0 8px 24px #14246b55;cursor:pointer}
 #chat{position:fixed;right:22px;bottom:84px;width:min(440px,calc(100vw - 30px));height:min(640px,calc(100vh - 120px));z-index:21;display:none;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px #12172b40;overflow:hidden}
@@ -407,7 +415,7 @@ function renderUni(){
 }
 /* v2 */
 // ===== Painel v2: Visão geral (projeção, alertas, resumo), ZepSystem e Rede total =====
-const SECS=[["geral","Visão geral"],["regs","Regionais"],["uni","Universo Baianão"],["zep","BaianãoEletro"],["rede","Rede total"]];
+const SECS=[["geral","Visão geral"],["regs","Regionais"],["uni","Universo Baianão"],["zep","BaianãoEletro"],["rede","Rede total"],["dev","Devoluções"]];
 if(!SECS.some(s=>s[0]===S.sec))S.sec="geral";
 try{S.reg2=localStorage.getItem("painel-reg2")||"R1"}catch(e){S.reg2="R1"}
 const salva2=()=>{try{localStorage.setItem("painel-baianao",JSON.stringify({per:S.per,aba:S.aba,sec:S.sec}))}catch(e){}};
@@ -941,6 +949,110 @@ async function iaRegional(){
   reRender();
 }
 
+// ===== 03/12 (Gabriel): aba Devoluções — de onde vêm, quando acontecem e onde atuar =====
+const DV_CLASSE={R:["Pedido refeito","o mesmo cliente fez outro pedido em até 3 dias (troca de produto, nota ou condição) — a venda não foi perdida","#6b7cff"],
+  "0":["Mesmo dia da venda","cancelado no dia em que vendeu (erro no pedido, desistência na hora)","#f59e0b"],
+  "7":["1 a 7 dias depois","antes ou logo após a entrega (desistência, atraso, avaria)","#ef4444"],
+  "30":["8 a 30 dias depois","depois de entregue (defeito, montagem, insatisfação)","#b91c1c"],
+  M:["Mais de 30 dias","troca/garantia tardia","#7f1d1d"],N:["Venda mais antiga","a venda foi antes do mês passado (fora do período lido)","#9aa1b5"]};
+const DV_ORDEM=["R","0","7","30","M","N"];
+S.dp??="mes";S.dr??="";S.dl??="";S.dq??="";S.dv??="loja";
+function dvPeriodo(){
+  const P=D.periodos,h=P.hoje.inicio,menos=n=>new Date(Date.parse(h+"T12:00:00Z")-n*864e5).toISOString().slice(0,10);
+  return {hoje:[h,h,"Hoje"],ontem:[P.ontem.inicio,P.ontem.inicio,"Ontem"],"7d":[menos(6),h,"Últimos 7 dias"],mes:[h.slice(0,8)+"01",h,P.mes.label||"Este mês"],mesAnt:[P.mesAnt.inicio,P.mesAnt.fim,P.mesAnt.label]}[S.dp]||[h.slice(0,8)+"01",h,"Este mês"];
+}
+function dvDados(){
+  const X=D.devol,[ini,fim]=dvPeriodo(),okLj=c=>(!S.dr||regLoja(c)===S.dr)&&(!S.dl||c===S.dl);
+  const L=X.L.filter(l=>l[0]>=ini&&l[0]<=fim&&okLj(l[1]));
+  let bruto=0;const bL={},bG={},bV={},bP={},bSG={},dias=[];
+  for(const [d,b] of Object.entries(X.B)){if(d<ini||d>fim)continue;let bd=0;
+    for(const [c,v] of Object.entries(b.l))if(okLj(c)){bruto+=v;bd+=v;bL[c]=(bL[c]||0)+v}
+    for(const [c,o] of Object.entries(b.g))if(okLj(c))for(const [g,v] of Object.entries(o))bG[g]=(bG[g]||0)+v;
+    for(const [k,v] of Object.entries(b.v))bV[k]=(bV[k]||0)+v;for(const [k,[q,v]] of Object.entries(b.p)){const y=(bP[k]||=[0,0]);y[0]+=q;y[1]+=v}
+    for(const [k,v] of Object.entries(b.sg))bSG[k]=(bSG[k]||0)+v;dias.push([d,bd])}
+  return {X,L,bruto,bL,bG,bV,bP,bSG,dias:dias.sort((a,b)=>a[0]<b[0]?-1:1),rede:!S.dr&&!S.dl};
+}
+const dvAgrupa=(L,kf)=>{const m=new Map();for(const l of L){const k=kf(l);let x=m.get(k);if(!x){x={k,v:0,q:0,n:0,R:0,ped:new Set(),c:{}};m.set(k,x)}x.v+=l[9];x.q+=l[8];x.n++;x.ped.add(l[1]+"|"+l[10]);if(l[12]==="R")x.R+=l[9];x.c[l[12]]=(x.c[l[12]]||0)+l[9]}return [...m.values()].sort((a,b)=>b.v-a.v)};
+function dvCor(p,ref){return !ref?"var(--ink)":p>ref*1.3?"var(--bad)":p>ref*1.05?"var(--warn)":"var(--ok)"}
+function dvBarraClasse(c){const t=DV_ORDEM.reduce((s,k)=>s+(c[k]||0),0)||1;return `<span class="dvst">${DV_ORDEM.filter(k=>c[k]).map(k=>`<i style="width:${c[k]/t*100}%;background:${DV_CLASSE[k][2]}" title="${DV_CLASSE[k][0]}: ${mil(c[k])}"></i>`).join("")}</span>`}
+function secDev(){
+  const X=D.devol;if(!X)return `<div class="card">A aba Devoluções aparece depois da próxima leitura completa do portal (alguns minutos).</div>`;
+  const R=dvDados(),{L,bruto}=R,[ini,fim,lab]=dvPeriodo(),tot=L.reduce((s,l)=>s+l[9],0),ref=bruto?tot/bruto:0;
+  const cls={};for(const l of L)cls[l[12]]=(cls[l[12]]||0)+l[9];const refeito=cls.R||0,perda=tot-refeito;
+  const peds=new Set(L.map(l=>l[1]+"|"+l[10])),pedInt=new Set(L.filter(l=>!l[13]).map(l=>l[1]+"|"+l[10])).size,itens=L.reduce((s,l)=>s+l[8],0);
+  const dic=X.dic,nomeV=i=>dic.v[i].replace(/^\d+\s*-\s*/,""),nomeP=i=>dic.p[i].replace(/^\d+\s*-\s*/,""),codP=i=>(dic.p[i].match(/^(\d+)/)||[])[1]||"";
+  const lojasF=[...new Set(X.L.map(l=>l[1]))].filter(c=>!S.dr||regLoja(c)===S.dr).sort((a,b)=>(D.lojas[a]?.num||0)-(D.lojas[b]?.num||0));
+  const per=`<div class="tabs" id="dvP" style="flex-wrap:wrap">${[["hoje","Hoje"],["ontem","Ontem"],["7d","Últimos 7 dias"],["mes",D.periodos.mes.label||"Este mês"],["mesAnt",D.periodos.mesAnt.label]].map(([k,t])=>`<button data-k="${k}" class="${S.dp===k?"on":""}" style="text-transform:none">${t}</button>`).join("")}</div>`;
+  const regs=`<div class="tabs" id="dvR">${[["","Rede toda"],["R1","R1"],["R2","R2"],["R3","R3"],["R4","R4"]].map(([k,t])=>`<button data-k="${k}" class="${S.dr===k?"on":""}" style="text-transform:none">${t}</button>`).join("")}</div>`;
+  const filtros=`<div class="card dvf">${per}${regs}<select id="dvL"><option value="">Todas as lojas${S.dr?" do "+S.dr:""}</option>${lojasF.map(c=>`<option value="${c}" ${S.dl===c?"selected":""}>${esc(nomeLoja(c))}</option>`).join("")}</select></div>`;
+  if(!L.length)return filtros+`<div class="card sec">Nenhuma devolução em ${esc(lab)}${S.dr?" no "+S.dr:""}${S.dl?" em "+esc(nomeLoja(S.dl)):""}. 🎉</div>`;
+  // ---- KPIs
+  const kpis=`<div class="grid g4">
+    ${kpi(`Devolvido · ${esc(lab)}`,`<span style="color:var(--bad)">${mil(tot)}</span>`,`<b style="color:var(--bad)">${pct(ref)}</b> da venda bruta (${mil(bruto)})`)}
+    ${kpi("Devoluções",`${num(peds.size)} pedidos`,`${num(itens)} itens · ${num(pedInt)} pedido${pedInt===1?"":"s"} inteiro${pedInt===1?"":"s"} e ${num(peds.size-pedInt)} só em parte`)}
+    ${kpi("Pedido refeito (não é venda perdida)",mil(refeito),`${pct(tot?refeito/tot:0,0)} do devolvido · o cliente fez outro pedido em até 3 dias`)}
+    ${kpi("Perda real",`<span style="color:var(--bad)">${mil(perda)}</span>`,`${pct(bruto?perda/bruto:0)} da venda bruta · devolvido menos os refeitos`)}</div>`;
+  // ---- quando acontece
+  const qd=`<div class="card"><b>Quando a devolução acontece</b> <span class="sub">(conta a partir da data da venda do mesmo pedido)</span>
+    <div class="dvq">${DV_ORDEM.filter(k=>cls[k]).map(k=>`<div class="dvql"><span><i style="background:${DV_CLASSE[k][2]}"></i><b>${DV_CLASSE[k][0]}</b><br><span class="sub">${DV_CLASSE[k][1]}</span></span><span class="dvqb"><i style="width:${cls[k]/tot*100}%;background:${DV_CLASSE[k][2]}"></i></span><span class="n"><b>${mil(cls[k])}</b><br><span class="sub">${pct(cls[k]/tot,0)}</span></span></div>`).join("")}</div>
+    ${X.completo?"":`<div class="nota">"Pedido refeito" começa a ser identificado a partir da próxima leitura completa do portal.</div>`}</div>`;
+  // ---- por dia
+  const dl=R.dias.map(([d,b])=>{const v=L.filter(l=>l[0]===d).reduce((s,l)=>s+l[9],0);return {d,v,p:b?v/b:0}});
+  const pd=dl.length>1?`<div class="card"><b>Devolução por dia</b> <span class="sub">(barra = R$ devolvido · passe o mouse pra ver o % da venda do dia)</span>${(()=>{const W=Math.max(700,dl.length*30),H=150,mx=Math.max(1,...dl.map(x=>x.v)),bw=W/dl.length,lw=Math.min(bw*.72,34);
+    return `<svg viewBox="0 0 ${W} ${H+30}" style="width:100%;height:auto;max-height:${H+40}px" preserveAspectRatio="xMidYMid meet">`+dl.map((x,i)=>{const h=x.v/mx*(H-16);return `<rect x="${i*bw+(bw-lw)/2}" y="${H-h}" width="${lw}" height="${h}" rx="3" fill="${x.p>ref*1.3?"var(--bad)":"#f2994a"}"><title>${x.d.split("-").reverse().join("/")}: ${brl(x.v)} · ${pct(x.p)} da venda do dia</title></rect><text x="${i*bw+bw/2}" y="${H+13}" text-anchor="middle">${+x.d.slice(8)}</text><text x="${i*bw+bw/2}" y="${H+26}" text-anchor="middle" style="font-size:9px;fill:${x.p>ref*1.3?"var(--bad)":"var(--mut)"}">${x.p?Math.round(x.p*100)+"%":""}</text>`}).join("")+`</svg>`})()}<div class="nota">Em vermelho: dias com devolução bem acima da média do período (${pct(ref)}).</div></div>`:"";
+  // ---- onde atuar
+  const top=[];
+  const lj=dvAgrupa(L,l=>l[1]).map(x=>({...x,b:R.bL[x.k]||0,p:(R.bL[x.k]||0)?x.v/R.bL[x.k]:0}));
+  if(!S.dl){const piores=lj.filter(x=>x.b>Math.max(5000,bruto/lj.length*.3)&&x.p>ref*1.3).sort((a,b)=>b.p-a.p).slice(0,4);
+    if(piores.length)top.push(`<b>Lojas com devolução bem acima da média (${pct(ref)}):</b> ${piores.map(x=>`${esc(nomeLoja(x.k))} <b style="color:var(--bad)">${pct(x.p)}</b> (${mil(x.v)})`).join(" · ")}`)}
+  const vd=dvAgrupa(L,l=>l[2]).map(x=>({...x,b:R.bV[x.k]||0}));const vTop=vd.slice(0,3);
+  top.push(`<b>Vendedores com mais devolução:</b> ${vTop.map(x=>`${esc(nomeV(x.k))} ${mil(x.v)}${x.b?` (${pct(x.v/x.b,0)} do que vendeu)`:""}`).join(" · ")}`);
+  const pr=dvAgrupa(L,l=>l[3]).sort((a,b)=>b.q-a.q||b.v-a.v);if(pr[0])top.push(`<b>Produto mais devolvido:</b> ${esc(nomeP(pr[0].k))} — ${num(pr[0].q)} un (${mil(pr[0].v)})`);
+  const gg=dvAgrupa(L,l=>l[4]).map(x=>({...x,p:R.bG[x.k]?x.v/R.bG[x.k]:0})).sort((a,b)=>b.p-a.p);if(gg[0])top.push(`<b>Categoria com maior % de devolução:</b> ${esc(dic.g[gg[0].k])} ${pct(gg[0].p)} (${mil(gg[0].v)})`);
+  const cq=(cls["0"]||0);if(cq/tot>.1)top.push(`<b>${pct(cq/tot,0)} do devolvido foi cancelado no mesmo dia da venda</b> — revisar o pedido com o cliente antes de faturar (produto, cor, prazo, forma de pagamento).`);
+  if(refeito/tot>.1)top.push(`<b>${pct(refeito/tot,0)} são pedidos refeitos</b> (troca/correção): não é venda perdida, mas gera retrabalho e mexe no número do dia.`);
+  const ls=dvAgrupa(L,l=>l[7]);if(ls.length>1&&ls[0].v/tot>.4)top.push(`<b>${pct(ls[0].v/tot,0)} das devoluções são de "${esc(dic.ls[ls[0].k])}"</b> — conferir prazo/qualidade dessa forma de entrega.`);
+  const atuar=`<div class="card ia"><div class="iat">🎯 Onde atuar · ${esc(lab)}${S.dr?" · "+S.dr:""}${S.dl?" · "+esc(nomeLoja(S.dl)):""}</div><ul class="dvat">${top.map(t=>`<li>${t}</li>`).join("")}</ul></div>`;
+  // ---- regionais
+  const rg=!S.dr&&!S.dl?(()=>{const m={};for(const l of L){const r=regLoja(l[1]);(m[r]||={v:0,R:0,q:0,ped:new Set()});m[r].v+=l[9];m[r].q+=l[8];m[r].ped.add(l[1]+"|"+l[10]);if(l[12]==="R")m[r].R+=l[9]}
+    const b={};for(const [c,v] of Object.entries(R.bL)){const r=regLoja(c);b[r]=(b[r]||0)+v}
+    const rows=["R1","R2","R3","R4"].filter(r=>m[r]||b[r]).map(r=>({r,...(m[r]||{v:0,R:0,q:0,ped:new Set()}),b:b[r]||0}));
+    return `<div class="card sec"><b>Por regional</b>${tabelaSimples([{t:"Regional",l:1,f:x=>`<a class="dvlk" data-r="${x.r}"><b>${x.r}</b> · ${esc({R1:"UARA",R2:"DIEGO",R3:"ALEXANDRE",R4:"MICHEL"}[x.r]||"")}</a>`},{t:"Venda bruta",f:x=>mil(x.b)},{t:"Devolvido",f:x=>`<b>${mil(x.v)}</b>`},{t:"% da venda",f:x=>`<b style="color:${dvCor(x.b?x.v/x.b:0,ref)}">${pct(x.b?x.v/x.b:0)}</b>`},{t:"Pedidos",f:x=>num(x.ped.size)},{t:"Itens",f:x=>num(x.q)},{t:"Refeitos",f:x=>x.R?mil(x.R):"—"},{t:"Perda real",f:x=>mil(x.v-x.R)}],rows)}</div>`})():"";
+  // ---- sub-abas
+  const ABAS=[["loja","Por loja"],["vend","Por vendedor"],["prod","Por produto"],["cat","Por categoria"],["ent","Por entrega"],["lista","Lista completa"]];
+  const q=S.dq.trim().toUpperCase(),bate=t=>!q||String(t).toUpperCase().includes(q);
+  const pctC=(v,b)=>b>=1000?`<b style="color:${dvCor(v/b,ref)}">${pct(v/b)}</b>`:"—";
+  let corpo="";
+  if(S.dv==="loja")corpo=tabelaSimples([{t:"#",f:(x,i)=>i+1},{t:"Loja",l:1,n:1,f:x=>`<a class="dvlk" data-l="${x.k}">${esc(nomeLoja(x.k))}</a>`},{t:"Regional",f:x=>esc(regLoja(x.k))},{t:"Venda bruta",f:x=>mil(x.b)},{t:"Devolvido",f:x=>`<b>${mil(x.v)}</b>`},{t:"% da venda",f:x=>pctC(x.v,x.b)},{t:"Pedidos",f:x=>num(x.ped.size)},{t:"Itens",f:x=>num(x.q)},{t:"Quando",f:x=>dvBarraClasse(x.c)},{t:"Perda real",f:x=>mil(x.v-x.R)}],lj.filter(x=>bate(nomeLoja(x.k))),{max:60});
+  else if(S.dv==="vend")corpo=tabelaSimples([{t:"#",f:(x,i)=>i+1},{t:"Vendedor",l:1,n:1,f:x=>esc(nomeV(x.k))},{t:"Loja",l:1,f:x=>esc([...new Set(L.filter(l=>l[2]===x.k).map(l=>nomeLoja(l[1])))].join(", "))},{t:"Vendeu (bruto)",f:x=>x.b?mil(x.b):"—"},{t:"Devolvido",f:x=>`<b>${mil(x.v)}</b>`},{t:"% do que vendeu",f:x=>pctC(x.v,x.b)},{t:"Pedidos",f:x=>num(x.ped.size)},{t:"Itens",f:x=>num(x.q)},{t:"Quando",f:x=>dvBarraClasse(x.c)},{t:"Perda real",f:x=>mil(x.v-x.R)}],vd.filter(x=>bate(dic.v[x.k])),{max:150});
+  else if(S.dv==="prod")corpo=tabelaSimples([{t:"#",f:(x,i)=>i+1},{t:"Produto",l:1,n:1,f:x=>`${esc(nomeP(x.k))} <span class="sub">${codP(x.k)}</span>`},{t:"Categoria",l:1,f:x=>esc(dic.sg[L.find(l=>l[3]===x.k)[5]]||"")},{t:"Marca",l:1,f:x=>esc(dic.mc[L.find(l=>l[3]===x.k)[6]]||"")},{t:"Un. devolvidas",f:x=>`<b>${num(x.q)}</b>`},{t:"Valor",f:x=>mil(x.v)},{t:"Quando",f:x=>dvBarraClasse(x.c)}],pr.filter(x=>bate(dic.p[x.k])),{max:200});
+  else if(S.dv==="cat"){const sg=dvAgrupa(L,l=>l[5]),mc=dvAgrupa(L,l=>l[6]);
+    corpo=`<div class="hero" style="grid-template-columns:1fr 1fr;margin:0">${tabelaSimples([{t:"Categoria",l:1,n:1,f:x=>esc(dic.g[x.k])},{t:"Venda bruta",f:x=>mil(R.bG[x.k]||0)},{t:"Devolvido",f:x=>`<b>${mil(x.v)}</b>`},{t:"% da venda",f:x=>pctC(x.v,R.bG[x.k]||0)},{t:"Itens",f:x=>num(x.q)}],gg.sort((a,b)=>b.v-a.v))}
+      ${tabelaSimples([{t:"Subcategoria",l:1,n:1,f:x=>esc(dic.sg[x.k])},{t:"Devolvido",f:x=>`<b>${mil(x.v)}</b>`},{t:R.rede?"% da venda":"",f:x=>R.rede?pctC(x.v,R.bSG[x.k]||0):""},{t:"Itens",f:x=>num(x.q)},{t:"Quando",f:x=>dvBarraClasse(x.c)}],sg,{max:80})}
+      <div style="grid-column:1/-1">${tabelaSimples([{t:"Marca",l:1,n:1,f:x=>esc(dic.mc[x.k])},{t:"Devolvido",f:x=>`<b>${mil(x.v)}</b>`},{t:"% do devolvido",f:x=>pct(x.v/tot)},{t:"Itens",f:x=>num(x.q)},{t:"Pedidos",f:x=>num(x.ped.size)},{t:"Quando",f:x=>dvBarraClasse(x.c)}],mc,{max:60})}</div></div>`}
+  else if(S.dv==="ent")corpo=tabelaSimples([{t:"Forma de entrega / saída",l:1,n:1,f:x=>esc(dic.ls[x.k])},{t:"Devolvido",f:x=>`<b>${mil(x.v)}</b>`},{t:"% do devolvido",f:x=>pct(x.v/tot)},{t:"Pedidos",f:x=>num(x.ped.size)},{t:"Itens",f:x=>num(x.q)},{t:"Quando",f:x=>dvBarraClasse(x.c)}],ls)+`<div class="nota">"Local de saída" do pedido no portal: mostra se a devolução vem mais de entrega pelo CD ou de retirada.</div>`;
+  else{const ls2=L.filter(l=>bate([nomeLoja(l[1]),dic.v[l[2]],dic.p[l[3]],dic.mc[l[6]],l[10]].join(" ")));
+    corpo=`<div class="tw" style="max-height:65vh"><table class="dvlist"><thead><tr><th class="l">Data</th><th class="l">Loja</th><th class="l">Vendedor</th><th class="l">Produto</th><th class="l">Categoria</th><th>Qtd</th><th>Valor</th><th class="l">Pedido</th><th class="l">Venda em</th><th class="l">Situação</th><th class="l">Entrega</th></tr></thead><tbody>${ls2.slice(0,600).map(l=>`<tr><td class="l">${l[0].slice(8)}/${l[0].slice(5,7)}</td><td class="l nome">${esc(nomeLoja(l[1]))}</td><td class="l">${esc(nomeV(l[2]))}</td><td class="l nome">${esc(nomeP(l[3]))}</td><td class="l">${esc(dic.sg[l[5]])}</td><td>${num(l[8])}</td><td><b>${brl(l[9])}</b></td><td class="l">${esc(l[10])}${l[13]?' <span class="sub">parte</span>':""}</td><td class="l">${l[14]?l[14].slice(8)+"/"+l[14].slice(5,7)+(l[11]>0?` <span class="sub">(${l[11]}d)</span>`:""):"—"}</td><td class="l"><span class="dvtag" style="background:${DV_CLASSE[l[12]][2]}">${DV_CLASSE[l[12]][0]}</span></td><td class="l">${esc(dic.ls[l[7]])}</td></tr>`).join("")}</tbody></table></div>
+    <div class="nota">${num(ls2.length)} devoluções${ls2.length>600?" · mostrando as 600 mais recentes (use a busca ou baixe a planilha)":""} · "parte" = só parte do pedido foi devolvida.</div>`}
+  const abas=`<div class="card sec"><div class="ferr"><div class="tabs" id="dvA" style="flex-wrap:wrap">${ABAS.map(([k,t])=>`<button data-k="${k}" class="${S.dv===k?"on":""}" style="text-transform:none">${t}</button>`).join("")}</div>
+    <input type="search" id="dvQ" placeholder="Buscar loja, vendedor, produto, marca ou pedido…" value="${esc(S.dq)}"><button class="dvcsv" id="dvCsv">Baixar planilha</button></div><div id="dvT">${corpo}</div></div>`;
+  return `${filtros}${kpis}<div class="hero" style="grid-template-columns:1fr 1fr;margin-top:14px">${atuar}${qd}</div>${pd?`<div class="sec">${pd}</div>`:""}${rg}${abas}
+  <div class="nota">Devolução = itens de tipo DEVOLUÇÃO na Análise Dinâmica do portal (inclui cancelamentos). "% da venda" = devolvido ÷ venda bruta do mesmo período. "Quando" conta os dias entre a venda do pedido e a devolução. "Pedido refeito" = o mesmo cliente fez outro pedido de 2 dias antes até 3 dias depois da devolução (o nome/CPF do cliente não fica no painel). Período ${ini.split("-").reverse().join("/")} a ${fim.split("-").reverse().join("/")}.</div>`;
+}
+function ligaDev(){
+  const set=(k,v)=>{S[k]=v;if(k==="dr")S.dl="";render()};
+  $("#dvP")&&($("#dvP").onclick=e=>{const k=e.target.dataset.k;if(k)set("dp",k)});
+  $("#dvR")&&($("#dvR").onclick=e=>{const k=e.target.dataset.k;if(k!=null)set("dr",k)});
+  $("#dvL")&&($("#dvL").onchange=e=>set("dl",e.target.value));
+  $("#dvA")&&($("#dvA").onclick=e=>{const k=e.target.dataset.k;if(k)set("dv",k)});
+  $("#dvQ")&&($("#dvQ").onchange=e=>{S.dq=e.target.value;render();setTimeout(()=>{const i=$("#dvQ");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}})});
+  document.querySelectorAll(".dvlk").forEach(a=>a.onclick=()=>{if(a.dataset.r)set("dr",a.dataset.r);else{S.dl=a.dataset.l;render()}});
+  $("#dvCsv")&&($("#dvCsv").onclick=()=>{const {L}=dvDados(),dic=D.devol.dic,[ini,fim]=dvPeriodo();
+    const rows=[["Data","Loja","Regional","Vendedor","Produto","Categoria","Subcategoria","Marca","Qtd","Valor","Pedido","Venda em","Dias desde a venda","Situação","Pedido inteiro ou parte","Entrega/saída"]].concat(L.map(l=>[l[0].split("-").reverse().join("/"),nomeLoja(l[1]),regLoja(l[1]),dic.v[l[2]],dic.p[l[3]],dic.g[l[4]],dic.sg[l[5]],dic.mc[l[6]],l[8],String(l[9]).replace(".",","),l[10],l[14]?l[14].split("-").reverse().join("/"):"",l[11]>=0?l[11]:"",DV_CLASSE[l[12]][0],l[13]?"parte":"inteiro",dic.ls[l[7]]]));
+    const csv="﻿"+rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";")).join("\r\n");
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`devolucoes-${ini}-a-${fim}${S.dr?"-"+S.dr:""}.csv`;a.click()});
+}
+
 // ---------- roteador ----------
 function render(){
   if(!D)return;prepararMesF();ligaChat();
@@ -948,16 +1060,17 @@ function render(){
   $("#secs").onclick=e=>{const s=e.target.dataset.s;if(s){S.sec=s;if(s!=="uni"&&S.per==="regionais")S.per="mes";salva2();render()}};
   if(S.sec==="uni"){renderUni();$("#tabsP").style.display="";return}
   cabecalho();
-  $("#tabsP").style.display=S.sec==="geral"||S.sec==="regs"?"none":"";
+  $("#tabsP").style.display=S.sec==="geral"||S.sec==="regs"||S.sec==="dev"?"none":"";
   [...$("#tabsP").querySelectorAll("button")].forEach(b=>{if(b.dataset.p==="regionais")b.remove()});
   if(S.per==="regionais")S.per="mes";
   $("#tabsP").onclick=e=>{const p=e.target.dataset.p;if(p){S.per=p;salva2();render()}};
-  $("#app").innerHTML=S.sec==="geral"?secGeral():S.sec==="regs"?secRegs():S.sec==="zep"?secZep():secRede();
+  $("#app").innerHTML=S.sec==="geral"?secGeral():S.sec==="regs"?secRegs():S.sec==="zep"?secZep():S.sec==="dev"?secDev():secRede();
+  if(S.sec==="dev")ligaDev();
   if(S.sec==="regs"){document.querySelectorAll("[data-r2]").forEach(el=>el.onclick=()=>{S.reg2=el.dataset.r2;try{localStorage.setItem("painel-reg2",S.reg2)}catch(e){}render()});$("#btIaReg").onclick=iaRegional;if(!CHAT_URL)$("#btIaReg").style.display="none"}
 }
 
 // versão nova do painel publicada? recarrega sozinho (o navegador guarda a página antiga em cache por alguns minutos)
-const VERSAO="2026-11-24c";
+const VERSAO="2026-12-03a";
 async function confereVersao(){try{const h=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=h.match(/const VERSAO="([^"]+)"/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}}
 setInterval(confereVersao,3*60*1000);setTimeout(confereVersao,5000);
 carrega();setInterval(carrega,20*1000); // sem dado novo o GitHub responde 304 (não conta no limite)setInterval(()=>D&&cabecalho(),60*1000);

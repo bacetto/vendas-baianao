@@ -147,9 +147,50 @@ function agregarPainel(raw) {
       rede: linha(null), regionais: (rm?.regionais || []).map((r) => linha(r.reg)),
     };
   }
+  // 03/12 (Gabriel): aba Devoluções — cada devolução dos 2 meses lidos (sem cliente), com a venda de origem e uma
+  // classificação de "quando/como" ela aconteceu, + a venda bruta de cada dia (por loja/vendedor/produto/categoria) pra calcular o %.
+  {
+    const todas = [...(raw.dados.anterior || []), ...(raw.dados.atual || [])];
+    const dt = (x) => String(x || "").slice(0, 10), ms = (d) => Date.parse(d + "T12:00:00Z"), difDias = (a, b) => Math.round((ms(b) - ms(a)) / 864e5);
+    const dic = { v: [], p: [], g: [], sg: [], mc: [], ls: [] }, ix = {};
+    const id = (k, s) => { s = limpa(s) || "—"; const m = (ix[k] ||= new Map()); if (!m.has(s)) { m.set(s, dic[k].length); dic[k].push(s); } return m.get(s); };
+    const vendaPed = {}, cliVendas = {}, devPed = {};
+    for (const l of todas) {
+      const cod = garanteLoja(numDaLoja(l.loja)), k = `${cod}|${l.pedido}`, d = dt(l.data), v = l.valorTotal || 0;
+      if (l.tipo === "DEVOLUCAO") { devPed[k] = (devPed[k] || 0) - v; continue; }
+      const x = (vendaPed[k] ||= { ini: d, bruto: 0 }); if (d < x.ini) x.ini = d; x.bruto += v;
+      if (l.cli) (cliVendas[l.cli] ||= []).push([d, k]);
+    }
+    const L = [], usaV = new Set(), usaP = new Set();
+    for (const l of todas) {
+      if (l.tipo !== "DEVOLUCAO") continue;
+      const cod = garanteLoja(numDaLoja(l.loja)), k = `${cod}|${l.pedido}`, d = dt(l.data), vp = vendaPed[k];
+      const dias = vp ? Math.max(0, difDias(vp.ini, d)) : -1;
+      // pedido refeito: o mesmo cliente tem OUTRO pedido de venda de 2 dias antes até 3 dias depois (troca de nota/produto/condição)
+      const refeito = !!(l.cli && (cliVendas[l.cli] || []).some(([dv, k2]) => k2 !== k && difDias(d, dv) >= -2 && difDias(d, dv) <= 3));
+      const classe = refeito ? "R" : dias < 0 ? "N" : dias === 0 ? "0" : dias <= 7 ? "7" : dias <= 30 ? "30" : "M";
+      const parcial = vp && devPed[k] < vp.bruto * 0.9 ? 1 : 0;
+      const vi = id("v", l.vendedor), pi = id("p", l.produto); usaV.add(vi); usaP.add(pi);
+      L.push([d, cod, vi, pi, id("g", String(l.grupo || "").replace(/^\d+ - /, "")), id("sg", l.subgrupo), id("mc", l.marca), id("ls", l.localSaida),
+        Math.abs(l.quantidade || 0), r2(-(l.valorTotal || 0)), String(l.pedido ?? ""), dias, classe, parcial, vp ? vp.ini : ""]);
+    }
+    // venda bruta por dia: loja, categoria por loja, subcategoria (rede), vendedor e produto (rede; só quem teve devolução)
+    const B = {};
+    for (const l of todas) {
+      if (l.tipo === "DEVOLUCAO") continue;
+      const d = dt(l.data), cod = garanteLoja(numDaLoja(l.loja)), v = l.valorTotal || 0, b = (B[d] ||= { l: {}, g: {}, sg: {}, v: {}, p: {} });
+      b.l[cod] = r2((b.l[cod] || 0) + v);
+      const gi = id("g", String(l.grupo || "").replace(/^\d+ - /, "")), si = id("sg", l.subgrupo);
+      const gl = (b.g[cod] ||= {}); gl[gi] = r2((gl[gi] || 0) + v); b.sg[si] = r2((b.sg[si] || 0) + v);
+      const vi = ix.v?.get(limpa(l.vendedor) || "—"); if (vi != null && usaV.has(vi)) b.v[vi] = r2((b.v[vi] || 0) + v);
+      const pi = ix.p?.get(limpa(l.produto) || "—"); if (pi != null && usaP.has(pi)) { const y = (b.p[pi] ||= [0, 0]); y[0] += Math.abs(l.quantidade || 0); y[1] = r2(y[1] + v); }
+    }
+    out.devol = { completo: todas.some((l) => "cli" in l), dic, L: L.sort((a, b) => (a[0] < b[0] ? 1 : -1)), B };
+  }
   // só as lojas que aparecem em algum período
   const usadas = new Set();
   for (const x of Object.values(out.periodos)) { for (const l of x.resumo?.lojas || []) if (l.venda || l.meta) usadas.add(l.cod); for (const v of x.vendedores) usadas.add(v.loja); }
+  for (const l of out.devol?.L || []) usadas.add(l[1]);
   for (const c of Object.keys(lojas)) if (!usadas.has(c)) delete lojas[c];
   // pedidos/ticket por período
   for (const k in out.periodos) {
