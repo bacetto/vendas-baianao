@@ -24,6 +24,9 @@ for (const url of [`${BASE}/portal/colaborador`, `${BASE}/portal/colaborador/bi/
   for (const h of await page.$$eval("a[href]", (as) => as.map((a) => a.getAttribute("href")))) if (h?.startsWith("/portal")) links.add(h);
 }
 console.log("LINKS:", JSON.stringify([...links].sort()));
+await page.goto(`${BASE}/portal/colaborador/aplicativos`, { waitUntil: "networkidle" }).catch(() => {}); await page.waitForTimeout(4000);
+console.log("APPS:", JSON.stringify(await page.$$eval("a[href]", (as) => as.map((a) => [a.getAttribute("href"), a.textContent.trim().slice(0, 50)]).filter(([h]) => h && !h.startsWith("#")))));
+console.log("APPSTXT:", (await page.innerText("main").catch(() => "")).replace(/\s+/g, " ").slice(0, 1500));
 // rotas do Next (todas as páginas do portal) + rotas de API citadas no código
 const info = await page.evaluate(async () => {
   const bm = self.__BUILD_MANIFEST || {}, rotas = Object.keys(bm).filter((k) => k.startsWith("/"));
