@@ -1,0 +1,77 @@
+name: Base LP
+
+# Página à parte (lp/): lucro por produto = venda (a mesma das Vendas por Categoria) − custo unitário do produto no Universo.
+# Roda 1x por dia às 08:10 de Salvador, depois da atualização das 07:20 das Categorias.
+# No portal só LÊ os orçamentos (páginas de 100, com pausa), sem mexer em nada. Os dados saem cifrados com a CHAVE PÚBLICA
+# (lp/chave-publica.pem): nem este registro nem a chave do Porteiro abrem. Só a senha de quem tem acesso (lp/acessos.json).
+# Registro público: só contagens, nunca valores.
+on:
+  schedule:
+    - cron: "10 11 * * *"   # 08:10 de Salvador
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: "1 = só testa o acesso aos orçamentos (não publica)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lp
+  cancel-in-progress: false
+
+jobs:
+  lp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      SENHA: ${{ secrets.DADOS_CHAVE }}
+      SENHA_ANTIGA: ${{ secrets.PAINEL_SENHA }}
+      PORTAL_CPF: ${{ secrets.PORTAL_CPF }}
+      PORTAL_SENHA: ${{ secrets.PORTAL_SENHA }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund > /dev/null 2>&1
+
+      - name: Esperar as Categorias terminarem (não usa o portal junto)
+        if: github.event.inputs.teste != '1'
+        run: |
+          for i in $(seq 1 30); do
+            N=$(gh run list -R "$REPO" -w categorias.yml -L 5 --json status --jq '[.[]|select(.status!="completed")]|length' 2>/dev/null || echo 0)
+            [ "$N" = "0" ] && { echo "livre"; exit 0; }
+            echo "Categorias rodando — aguardando ($i)"; sleep 60
+          done
+
+      - name: Teste (login + 1 página de orçamentos)
+        if: github.event.inputs.teste == '1'
+        env: { TESTE: "1" }
+        run: timeout 300 node lp/gerar.mjs 2>&1 | grep -E '^(✅|⚠️|❌|Error)' | cut -c1-200
+
+      - name: Gerar
+        if: github.event.inputs.teste != '1'
+        run: |
+          set -o pipefail
+          timeout 1800 node lp/gerar.mjs 2>&1 | grep --line-buffered -E '^(✅|⚠️|❌)|Error' | sed -u -E 's/^(.{200}).*/\1/'
+
+      - name: Guardar o histórico de custos (cifrado)
+        if: github.event.inputs.teste != '1'
+        run: |
+          [ -s saida/custos.json ] || { echo "nada a guardar"; exit 0; }
+          rm -rf hb && mkdir hb && node painel/cifrar.js saida/custos.json hb/custos.enc
+          cd hb && git init -q -b lp-base && git config user.name "bacetto" && git config user.email "bacetto@users.noreply.github.com" \
+            && git add -A && git commit -qm "base $(TZ=America/Bahia date +%F)" \
+            && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}" lp-base && echo "✅ histórico guardado"
+
+      - name: Publicar
+        if: github.event.inputs.teste != '1'
+        run: |
+          [ -s pub/lp.enc ] || { echo "sem dados novos"; exit 1; }
+          cd pub && git init -q -b lp && git config user.name "bacetto" && git config user.email "bacetto@users.noreply.github.com" \
+            && git add -A && git commit -qm "lp $(TZ=America/Bahia date +%F)" \
+            && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}" lp && echo "✅ publicado"

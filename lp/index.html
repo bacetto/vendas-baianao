@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="dados" content="https://raw.githubusercontent.com/bacetto/vendas-baianao/lp/lp.enc">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lucro por Produto · Baianão</title>
+<link rel="icon" href="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f4f8;--card:#fff;--ink:#12172b;--mut:#687087;--line:#e3e6ee;--navy:#00388a;--red:#e3262b;--ok:#0e9f6e;--bad:#d63b3b;--soft:#eef0f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Poppins,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+header{position:sticky;top:0;z-index:5;box-shadow:0 2px 10px #0002}
+.brand{background:#fff;padding:12px 20px;border-bottom:4px solid var(--red)}
+.nav{background:var(--navy);padding:10px 20px}
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;max-width:1180px;margin:0 auto}
+.marca{height:46px;width:auto;display:block}
+.top .sep{width:1px;height:38px;background:var(--line)}
+h1{font-size:18px;margin:0;color:var(--navy);font-weight:700}
+.hsub{font-size:12.5px;color:var(--mut)}
+.filtros{display:flex;gap:6px;flex-wrap:wrap;max-width:1180px;margin:0 auto}
+.filtros span{color:#c9d6f2;font-size:12.5px;align-self:center;margin-right:4px}
+.filtros button{font:inherit;font-size:13px;font-weight:600;border:1px solid #ffffff40;background:transparent;color:#fff;border-radius:99px;padding:5px 13px;cursor:pointer}
+.filtros button.on{background:#fff;color:var(--navy);border-color:#fff}
+.tabs{display:flex;gap:2px;max-width:1180px;margin:0 auto 8px;flex-wrap:wrap}
+.tabs button{background:none;border:0;color:#d5e0f5;font:inherit;font-weight:600;padding:8px 14px;border-radius:8px;cursor:pointer}
+.tabs button.on{background:#fff;color:var(--navy)}
+main{max-width:1180px;margin:0 auto;padding:18px 20px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+h2{font-size:16px;margin:0 0 4px}
+.sub{color:var(--mut);font-size:12.5px}
+.lead{font-size:15px;margin:0}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .sub{display:block}
+.kpi b{display:block;font-size:21px;margin:2px 0;line-height:1.25}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;color:var(--mut);font-weight:600;font-size:12px;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--line)}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.tot td{font-weight:700;border-bottom:0;background:#f3f5fa}
+.tw{overflow-x:auto}
+.bar{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;min-width:90px}
+.bar div{height:100%;border-radius:99px}
+.cor{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.up{color:var(--ok);font-weight:600}.down{color:var(--bad);font-weight:600}
+.ctrl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.ctrl label{font-size:12px;color:var(--mut);font-weight:600}
+.ctrl select{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 10px;cursor:pointer;max-width:100%}
+.cats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.cats button,.ords button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 13px;cursor:pointer;color:var(--ink)}
+.cats button.on{color:#fff;font-weight:700}
+.ords{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0 10px}
+.ords button.on{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
+tr.cl{cursor:pointer}tr.cl:hover td{background:#f7f8fc}
+tr.det>td{background:#fafbfe;padding:12px 14px}
+.cod{color:var(--mut);font-size:11.5px}
+.mini{font-size:12.5px}.mini td,.mini th{padding:6px 7px}
+.mes{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin:4px 0 12px}
+.mes div{background:var(--soft);border-radius:8px;padding:5px 7px;font-size:11.5px}.mes b{display:block;font-size:12.5px}
+.mais{display:block;margin:12px auto 0;font:inherit;font-weight:600;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 16px;cursor:pointer}
+.aviso{background:#fff7e8;border:1px solid #f3d9a4;border-radius:10px;padding:8px 12px;font-size:12.5px;margin:0 0 12px}
+.foot{color:var(--mut);font-size:12px;margin-top:20px;line-height:1.6}
+.lock{max-width:380px;margin:80px auto;text-align:center}
+.lock .marca{height:52px;margin:0 auto 14px}
+.lock input[type=password]{width:100%;margin:12px 0 10px;padding:10px;font:inherit;border:1px solid var(--line);border-radius:8px}
+.lock button{width:100%;padding:10px;border:0;border-radius:8px;background:var(--navy);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.lock label{display:flex;gap:8px;align-items:center;justify-content:center;font-size:12.5px;color:var(--mut);margin-bottom:10px}
+.sair{margin-left:auto;align-self:center;background:transparent;border:1px solid rgba(127,127,127,.45);color:inherit;border-radius:8px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.sair:hover{background:rgba(127,127,127,.15)}
+@media(max-width:640px){.marca{height:34px}.top .sep{display:none}main{padding:12px}.kpi b{font-size:18px}}
+</style>
+</head>
+<body>
+<div id="app"><div class="card lock">Carregando…</div></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const brl=v=>"R$ "+(v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+const mi=v=>Math.abs(v||0)>=1e6?"R$ "+((v||0)/1e6).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+" mi":brl(v);
+const pc=(v,d=1)=>v==null||!isFinite(v)?"—":(v*100).toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d})+"%";
+const int=v=>Math.round(v||0).toLocaleString("pt-BR");
+const MESES_L=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const nomeMes=m=>{const s=MESES_L[+m.slice(5,7)-1];return s[0].toUpperCase()+s.slice(1)};
+const dtBR=s=>s?s.slice(8,10)+"/"+s.slice(5,7)+"/"+s.slice(0,4):"";
+const fimMes=m=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).toISOString().slice(0,10);
+const COR={"05":"#00388a","02":"#e3262b","01":"#2a9d8f","04":"#f08a24","03":"#8e6fc4"};
+const corDe=c=>COR[c]||"#9aa1b3";
+const REGS=[["","Rede toda"],["R1","R1 · Uara"],["R2","R2 · Diego"],["R3","R3 · Alexandre"],["R4","R4 · Michel"]];
+const LOGO="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030";
+let D=null,S={aba:"prod",mes:"",reg:"",loja:"",cat:"",ord:"lucro",minq:5,aberto:"",lim:30};
+try{const x=JSON.parse(localStorage.getItem("lp-baianao")||"{}");for(const k of ["aba","reg","ord"])if(x[k]!=null)S[k]=x[k]}catch(e){}
+const salva=()=>{try{localStorage.setItem("lp-baianao",JSON.stringify({aba:S.aba,reg:S.reg,ord:S.ord}))}catch(e){}};
+
+/* ---------- acesso: senha de cada dono abre a chave privada; a chave fica guardada neste aparelho (não exportável) ---------- */
+const URL_DADOS=$('meta[name="dados"]').content;
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const idb=(modo,f)=>new Promise((ok,erro)=>{const r=indexedDB.open("lp-baianao",1);r.onupgradeneeded=()=>r.result.createObjectStore("k");r.onerror=()=>erro(r.error);
+  r.onsuccess=()=>{const t=r.result.transaction("k",modo),s=t.objectStore("k"),q=f(s);t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>erro(t.error)}});
+const guardaChave=k=>idb("readwrite",s=>s.put(k,"chave")).catch(()=>{});
+const chaveGuardada=()=>idb("readonly",s=>s.get("chave")).catch(()=>null);
+const esqueceChave=()=>idb("readwrite",s=>s.delete("chave")).catch(()=>{});
+async function chaveDaSenha(senha){
+  const r=await fetch("acessos.json?t="+Date.now(),{cache:"no-store"});const j=await r.json();
+  const k0=await crypto.subtle.importKey("raw",new TextEncoder().encode(senha),"PBKDF2",false,["deriveKey"]);
+  for(const a of j.acessos){
+    try{const k=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(a.salt),iterations:a.iter,hash:"SHA-256"},k0,{name:"AES-GCM",length:256},false,["decrypt"]);
+      const pk=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(a.iv)},k,b64(a.dados));
+      return await crypto.subtle.importKey("pkcs8",pk,{name:"RSA-OAEP",hash:"SHA-256"},false,["decrypt"]);}catch(e){}
+  }
+  throw new Error("senha");
+}
+async function abre(enc,priv){
+  const kb=await crypto.subtle.decrypt({name:"RSA-OAEP"},priv,b64(enc.k));
+  const k=await crypto.subtle.importKey("raw",kb,"AES-GCM",false,["decrypt"]);
+  const zip=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(enc.iv)},k,b64(enc.dados));
+  return JSON.parse(await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+}
+let ENC=null;
+async function baixa(){if(ENC)return ENC;const r=await fetch(URL_DADOS+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error("dados");return ENC=await r.json()}
+function pedeSenha(erro){
+  $("#app").innerHTML=`<div class="card lock"><img class="marca" src="${LOGO}" alt="Baianão"><b style="font-size:17px">Lucro por Produto</b><p class="sub">Acesso restrito. Digite a sua senha.</p>
+  <form id="fS"><input type="password" id="iS" placeholder="Senha" autocapitalize="none" autocomplete="current-password" autofocus><label><input type="checkbox" id="iL" checked> Lembrar neste aparelho</label><button id="bE">Entrar</button></form><p class="down" style="min-height:18px">${erro||""}</p></div>`;
+  $("#fS").onsubmit=async e=>{e.preventDefault();const s=$("#iS").value.trim();if(!s)return;$("#bE").textContent="Abrindo…";$("#bE").disabled=true;
+    let k;try{k=await chaveDaSenha(s)}catch(x){return pedeSenha("Senha incorreta.")}
+    try{D=await abre(await baixa(),k)}catch(x){return pedeSenha("Não consegui abrir os dados. Tente de novo em alguns minutos.")}
+    if($("#iL").checked)await guardaChave(k);inicia()};
+}
+async function sair(){await esqueceChave();location.reload()}
+async function carrega(){
+  let enc;try{enc=await baixa()}catch(e){$("#app").innerHTML=`<div class="card lock"><img class="marca" src="${LOGO}" alt="Baianão"><b>Lucro por Produto</b><p class="sub">Os dados ainda não foram publicados. Volte mais tarde.</p></div>`;return}
+  const k=await chaveGuardada();
+  if(k){try{D=await abre(enc,k);return inicia()}catch(e){await esqueceChave()}}
+  pedeSenha();
+}
+
+/* ---------- mesmo produto em cores diferentes = uma linha só (mesma regra da página Vendas por Categoria) ---------- */
+const CORES=["AMENDOA","AMENDOLA","AMEND","CINAMOMO","CINNAMON","CINAMON","CINAM","OFF","OFFN","OFFWHITE","BRANCO","BCO","BCA","PRETO","PTO","PRETA","CINZA","GRAFITE","GRAFITO","GRAF","FREIJO","FRJ","JEQUITIBA","JEQTB","NATURE","NATURAL","ROSA","ROSE","BLACK","WHITE","MARROM","MARRO","MARR","CASTOR","CASTO","TAUPE","TAU","CAPUCCINO","CAPPUCCINO","CAPUC","NOGUEIRA","CARVALHO","AVELA","MEL","AZUL","VERMELHO","VERME","BEGE","PINK","DOURADO","DOURAD","PRATA","INOX","CHUMBO","CAFE","CHOCOLATE","VINHO","VERDE","AMARELO","LARANJA","LILAS","ROXO","GELO","CREME","PALHA","CEDRO","MOGNO","CANELA","TABACO","TABAC","TERRACOTA","AREIA","SAVANA","NOCE","ARTICO","FENDI","RUSTICO","DEMOLICAO","ACACIA","CUMARU","ESPRESSO","ONIX","TECA","CARAMELO","MOSTARDA","MARFIM","TELHA","OLIVA","CHAMPAGNE","CHAMPANHE"],CORSET=new Set(CORES);
+const corParcial=t=>t.length>=2&&CORES.some(c=>c.startsWith(t));
+function tokensSemCor(nome){
+  const s=String(nome).toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+  const tk=s.split(/[\s/\-]+/).filter(Boolean),trunc=String(nome).length>=29,out=[];
+  tk.forEach((t,i)=>{const ult=i===tk.length-1;if(CORSET.has(t))return;if(ult&&trunc&&(corParcial(t)||t.length===1))return;out.push(t)});
+  return out;
+}
+const semCor=n=>tokensSemCor(n).join(" ").replace(/\b(\d+)\s*(PORTAS|PORTA|PTS|PT|P)\b/g,"$1P").replace(/\b(\d+)\s*(MODULOS|MODULO|MODS|MOD|MOB)\b/g,"$1MOD").replace(/\b(\d+)\s*(GAVETAS|GAVETA|GVTS|GVT|G)\b/g,"$1G");
+const nomeSemCor=n=>tokensSemCor(n).join(" ").replace(/\s+/g," ").trim();
+const chaveProd=(n,marca)=>{
+  const mk=String(marca||"").toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g,"").split(/[\s/\-]+/).filter(t=>t.length>=3);
+  const tk=semCor(n).split(" ").filter(Boolean),trunc=String(n).length>=29;
+  return tk.filter((t,i)=>!mk.includes(t)&&!(i===tk.length-1&&trunc&&t.length>=3&&mk.some(m=>m.startsWith(t)))).sort().join(" ");
+};
+let PREF=null;
+function precoRef(c){   // preço médio do produto no ano todo, rede toda (igual à página de categorias)
+  if(!PREF){PREF={};const t={};for(const M of Object.values(D.meses))for(const [g,cc,n,mc,l] of M.prods){const y=(t[cc]||=[0,0]);for(const [v,q] of Object.values(l)){y[0]+=v;y[1]+=q}}
+    for(const [cc,[v,q]] of Object.entries(t))if(q>0&&v>0)PREF[cc]=v/q}
+  return PREF[c];
+}
+function juntarCores(lista){
+  const grp={};for(const x of lista){if(!(x.v>0))continue;(grp[x.g+"|"+chaveProd(x.n,x.m)]||=[]).push(x)}
+  const juntos=[];
+  for(const lst of Object.values(grp)){
+    const pr0=x=>precoRef(x.c)??x.v/Math.max(x.q,1e-9);
+    lst.sort((a,b)=>pr0(a)-pr0(b));let cl=null;
+    for(const x of lst){const pu=pr0(x);if(!cl||pu>cl.pult*1.35){cl={itens:[]};juntos.push(cl)}cl.pult=pu;cl.itens.push(x)}
+  }
+  for(const g of juntos){g.itens.sort((a,b)=>b.v-a.v);const p0=g.itens[0];g.g=p0.g;g.m=p0.m;g.cores=g.itens.length;
+    g.n=g.cores>1?nomeSemCor(p0.n)+` · ${g.cores} cores`:p0.n;g.c=g.itens.map(i=>i.c).join(", ");g.k=g.g+":"+g.itens.map(i=>i.c).sort().join(",");Object.assign(g,somaPara(g.itens))}
+  return juntos;
+}
+
+/* ---------- contas do recorte ---------- */
+const lojaOk=lj=>(!S.reg||D.lojas[lj]?.regional===S.reg)&&(!S.loja||lj===S.loja);
+const mesesSel=()=>S.mes==="ano"?Object.keys(D.meses).sort():[S.mes];
+// itens (produto × mês) do recorte; o custo unitário é o do mês da venda
+function itensDe(ms,filtroCat=true){
+  const por={};
+  for(const m of ms){const M=D.meses[m];if(!M)continue;
+    for(const [g,c,n,mc,l,cu,fo] of M.prods){if(filtroCat&&S.cat&&g!==S.cat)continue;
+      let v=0,q=0;const pl={};for(const [lj,[vv,qq]] of Object.entries(l))if(lojaOk(lj)){v+=vv;q+=qq;pl[lj]=[vv,qq]}
+      if(!v&&!q)continue;
+      const x=(por[g+"|"+c]||={g,c,n,m:mc,v:0,q:0,custo:0,semc:false,l:{},cus:[]});
+      x.v+=v;x.q+=q;if(cu==null){x.semc=true;x.vsem=(x.vsem||0)+v}else{x.custo+=cu*q;x.cus.push([m,cu,fo])}
+      for(const [lj,[vv,qq]] of Object.entries(pl)){const y=(x.l[lj]||=[0,0,0,0]);y[0]+=vv;y[1]+=qq;if(cu!=null){y[2]+=vv;y[3]+=cu*qq}}
+    }}
+  // produto com parte da venda sem custo (mês sem custo): o custo vale só pra parte com custo
+  return Object.values(por).map(x=>x.semc?(x.cus.length?{...x,custo:x.custo,parcial:true}:{...x,custo:null}):x);
+}
+function somaPara(itens){const o={v:0,q:0,vc:0,cu:0};for(const x of itens){o.v+=x.v;o.q+=x.q;if(x.custo!=null){const vc=x.parcial?x.v-(x.vsem||0):x.v;o.vc+=vc;o.cu+=x.custo}}o.lu=o.vc-o.cu;o.mg=o.vc>0?o.lu/o.vc:null;o.sem=o.v-o.vc;return o}
+
+/* ---------- tela ---------- */
+function inicia(){
+  const ms=Object.keys(D.meses).sort();
+  const fech=ms.filter(m=>(D.meses[m].ate||"")>=fimMes(m));
+  if(!S.mes||(S.mes!=="ano"&&!D.meses[S.mes]))S.mes=fech.at(-1)||ms.at(-1);
+  PREF=null;render();
+}
+function render(){
+  const ger=new Date(D.geradoEm).toLocaleString("pt-BR",{timeZone:"America/Bahia",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+  $("#app").innerHTML=`<header><div class="brand"><div class="top"><img class="marca" src="${LOGO}" alt="Baianão"><div class="sep"></div><div style="flex:1;min-width:200px"><h1>Lucro por Produto · ${D.ano}</h1>
+  <div class="hsub">venda de 01/01 até ${dtBR(D.ate)} (o dia de hoje não entra) · custo do produto no Universo · atualizado em ${ger}</div></div><button class="sair" type="button" onclick="sair()" title="Sair e esquecer a senha neste aparelho">Sair</button></div></div>
+  <div class="nav"><div class="tabs"><button data-a="prod" class="${S.aba==="prod"?"on":""}">Lucro por produto</button><button data-a="cat" class="${S.aba==="cat"?"on":""}">Categorias e lojas</button></div>
+  <div class="filtros"><span>Ver:</span>${REGS.map(([k,t])=>`<button data-r="${k}" class="${S.reg===k?"on":""}">${t}</button>`).join("")}</div></div></header><main id="m"></main>`;
+  document.querySelectorAll(".filtros button").forEach(b=>b.onclick=()=>{S.reg=b.dataset.r;S.loja="";S.aberto="";salva();render()});
+  document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{S.aba=b.dataset.a;S.aberto="";salva();render()});
+  S.aba==="cat"?telaCat():telaProd();
+}
+function controles(comCat){
+  const ms=Object.keys(D.meses).sort().reverse(),desde=(D.custoDesde||"").slice(0,7);
+  const lojas=Object.keys(D.lojas).filter(lj=>!S.reg||D.lojas[lj].regional===S.reg).filter(lj=>mesesSel().some(m=>D.meses[m]?.prods.some(p=>p[4][lj]))).sort((a,b)=>(D.lojas[a].num||0)-(D.lojas[b].num||0));
+  if(S.loja&&!lojas.includes(S.loja))S.loja="";
+  const grupos=Object.keys(D.grupos).filter(g=>/^\d+$/.test(g)&&mesesSel().some(m=>D.meses[m]?.prods.some(p=>p[0]===g))).sort();
+  let h=`<div class="card"><div class="ctrl"><label>Mês</label><select id="sMes">${ms.map(m=>`<option value="${m}" ${S.mes===m?"selected":""}>${nomeMes(m)}${(D.meses[m].ate||"")<fimMes(m)?" (até "+dtBR(D.meses[m].ate).slice(0,5)+")":""}${m<desde?" · custo aproximado":""}</option>`).join("")}<option value="ano" ${S.mes==="ano"?"selected":""}>Ano todo</option></select>
+    <label>Loja</label><select id="sLoja"><option value="">Todas as lojas${S.reg?" do "+S.reg:""}</option>${lojas.map(lj=>`<option value="${lj}" ${S.loja===lj?"selected":""}>${esc(D.lojas[lj].nome||lj)}</option>`).join("")}</select></div>`;
+  if(comCat)h+=`<div class="cats"><button data-g="" class="${!S.cat?"on":""}" style="${!S.cat?"background:var(--ink);border-color:var(--ink)":""}">Todas as categorias</button>${grupos.map(g=>`<button data-g="${g}" class="${S.cat===g?"on":""}" style="${S.cat===g?`background:${corDe(g)};border-color:${corDe(g)}`:""}"><i class="cor" style="background:${corDe(g)}"></i>${esc(D.grupos[g])}</button>`).join("")}</div>`;
+  return h;
+}
+function liga(){
+  $("#sMes").onchange=e=>{S.mes=e.target.value;S.aberto="";S.lim=30;render()};
+  $("#sLoja").onchange=e=>{S.loja=e.target.value;S.aberto="";render()};
+  document.querySelectorAll(".cats button").forEach(b=>b.onclick=()=>{S.cat=b.dataset.g;S.aberto="";S.lim=30;render()});
+}
+function avisoCusto(ms){
+  const desde=(D.custoDesde||"").slice(0,7);
+  if(ms.some(m=>m<desde))return `<div class="aviso">O Universo só guarda os orçamentos a partir de ${dtBR(D.custoDesde)}. Antes disso o lucro usa o custo mais antigo que ele tem do produto, então é <b>aproximado</b>. Daqui pra frente o histórico de custo fica guardado mês a mês.</div>`;
+  return "";
+}
+function alvoTxt(){return (S.loja?esc(D.lojas[S.loja]?.nome||S.loja):S.reg?REGS.find(r=>r[0]===S.reg)[1]:"Rede toda")+" · "+(S.mes==="ano"?"ano todo":MESES_L[+S.mes.slice(5,7)-1]+" de "+S.mes.slice(0,4))}
+
+function telaProd(){
+  const ms=mesesSel(),itens=itensDe(ms);
+  const grupos=[];for(const g of [...new Set(itens.map(x=>x.g))])grupos.push(...juntarCores(itens.filter(x=>x.g===g)));
+  const tot=somaPara(itens);
+  let lista=grupos.filter(g=>g.vc>0);
+  if(S.ord==="margem")lista=lista.filter(g=>g.q>=S.minq).sort((a,b)=>b.mg-a.mg||b.lu-a.lu);else lista.sort((a,b)=>b.lu-a.lu);
+  const n1=grupos.filter(g=>g.vc>0).sort((a,b)=>b.lu-a.lu)[0],top10=grupos.filter(g=>g.vc>0).sort((a,b)=>b.lu-a.lu).slice(0,10).reduce((s,g)=>s+g.lu,0);
+  let h=controles(true)+`<p class="lead"><b>${S.cat?esc(D.grupos[S.cat]):"Todas as categorias"}</b> · ${alvoTxt()}</p></div>`;
+  h+=avisoCusto(ms);
+  h+=`<div class="grid">
+    <div class="kpi"><span class="sub">Lucro bruto</span><b>${mi(tot.lu)}</b><span class="sub">venda ${mi(tot.vc)} − custo dos produtos ${mi(tot.cu)}</span></div>
+    <div class="kpi"><span class="sub">Margem</span><b>${pc(tot.mg)}</b><span class="sub">lucro ÷ venda</span></div>
+    <div class="kpi"><span class="sub">Produto que mais deu lucro</span><b style="font-size:15px">${n1?esc(n1.n):"—"}</b><span class="sub">${n1?mi(n1.lu)+" · margem "+pc(n1.mg):""}</span></div>
+    <div class="kpi"><span class="sub">Os 10 que mais deram lucro somam</span><b>${pc(tot.lu?top10/tot.lu:0)}</b><span class="sub">do lucro${tot.sem>0.005?` · venda sem custo no Universo: ${mi(tot.sem)} (${pc(tot.v?tot.sem/tot.v:0)})`:""}</span></div></div>`;
+  h+=`<div class="card"><h2>Ranking dos produtos</h2><p class="sub" style="margin:0">Lucro = vendido − custo do produto no Universo × quantidade (devoluções já descontadas dos dois lados). Margem = lucro ÷ vendido. Cores do mesmo produto somadas. Clique num produto para ver por loja, o custo usado e o mês a mês.</p>
+  <div class="ords"><span class="sub">Ordenar por:</span><button data-o="lucro" class="${S.ord==="lucro"?"on":""}">Lucro em R$</button><button data-o="margem" class="${S.ord==="margem"?"on":""}">Margem %</button>${S.ord==="margem"?`<span class="sub">só produtos com ${S.minq}+ unidades vendidas</span>`:""}</div>
+  <div class="tw"><table><thead><tr><th>#</th><th>Produto</th><th class="n">Qtd</th><th class="n">Vendido</th><th class="n">Custo</th><th class="n">Lucro</th><th class="n">Margem</th><th style="width:14%"></th></tr></thead><tbody>`;
+  const maxLu=Math.max(1,...lista.map(g=>g.lu));
+  h+=lista.slice(0,S.lim).map((g,i)=>{const ab=S.aberto===g.k;
+    let r=`<tr class="cl" data-k="${esc(g.k)}"><td>${i+1}</td><td><b>${esc(g.n)}</b><div class="cod">${esc(g.c)}${g.m?" · "+esc(g.m):""}${!S.cat?" · "+esc(D.grupos[g.g]||g.g):""}${g.sem>0.005?` · <span class="down">${brl(g.sem)} sem custo</span>`:""}</div></td><td class="n">${int(g.q)}</td><td class="n">${brl(g.v)}</td><td class="n">${brl(g.cu)}</td><td class="n"><b>${brl(g.lu)}</b></td><td class="n"><b>${pc(g.mg)}</b></td><td><div class="bar"><div style="width:${Math.max(1,g.lu/maxLu*100)}%;background:${corDe(g.g)}"></div></div></td></tr>`;
+    if(ab)r+=`<tr class="det"><td colspan="8">${detalhe(g)}</td></tr>`;return r}).join("");
+  h+=`</tbody></table></div>${lista.length>S.lim?`<button class="mais" id="bMais">Mostrar mais (${lista.length-S.lim})</button>`:""}</div>`;
+  h+=rodape();
+  $("#m").innerHTML=h;liga();
+  document.querySelectorAll(".ords button").forEach(b=>b.onclick=()=>{S.ord=b.dataset.o;S.aberto="";salva();render()});
+  document.querySelectorAll("tr.cl").forEach(t=>t.onclick=()=>{S.aberto=S.aberto===t.dataset.k?"":t.dataset.k;render()});
+  const bm=$("#bMais");if(bm)bm.onclick=()=>{S.lim+=30;render()};
+}
+const FONTE={m:"mais frequente nos orçamentos do mês",a:"último custo antes do mês",d:"primeiro custo depois do mês (aproximado)"};
+function detalhe(g){
+  // custo usado de cada código
+  let h=`<div class="sub" style="margin-bottom:6px"><b>Custo usado</b> (custo unitário do produto no Universo):</div><table class="mini"><thead><tr><th>Código</th><th>Mês</th><th class="n">Custo un.</th><th>De onde</th></tr></thead><tbody>`;
+  for(const x of g.itens)for(const [m,cu,fo] of x.cus){h+=`<tr><td>${esc(x.c)} <span class="cod">${esc(x.n)}</span></td><td>${nomeMes(m)}</td><td class="n">${brl(cu)}</td><td class="sub">${fo?FONTE[fo[0]]+(fo[0]==="m"?` (${fo[1]} orçamento${fo[1]>1?"s":""}${fo[3]-fo[2]>0.009?`; variou de ${brl(fo[2])} a ${brl(fo[3])}`:""})`:` (${dtBR(fo[1])})`):""}</td></tr>`}
+  for(const x of g.itens)if(!x.cus.length)h+=`<tr><td>${esc(x.c)} <span class="cod">${esc(x.n)}</span></td><td>—</td><td class="n">—</td><td class="down">sem custo no Universo</td></tr>`;
+  h+=`</tbody></table>`;
+  // por loja
+  const pl={};for(const x of g.itens)for(const [lj,[v,q,vc,cu]] of Object.entries(x.l)){const y=(pl[lj]||=[0,0,0,0]);y[0]+=v;y[1]+=q;y[2]+=vc;y[3]+=cu}
+  const ls=Object.entries(pl).filter(([,y])=>y[0]||y[1]).map(([lj,[v,q,vc,cu]])=>({lj,v,q,lu:vc-cu,mg:vc>0?(vc-cu)/vc:null})).sort((a,b)=>b.lu-a.lu);
+  if(!S.loja&&ls.length){h+=`<div class="sub" style="margin:12px 0 6px"><b>Por loja</b> (${ls.length} loja${ls.length>1?"s":""}):</div><div class="tw"><table class="mini"><thead><tr><th>Loja</th><th>Regional</th><th class="n">Qtd</th><th class="n">Vendido</th><th class="n">Lucro</th><th class="n">Margem</th></tr></thead><tbody>${ls.map(y=>`<tr><td>${esc(D.lojas[y.lj]?.nome||y.lj)}</td><td>${esc(D.lojas[y.lj]?.regional||"")}</td><td class="n">${int(y.q)}</td><td class="n">${brl(y.v)}</td><td class="n">${brl(y.lu)}</td><td class="n">${pc(y.mg)}</td></tr>`).join("")}</tbody></table></div>`}
+  // mês a mês (mesmo recorte de lojas)
+  const cods=new Set(g.itens.map(x=>x.c)),mm=[];
+  for(const m of Object.keys(D.meses).sort()){const its=[];for(const x of itensDe([m],false))if(x.g===g.g&&cods.has(x.c))its.push(x);if(its.length){const o=somaPara(its);mm.push([m,o])}}
+  if(mm.length>1)h+=`<div class="sub" style="margin:12px 0 6px"><b>Mês a mês</b> (lucro · margem):</div><div class="mes">${mm.map(([m,o])=>`<div>${nomeMes(m).slice(0,3)}<b>${mi(o.lu)}</b>${pc(o.mg)}</div>`).join("")}</div>`;
+  return h;
+}
+function telaCat(){
+  const ms=mesesSel(),itens=itensDe(ms,false),tot=somaPara(itens);
+  const porCat={};for(const x of itens)(porCat[x.g]||=[]).push(x);
+  const cats=Object.entries(porCat).map(([g,its])=>({g,...somaPara(its)})).sort((a,b)=>b.lu-a.lu);
+  let h=controles(false)+`<p class="lead">${alvoTxt()}</p></div>`+avisoCusto(ms);
+  h+=`<div class="grid"><div class="kpi"><span class="sub">Lucro bruto</span><b>${mi(tot.lu)}</b><span class="sub">venda ${mi(tot.vc)} − custo ${mi(tot.cu)}</span></div><div class="kpi"><span class="sub">Margem</span><b>${pc(tot.mg)}</b><span class="sub">lucro ÷ venda</span></div><div class="kpi"><span class="sub">Venda sem custo no Universo</span><b>${mi(tot.sem)}</b><span class="sub">${pc(tot.v?tot.sem/tot.v:0)} da venda · fica fora do lucro</span></div></div>`;
+  const tabela=(tit,linhas,nome)=>`<div class="card"><h2>${tit}</h2><div class="tw"><table><thead><tr><th>${nome}</th><th class="n">Vendido</th><th class="n">Custo</th><th class="n">Lucro</th><th class="n">Margem</th><th class="n">% do lucro</th><th style="width:16%"></th></tr></thead><tbody>
+    ${linhas.map(l=>`<tr><td>${l.rot}</td><td class="n">${brl(l.v)}</td><td class="n">${brl(l.cu)}</td><td class="n"><b>${brl(l.lu)}</b></td><td class="n"><b>${pc(l.mg)}</b></td><td class="n">${pc(tot.lu?l.lu/tot.lu:0)}</td><td><div class="bar"><div style="width:${Math.max(1,l.lu/Math.max(1,...linhas.map(x=>x.lu))*100)}%;background:${l.cor||"var(--navy)"}"></div></div></td></tr>`).join("")}
+    <tr class="tot"><td>Total</td><td class="n">${brl(tot.v)}</td><td class="n">${brl(tot.cu)}</td><td class="n">${brl(tot.lu)}</td><td class="n">${pc(tot.mg)}</td><td class="n">100%</td><td></td></tr></tbody></table></div></div>`;
+  h+=tabela("Por categoria",cats.map(c=>({...c,rot:`<i class="cor" style="background:${corDe(c.g)}"></i>${esc(D.grupos[c.g]||c.g)}`,cor:corDe(c.g)})),"Categoria");
+  if(!S.loja){
+    // por loja (e por regional, na rede toda)
+    const pl={};for(const x of itens)for(const [lj,[v,q,vc,cu]] of Object.entries(x.l)){const y=(pl[lj]||={v:0,q:0,vc:0,cu:0});y.v+=v;y.q+=q;y.vc+=vc;y.cu+=cu}
+    const fin=o=>{o.lu=o.vc-o.cu;o.mg=o.vc>0?o.lu/o.vc:null;return o};
+    if(!S.reg){const pr={};for(const [lj,o] of Object.entries(pl)){const r=D.lojas[lj]?.regional||"Sem regional",y=(pr[r]||={v:0,q:0,vc:0,cu:0});for(const k of ["v","q","vc","cu"])y[k]+=o[k]}
+      h+=tabela("Por regional",Object.entries(pr).map(([r,o])=>({...fin(o),rot:esc(REGS.find(x=>x[0]===r)?.[1]||r)})).sort((a,b)=>b.lu-a.lu),"Regional")}
+    h+=tabela("Por loja",Object.entries(pl).map(([lj,o])=>({...fin(o),rot:esc(D.lojas[lj]?.nome||lj)+`<div class="cod">${esc(D.lojas[lj]?.regional||"")}</div>`})).filter(l=>l.v>0).sort((a,b)=>b.lu-a.lu),"Loja");
+  }
+  h+=rodape();$("#m").innerHTML=h;liga();
+}
+const rodape=()=>`<div class="foot"><b>Como é a conta:</b> a venda é a mesma da página Vendas por Categoria (valor e quantidade de cada produto, com as devoluções já tiradas). O custo é o <b>custo unitário do produto no Universo</b>, o mesmo que aparece nos orçamentos. Em cada mês vale o custo mais frequente nos orçamentos daquele mês. Se o produto não teve orçamento no mês, vale o último custo antes do mês.<br>
+<b>Atenção:</b> isso é o lucro sobre o custo do produto. A margem do resumo de vendas do Universo (a dos regionais) usa um custo maior, com impostos e despesas, então os dois números não se comparam. Venda de produto sem custo no Universo fica fora do lucro e da margem.<br>Custos guardados desde ${dtBR(D.custoDesde)}.</div>`;
+carrega();
+</script>
+</body>
+</html>
