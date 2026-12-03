@@ -95,6 +95,13 @@ try {
     if (PRINT && vp.width < 1000) await page.screenshot({ path: PRINT.replace(".png", "-cel.png"), fullPage: true });
     await page.close();
   }
+  // 03/12: Metas por subcategoria + estoque e mostruário
+  if (q) { const pg = await browser.newPage({ viewport: { width: 1366, height: 900 } }); pg.on("pageerror", (e) => erros.push(`msub: ${e.message}`));
+    await pg.setContent(html, { waitUntil: "load" }); await pg.click('.tabs button[data-a="msub"]'); await pg.waitForSelector("table.mini", { timeout: 20000 }).catch(() => erros.push("metas por subcategoria não abriu"));
+    const subs = await pg.$$eval(".cats button[data-sub]", (x) => x.length).catch(() => 0), cols = await pg.$$eval("table.mini thead th.pc", (x) => x.length).catch(() => 0);
+    let est = 0; if (q.estoque) { await pg.click('[data-mc="est"]'); await pg.waitForTimeout(300); est = await pg.$$eval("table.mini tbody td.n b", (x) => x.length); await pg.click('[data-mc="most"]'); await pg.waitForTimeout(300); }
+    console.log(`metas por subcategoria: ${subs} subcategorias, ${cols} produtos · estoque ${q.estoque ? "ok (" + est + " células)" : "AUSENTE"}`);
+    if (!subs || !cols) erros.push("metas por subcategoria vazia"); await pg.close(); }
   // 03/12: aba Top 5 por subcategoria
   if (q) { const pg = await browser.newPage({ viewport: { width: 1366, height: 900 } }); pg.on("pageerror", (e) => erros.push(`sub: ${e.message}`));
     await pg.setContent(html, { waitUntil: "load" }); await pg.click('.tabs button[data-a="sub"]'); await pg.waitForSelector(".subg", { timeout: 20000 }).catch(() => erros.push("aba sub não abriu"));

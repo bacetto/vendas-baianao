@@ -53,7 +53,12 @@ export function soRegional(cat, prod, r) {
     }
     dias = { ...dias, d, cat: filtra(dias.cat, (k) => usados.has(k)) };
   }
-  return { c, p: { ...prod, soReg: r, lojas: filtra(prod.lojas, ok), meses, dias, rede: resumoRede(prod) } };
+  // estoque: só as lojas do regional e o CD (97); chaves do estoque são o número da loja ("01")
+  let estoque = prod.estoque;
+  if (estoque) { const nums = new Set(Object.values(prod.lojas).filter((l) => l.regional === r).map((l) => String(l.num).padStart(2, "0")).concat("97"));
+    const f = (o) => Object.fromEntries(Object.entries(o || {}).map(([c, x]) => [c, Object.fromEntries(Object.entries(x).filter(([lj]) => nums.has(lj)))]).filter(([, x]) => Object.keys(x).length));
+    estoque = { em: estoque.em, d: f(estoque.d), m: f(estoque.m) }; }
+  return { c, p: { ...prod, soReg: r, lojas: filtra(prod.lojas, ok), meses, dias, rede: resumoRede(prod), estoque } };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [, , fc, fp, dir] = process.argv, chave = process.env.RAW_SENHA;
