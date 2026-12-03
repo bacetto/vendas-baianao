@@ -132,7 +132,10 @@ try {
   // ZepSystem (outra plataforma de vendas): se falhar, o painel do Universo segue normal
   // ZepSystem: nas leituras completas; nas leves, reaproveita a última
   const ZULT = "saida/zep-ult.json";
-  if (!leve) { try { const z = await coletarZep(browser, dados); if (z) { dados.zep = z; fs.writeFileSync(ZULT, JSON.stringify(z)); } } catch (e) { console.log("⚠️ ZepSystem não lido:", String(e.message).slice(0, 120)); } }
+  // 03/12: durante o dia só há leitura leve; o ZepSystem (outra plataforma, não pesa no portal) é relido quando a última leitura
+  // dele tem mais de 10 min ou é de outro dia (antes ficava parado desde a madrugada ou sumia quando o coletor reiniciava)
+  let zepVelho = true; try { const st = fs.statSync(ZULT), z0 = JSON.parse(fs.readFileSync(ZULT, "utf8")); zepVelho = Date.now() - st.mtimeMs > 10 * 60e3 || z0?.periodos?.hoje?.inicio !== P.hoje.inicio; } catch (e) {}
+  if (!leve || zepVelho) { try { const z = await coletarZep(browser, dados); if (z) { dados.zep = z; fs.writeFileSync(ZULT, JSON.stringify(z)); } } catch (e) { console.log("⚠️ ZepSystem não lido:", String(e.message).slice(0, 120)); } }
   if (!dados.zep) { try { const z = JSON.parse(fs.readFileSync(ZULT, "utf8")); if (z?.periodos?.hoje?.inicio === P.hoje.inicio) dados.zep = z; } catch (e) {} }
   // analista de IA (GitHub Models, grátis): a cada 30 min; se falhar, o painel usa o resumo automático
   { const ia = ultimaAnalise(dados.periodos.hoje.inicio); if (ia) dados.ia = ia; } // a IA roda em paralelo (painel/ia-run.mjs)
