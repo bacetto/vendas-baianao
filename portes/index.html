@@ -286,17 +286,17 @@ function corpo(){
   $("#m").innerHTML=h;
 }
 function grafMix(G){
-  const W=760,L=70,R=110,T=34,bh=34,gap=16,pw=W-L-R,H=T+4*(bh+gap)+6;
+  const W=860,L=70,R=210,T=34,bh=34,gap=16,pw=W-L-R,H=T+4*(bh+gap)+6;
   let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Mix de categorias por porte">`;
   ORDEM_CAT.forEach((c,i)=>{g+=`<rect x="${L+i*120}" y="8" width="11" height="11" rx="2" fill="${COR[c]}" fill-opacity="${c==="05"||c==="04"?1:.35}"/><text x="${L+i*120+16}" y="18" font-size="12" fill="#687087">${esc(D.nomes[c]||c)}</text>`});
-  g+=`<text x="${W-R+14}" y="${T-6}" font-size="11" fill="#00388a" font-weight="600">Móv. + estof.</text>`;
+  g+=`<text x="${W-R+14}" y="${T-6}" font-size="11" fill="#00388a" font-weight="600">Móv. + estof.</text><text x="${W-R+108}" y="${T-18}" font-size="11" fill="#0e7c66" font-weight="600">Móv. + estof.</text><text x="${W-R+108}" y="${T-6}" font-size="11" fill="#0e7c66" font-weight="600">+ colch. e box</text>`; // 03/12 (Gabriel)
   [1,2,3,4].forEach((p,i)=>{const y=T+i*(bh+gap),gr=G[p];let a=0;const tot=ORDEM_CAT.reduce((s,c)=>s+gr.cat[c],0)||1;
     g+=`<text x="${L-10}" y="${y+bh/2+5}" text-anchor="end" font-size="13" font-weight="700" fill="#12172b">Porte ${p}</text>`;
     if(!gr.n){g+=`<text x="${L}" y="${y+bh/2+5}" font-size="12" fill="#687087">sem lojas</text>`;return}
     for(const c of ORDEM_CAT){const w=gr.cat[c]/tot*pw,x=L+a/tot*pw;a+=gr.cat[c];if(w<=0)continue;
       g+=`<rect x="${x}" y="${y}" width="${Math.max(w-1.5,0.5)}" height="${bh}" fill="${COR[c]}" fill-opacity="${c==="05"||c==="04"?1:.35}"><title>Porte ${p} · ${esc(D.nomes[c]||c)}: ${pc(gr.cat[c])} da venda</title></rect>`;
       if(w>34)g+=`<text x="${x+w/2}" y="${y+bh/2+4}" text-anchor="middle" font-size="12" font-weight="600" fill="${c==="05"||c==="04"?"#fff":"#12172b"}">${pc(gr.cat[c],0)}</text>`;}
-    g+=`<text x="${W-R+14}" y="${y+bh/2+7}" font-size="18" font-weight="800" fill="#00388a">${pc(gr.mix,0)}</text>`;});
+    g+=`<text x="${W-R+14}" y="${y+bh/2+7}" font-size="18" font-weight="800" fill="#00388a">${pc(gr.mix,0)}</text><text x="${W-R+108}" y="${y+bh/2+7}" font-size="18" font-weight="800" fill="#0e7c66">${pc(((gr.cat["05"]||0)+(gr.cat["04"]||0)+(gr.cat["01"]||0))/tot,0)}</text>`;});
   return g+`</svg>`;
 }
 function insights(G,rA,rB){
