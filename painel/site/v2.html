@@ -950,7 +950,7 @@ async function iaRegional(){
 }
 
 // ===== 03/12 (Gabriel): aba Devoluções — de onde vêm, quando acontecem e onde atuar =====
-const DV_CLASSE={R:["Pedido refeito","o mesmo cliente abriu um pedido novo no dia da devolução ou até 3 dias depois (troca de produto, nota ou condição) — a venda não foi perdida","#6b7cff"],
+const DV_CLASSE={R:["Troca / pedido refeito","o mesmo cliente abriu um pedido novo no dia da devolução ou até 3 dias depois (troca de produto, nota ou condição) — a venda não foi perdida","#6b7cff"],
   "0":["Mesmo dia da venda","cancelado no dia em que vendeu (erro no pedido, desistência na hora)","#f59e0b"],
   "7":["1 a 7 dias depois","antes ou logo após a entrega (desistência, atraso, avaria)","#ef4444"],
   "30":["8 a 30 dias depois","depois de entregue (defeito, montagem, insatisfação)","#b91c1c"],
@@ -997,12 +997,12 @@ function secDev(){
   const kpis=`<div class="grid g4">
     ${kpi(`Devolvido · ${esc(lab)}`,`<span style="color:var(--bad)">${mil(tot)}</span>`,`<b style="color:var(--bad)">${pct(ref)}</b> da venda bruta (${mil(bruto)})`)}
     ${kpi("Devoluções",`${num(peds.size)} pedidos`,`${num(itens)} itens · ${num(pedInt)} pedido${pedInt===1?"":"s"} inteiro${pedInt===1?"":"s"} e ${num(peds.size-pedInt)} só em parte`)}
-    ${kpi("Pedido refeito (não é venda perdida)",mil(refeito),`${pct(tot?refeito/tot:0,0)} do devolvido · o cliente abriu pedido novo em até 3 dias`)}
+    ${kpi("Troca / pedido refeito (não é venda perdida)",mil(refeito),`${pct(tot?refeito/tot:0,0)} do devolvido · o cliente abriu pedido novo em até 3 dias`)}
     ${kpi("Perda real",`<span style="color:var(--bad)">${mil(perda)}</span>`,`${pct(bruto?perda/bruto:0)} da venda bruta · devolvido menos os refeitos`)}</div>`;
   // ---- quando acontece
   const qd=`<div class="card"><b>Quando a devolução acontece</b> <span class="sub">(conta a partir da data da venda do mesmo pedido)</span>
     <div class="dvq">${DV_ORDEM.filter(k=>cls[k]).map(k=>`<div class="dvql"><span><i style="background:${DV_CLASSE[k][2]}"></i><b>${DV_CLASSE[k][0]}</b><br><span class="sub">${DV_CLASSE[k][1]}</span></span><span class="dvqb"><i style="width:${cls[k]/tot*100}%;background:${DV_CLASSE[k][2]}"></i></span><span class="n"><b>${mil(cls[k])}</b><br><span class="sub">${pct(cls[k]/tot,0)}</span></span></div>`).join("")}</div>
-    ${X.completo?"":`<div class="nota">"Pedido refeito" começa a ser identificado a partir da próxima leitura completa do portal.</div>`}</div>`;
+    ${X.completo?"":`<div class="nota">"Troca / pedido refeito" começa a ser identificado a partir da próxima leitura completa do portal.</div>`}</div>`;
   // ---- por dia
   const dl=R.dias.map(([d,b])=>{const v=L.filter(l=>l[0]===d).reduce((s,l)=>s+l[9],0);return {d,v,p:b?v/b:0}});
   const pd=dl.length>1?`<div class="card"><b>Devolução por dia</b> <span class="sub">(barra = R$ devolvido · passe o mouse pra ver o % da venda do dia)</span>${(()=>{const W=Math.max(700,dl.length*30),H=150,mx=Math.max(1,...dl.map(x=>x.v)),bw=W/dl.length,lw=Math.min(bw*.72,34);
@@ -1017,7 +1017,7 @@ function secDev(){
   const pr=dvAgrupa(L,l=>l[3]).sort((a,b)=>b.q-a.q||b.v-a.v);if(pr[0])top.push(`<b>Produto mais devolvido:</b> ${esc(nomeP(pr[0].k))} — ${num(pr[0].q)} un (${mil(pr[0].v)})`);
   const gg=dvAgrupa(L,l=>l[4]).map(x=>({...x,p:R.bG[x.k]?x.v/R.bG[x.k]:0})).sort((a,b)=>b.p-a.p);if(gg[0])top.push(`<b>Categoria com maior % de devolução:</b> ${esc(dic.g[gg[0].k])} ${pct(gg[0].p)} (${mil(gg[0].v)})`);
   const cq=(cls["0"]||0);if(cq/tot>.1)top.push(`<b>${pct(cq/tot,0)} do devolvido foi cancelado no mesmo dia da venda</b> — revisar o pedido com o cliente antes de faturar (produto, cor, prazo, forma de pagamento).`);
-  if(refeito/tot>.1)top.push(`<b>${pct(refeito/tot,0)} são pedidos refeitos</b> (troca/correção): não é venda perdida, mas gera retrabalho e mexe no número do dia.`);
+  if(refeito/tot>.1)top.push(`<b>${pct(refeito/tot,0)} do devolvido virou pedido novo do mesmo cliente</b> (troca de produto, nota ou condição): não é venda perdida, mas tira o valor do dia em que entra e gera retrabalho — vale entender por que a primeira venda não ficou certa.`);
   const ls=dvAgrupa(L,l=>l[7]);if(ls.length>1&&ls[0].v/tot>.4)top.push(`<b>${pct(ls[0].v/tot,0)} das devoluções são de "${esc(dic.ls[ls[0].k])}"</b> — conferir prazo/qualidade dessa forma de entrega.`);
   const atuar=`<div class="card ia"><div class="iat">🎯 Onde atuar · ${esc(lab)}${S.dr?" · "+S.dr:""}${S.dl?" · "+esc(nomeLoja(S.dl)):""}</div><ul class="dvat">${top.map(t=>`<li>${t}</li>`).join("")}</ul></div>`;
   // ---- regionais
@@ -1044,7 +1044,7 @@ function secDev(){
   const abas=`<div class="card sec"><div class="ferr"><div class="tabs" id="dvA" style="flex-wrap:wrap">${ABAS.map(([k,t])=>`<button data-k="${k}" class="${S.dv===k?"on":""}" style="text-transform:none">${t}</button>`).join("")}</div>
     <input type="search" id="dvQ" placeholder="Buscar loja, vendedor, produto, marca ou pedido…" value="${esc(S.dq)}"><button class="dvcsv" id="dvCsv">Baixar planilha</button></div><div id="dvT">${corpo}</div></div>`;
   return `${filtros}${kpis}<div class="hero" style="grid-template-columns:1fr 1fr;margin-top:14px">${atuar}${qd}</div>${pd?`<div class="sec">${pd}</div>`:""}${rg}${abas}
-  <div class="nota">Devolução = itens de tipo DEVOLUÇÃO na Análise Dinâmica do portal (inclui cancelamentos). "% da venda" = devolvido ÷ venda bruta do mesmo período. "Quando" conta os dias entre a venda do pedido e a devolução. "Pedido refeito" = o mesmo cliente abriu um pedido novo no dia da devolução ou até 3 dias depois (o nome/CPF do cliente não fica no painel). Período ${ini.split("-").reverse().join("/")} a ${fim.split("-").reverse().join("/")}.</div>`;
+  <div class="nota">Devolução = itens de tipo DEVOLUÇÃO na Análise Dinâmica do portal (inclui cancelamentos). "% da venda" = devolvido ÷ venda bruta do mesmo período. "Quando" conta os dias entre a venda do pedido e a devolução. "Troca / pedido refeito" = o mesmo cliente abriu um pedido novo no dia da devolução ou até 3 dias depois (o nome/CPF do cliente não fica no painel). Período ${ini.split("-").reverse().join("/")} a ${fim.split("-").reverse().join("/")}.</div>`;
 }
 function ligaDev(){
   const set=(k,v)=>{S[k]=v;if(k==="dr")S.dl="";render()};
@@ -1077,7 +1077,7 @@ function render(){
 }
 
 // versão nova do painel publicada? recarrega sozinho (o navegador guarda a página antiga em cache por alguns minutos)
-const VERSAO="2026-12-03b";
+const VERSAO="2026-12-03c";
 async function confereVersao(){try{const h=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=h.match(/const VERSAO="([^"]+)"/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}}
 setInterval(confereVersao,3*60*1000);setTimeout(confereVersao,5000);
 carrega();setInterval(carrega,20*1000); // sem dado novo o GitHub responde 304 (não conta no limite)setInterval(()=>D&&cabecalho(),60*1000);
