@@ -78,8 +78,9 @@ jobs:
           # guarda a base completa (raw.json) criptografada no ramo "dados-raw" — só depois de leitura completa (~10 min)
           guardar_raw() {
             rm -rf pubraw && mkdir pubraw && node painel/cifrar.js saida/raw.json pubraw/raw.enc || return 1
+            [ -s saida/hist.json ] && node painel/cifrar.js saida/hist.json pubraw/hist.enc   # 03/12: histórico do período personalizado
             (cd pubraw && git init -q -b dados-raw && git config user.name "bacetto" && git config user.email "bacetto@users.noreply.github.com" \
-              && git add raw.enc && git commit -qm "raw $(date -u +%FT%TZ)" \
+              && git add -A && git commit -qm "raw $(date -u +%FT%TZ)" \
               && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}" dados-raw) && echo "base completa guardada"
           }
           while :; do
@@ -90,6 +91,8 @@ jobs:
               LEVE=$1 timeout $2 node painel/coletar.js && [ -s saida/dados.json ] && publicar && {
                 echo "publicado $(TZ=America/Bahia date +%H:%M) ($([ "$1" = 0 ] && echo completa || { [ "$1" = 2 ] && echo leve+ontem || echo leve; }))"
                 [ "$1" != "1" ] && (guardar_raw >/dev/null 2>&1 &)   # completa/ontem atualizam a base guardada
+                # 03/12: o histórico do período personalizado vai sendo montado nas leves: guarda a cada 15 min
+                if [ "$1" = "1" ] && [ -s saida/hist.json ] && [ $(( $(date +%s) - $(stat -c %Y /tmp/hist-guardado 2>/dev/null || echo 0) )) -ge 900 ]; then touch /tmp/hist-guardado; (guardar_raw >/dev/null 2>&1 &); fi
                 # IA em paralelo: nunca segura o ciclo da coleta (ela mesma só chama a IA de hora em hora)
                 if ! kill -0 "$(cat /tmp/ia.pid 2>/dev/null)" 2>/dev/null; then cp saida/dados.json saida/dados-ia.json; (timeout 300 node painel/ia-run.mjs >> /tmp/ia.log 2>&1 &  echo $! > /tmp/ia.pid); fi
                 return 0; }

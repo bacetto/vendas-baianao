@@ -272,7 +272,7 @@ function hero(p){
   if(S.per==="mes"&&c){comp=`<div class="linha">Até dia ${c.ateDia}: <b>${mil(c.atual.venda)}</b> · ${D.periodos.mesAnt.label} até dia ${c.ateDia}: <b>${mil(c.anterior.venda)}</b> ${delta(c.atual.venda,c.anterior.venda)}</div>
     <div class="linha">Pedidos até dia ${c.ateDia}: <b>${num(c.atual.pedidos)}</b> · ${D.periodos.mesAnt.label.slice(0,3)} ${num(c.anterior.pedidos)} ${delta(c.atual.pedidos,c.anterior.pedidos)}</div>`}
   if(S.per==="hoje"){const o=D.periodos.ontem.resumo?.geral;if(o)comp=`<div class="linha">Ontem fechou em <b>${mil(o.venda)}</b> · ${pct(o.pct)} da meta</div>`}
-  const tit={hoje:"Hoje",ontem:"Ontem",mes:`${p.label} até ontem (dia ${Number(p.fim.slice(8))})`,mesAnt:`${p.label} (mês fechado)`,custom:`Período de ${p.label}${p.falta?.length?` · meta/lucro ainda sem ${p.falta.length} dia(s)`:""}`}[S.per];
+  const tit={hoje:"Hoje",ontem:"Ontem",mes:`${p.label} até ontem (dia ${Number(p.fim.slice(8))})`,mesAnt:`${p.label} (mês fechado)`,custom:`Período de ${p.label}${p.falta?.length?` · meta/lucro ainda sem ${p.falta.length} dia(s)`:""}${p.semLin?` · pedidos e tabelas ainda sem ${p.semLin} dia(s)`:""}`}[S.per];
   return `<div class="card"><div class="sub" style="font-weight:700;color:var(--ink)">${tit[0].toUpperCase()+tit.slice(1)}</div>
   <div class="big"><small>R$</small>${num(g.venda)}</div>
   <div class="linha">Meta <b>${mil(g.meta)}</b> · <b style="color:${cor(g.pct)}">${pct(g.pct)}</b> atingido${g.meta>g.venda?` · faltam <b>${mil(g.meta-g.venda)}</b>`:""}</div>
@@ -297,21 +297,22 @@ function categorias(p){
 const LK_TXT={hoje:"hoje",ontem:"ontem",mes:"mês até ontem",mesAnt:"mês passado"};
 function leads(){
   // 03/12: leads acompanham a aba escolhida (Hoje, Ontem, Mês até ontem, mês passado)
-  if(S.per==="custom")return `<div class="card" style="margin-top:14px"><b>Leads</b><p class="sub">O portal só entrega os leads por hoje, ontem, mês até ontem e mês passado — no período personalizado eles não aparecem.</p></div>`;
-  const LK={hoje:"hoje",ontem:"ontem",mes:"mesAteOntem",mesAnt:"mesAnt"}[S.per],l=D.leads?.[LK]||(S.per==="mes"?D.leads?.mes:null);
+  const PC=S.per==="custom"?periodoCustom():null;
+  if(PC&&!PC.leads)return `<div class="card" style="margin-top:14px"><b>Leads (período)</b><p class="sub">Os leads dia a dia deste período ainda estão sendo carregados do portal (alguns minutos).</p></div>`;
+  const LK={hoje:"hoje",ontem:"ontem",mes:"mesAteOntem",mesAnt:"mesAnt"}[S.per],l=PC?PC.leads:D.leads?.[LK]||(S.per==="mes"?D.leads?.mes:null);
   if(!l)return S.per in LK_TXT?`<div class="card" style="margin-top:14px"><b>Leads (${LK_TXT[S.per]})</b><p class="sub">Os leads deste período entram na próxima leitura completa do portal.</p></div>`:"";
-  return `<div class="card" style="margin-top:14px"><b>Leads (${LK_TXT[S.per]||"mês"})</b><div class="mini" style="margin-top:10px">
+  return `<div class="card" style="margin-top:14px"><b>Leads (${PC?PC.label+(PC.leads.semLead?` · ainda sem ${PC.leads.semLead} dia(s)`:""):LK_TXT[S.per]||"mês"})</b><div class="mini" style="margin-top:10px">
   <div><span class="sub">Contatos</span><b>${num(l.contatos)}</b></div><div><span class="sub">Leads</span><b>${num(l.leads)}</b></div><div><span class="sub">Convertidos</span><b>${num(l.leadsConvertidos)}</b></div>
   <div><span class="sub">Conversão</span><b>${(l.taxaConversao||0).toLocaleString("pt-BR",{maximumFractionDigits:1})}%</b></div><div><span class="sub">Vendido</span><b>${mil(l.valorVendido)}</b></div><div><span class="sub">Ticket</span><b>${brl(l.ticketMedio)}</b></div></div>${leadsRegionais(l)}${leadsLojas(l)}</div>`;
 }
 function leadsLojas(l){
   // todas as lojas R1–R4 com meta no período, inclusive as que não registraram nenhum contato (o portal esconde essas)
-  const p=D.periodos[S.per],cont={};for(const x of l.porLoja||[])if(x.num)cont[x.num]=(cont[x.num]||0)+(Number(x.contatos)||0);
+  const p=S.per==="custom"?periodoCustom():D.periodos[S.per],cont={};for(const x of l.porLoja||[])if(x.num)cont[x.num]=(cont[x.num]||0)+(Number(x.contatos)||0);
   const ls=[];for(const r of p?.resumo?.lojas||[]){const lj=D.lojas?.[r.cod];if(!lj||!/^R[1-4]$/.test(lj.regional||"")||!((r.meta||0)>0))continue;ls.push({n:lj.num,reg:lj.regional,nome:lj.nome||`Loja ${lj.num}`,c:cont[lj.num]||0})}
   if(!ls.length)return"";
   const z=ls.filter(x=>!x.c).length,b=ls.filter(x=>x.c>0&&x.c<3).length,NOM={R1:"UARA",R2:"DIEGO",R3:"ALEXANDRE",R4:"MICHEL"},regs=[...new Set(ls.map(x=>x.reg))].sort();
   const tag=x=>!x.c?`<b style="color:var(--bad)">0 · nenhum contato</b>`:x.c<3?`<b style="color:var(--warn)">${num(x.c)}</b>`:`<b>${num(x.c)}</b>`;
-  return `<details class="ll" style="margin-top:16px"${window.__ll?" open":""} ontoggle="window.__ll=this.open"><summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="seta" style="display:inline-block;transition:transform .2s;color:var(--navy)">▶</span><b>Contatos com leads por loja (${LK_TXT[S.per]||"mês"})</b>
+  return `<details class="ll" style="margin-top:16px"${window.__ll?" open":""} ontoggle="window.__ll=this.open"><summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="seta" style="display:inline-block;transition:transform .2s;color:var(--navy)">▶</span><b>Contatos com leads por loja (${S.per==="custom"?"período":LK_TXT[S.per]||"mês"})</b>
   <span class="sub">${ls.length} lojas · <b style="color:var(--bad)">${z} sem nenhum contato</b>${b?` · <b style="color:var(--warn)">${b} com 1 ou 2</b>`:""}</span></summary>
   <style>.ll summary::-webkit-details-marker{display:none}.ll[open] .seta{transform:rotate(90deg)}</style>
   <div class="tw" style="margin-top:8px"><table><thead><tr><th class="l">Regional</th><th class="l">Loja</th><th>Contatos</th></tr></thead><tbody>
@@ -414,26 +415,32 @@ function faixaCustom(){
 function periodoCustom(){
   const X=DIASX.d;if(!X)return null;const [ini,fim]=faixaCustom(),ck=ini+fim+DIASX.sha;if(DIASX.cache?.k===ck)return DIASX.cache.p;
   const IND=["venda","meta","lucro","sorteQtd","sorteValor","garantia","pacote"],soma=(a,b)=>{for(const k of IND)a[k]=(a[k]||0)+(b?.[k]||0);return a},fecha=x=>({...x,pct:x.meta?x.venda/x.meta:0,margem:x.venda?x.lucro/x.venda:0});
-  const g={},R={},Lj={},C={},falta=[],vend={},prod={},pedLoja={};let bruto=0,devol=0;
+  let semLin=0;const g={},R={},Lj={},C={},falta=[],vend={},prod={},pedLoja={};let bruto=0,devol=0;
   for(let t=Date.parse(ini+"T12:00:00Z");t<=Date.parse(fim+"T12:00:00Z");t+=864e5){const d=new Date(t).toISOString().slice(0,10);
     const r=X.r[d];if(r){soma(g,r.geral);for(const x of r.regionais||[])soma(R[x.reg]??={reg:x.reg,lider:x.lider},x);for(const x of r.lojas||[])soma(Lj[x.cod]??={cod:x.cod},x);for(const c of r.categorias||[]){const y=(C[c.nome]??={nome:c.nome,venda:0,meta:0});y.venda+=c.venda;y.meta+=c.meta}}else if(X.d[d])falta.push(d);
-    const o=X.d[d];if(!o)continue;
+    const o=X.d[d];if(!o){if(r)semLin++;continue}
     if(!r){for(const [vi,c,v] of o.v){g.venda=(g.venda||0)+v;(Lj[c]??={cod:c}).venda=(Lj[c].venda||0)+v;const rg=regLoja(c);if(/^R\d$/.test(rg))(R[rg]??={reg:rg,lider:({R1:"UARA",R2:"DIEGO",R3:"ALEXANDRE",R4:"MICHEL"})[rg]}).venda=(R[rg].venda||0)+v}}
     for(const [vi,c,v,dv,ped,it] of o.v){const [vc,...vn]=X.v[vi].split(" - "),k=vc+"|"+c,y=(vend[k]??={cod:vc,nome:vn.join(" - ")||vc,loja:c,venda:0,devol:0,pedidos:0,itens:0});y.venda+=v;y.devol+=dv;y.pedidos+=ped;y.itens+=it;bruto+=v-dv;devol+=dv}
     for(const [pi,c,q,v] of o.p){const [pn,gr,mc]=X.p[pi],[pc,...pnn]=pn.split(" - "),k=pc+"|"+c,y=(prod[k]??={cod:pc,nome:pnn.join(" - ")||pc,grupo:gr,marca:mc,loja:c,qtd:0,valor:0});y.qtd+=q;y.valor+=v}
     for(const [c,n] of Object.entries(o.ped||{}))pedLoja[c]=(pedLoja[c]||0)+n}
   const pedidos=Object.values(pedLoja).reduce((a,b)=>a+b,0);
-  const p={label:`${dBR(ini)} a ${dBR(fim)}`,inicio:ini,fim,custom:true,falta,
+  // leads do período = soma dos dias
+  let lc=null,semLead=0;const lPL={};
+  for(let t=Date.parse(ini+"T12:00:00Z");t<=Date.parse(fim+"T12:00:00Z");t+=864e5){const d=new Date(t).toISOString().slice(0,10),x=X.l?.[d];if(!x){semLead++;continue}
+    lc??={contatos:0,leads:0,leadsConvertidos:0,valorVendido:0};for(const k of Object.keys(lc))lc[k]+=Number(x.c?.[k])||0;
+    for(const y of x.l||[]){const z=(lPL[y.num+"|"+y.regional]??={num:y.num,regional:y.regional,contatos:0,convertidos:0,valor:0});z.contatos+=y.contatos;z.convertidos+=y.convertidos;z.valor+=y.valor}}
+  const leads=lc?{...lc,taxaConversao:lc.leads?lc.leadsConvertidos/lc.leads*100:0,ticketMedio:lc.leadsConvertidos?lc.valorVendido/lc.leadsConvertidos:0,porLoja:Object.values(lPL),semLead}:null;
+  const p={label:`${dBR(ini)} a ${dBR(fim)}`,inicio:ini,fim,custom:true,falta,semLin,
     resumo:{geral:fecha(g),regionais:Object.values(R).filter(x=>/^R\d$/.test(x.reg)).sort((a,b)=>a.reg<b.reg?-1:1).map(fecha),lojas:Object.values(Lj).map(fecha),categorias:Object.values(C).filter(c=>c.venda||c.meta).sort((a,b)=>b.venda-a.venda)},
     vendedores:Object.values(vend).filter(x=>x.venda||x.devol).sort((a,b)=>b.venda-a.venda),produtos:Object.values(prod).filter(x=>x.valor||x.qtd).sort((a,b)=>b.valor-a.valor),
-    pedidos,pedidosPorLoja:pedLoja,bruto,devolucoes:devol,liquido:bruto+devol,ticket:pedidos?bruto/pedidos:0};
+    pedidos,pedidosPorLoja:pedLoja,bruto,devolucoes:devol,liquido:bruto+devol,ticket:pedidos?bruto/pedidos:0,leads};
   DIASX.cache={k:ck,p};return p;
 }
 function barraCustom(){
   const [a,b,lo,hi]=faixaCustom();
   return `<div class="card dvf" style="margin-top:14px"><b>📅 Período</b> de <input type="date" id="cI" value="${a}" min="${lo}" max="${hi}"> até <input type="date" id="cF" value="${b}" min="${lo}" max="${hi}">
     <span class="dvat2">${[["Últimos 7 dias",7],["Últimos 15 dias",15],["Últimos 30 dias",30]].map(([t,n])=>`<button class="dvcsv" data-n="${n}">${t}</button>`).join("")}</span>
-    <span class="sub" style="margin-left:auto">dá pra escolher de ${dBR(lo)} até hoje (${dBR(hi)})</span></div>`;
+    <span class="sub" style="margin-left:auto">dá pra escolher de ${dBR(lo)}/${lo.slice(0,4)} até hoje${lo>lo.slice(0,4)+"-01-01"?" · os meses mais antigos (desde janeiro) ainda estão sendo carregados":""}</span></div>`;
 }
 function ligaCustom(){
   const ap=()=>{S.ci=$("#cI").value;S.cf=$("#cF").value;delete DIASX.cache;render()};
@@ -1032,6 +1039,7 @@ function dvCor(p,ref){return !ref?"var(--ink)":p>ref*1.3?"var(--bad)":p>ref*1.05
 function dvBarraClasse(c){const t=DV_ORDEM.reduce((s,k)=>s+(c[k]||0),0)||1;return `<span class="dvst">${DV_ORDEM.filter(k=>c[k]).map(k=>`<i style="width:${c[k]/t*100}%;background:${DV_CLASSE[k][2]}" title="${DV_CLASSE[k][0]}: ${mil(c[k])}"></i>`).join("")}</span>`}
 function secDev(){
   const X=DVD();if(!X){dvCarregaAvulso();return `<div class="card">Carregando as devoluções… (se demorar, a leitura do portal ainda está terminando — tente de novo em alguns minutos)</div>`}
+  const dvIni=X.L.length?X.L[X.L.length-1][0]:"";
   const R=dvDados(),{L,bruto}=R,[ini,fim,lab]=dvPeriodo(),tot=L.reduce((s,l)=>s+l[9],0),ref=bruto?tot/bruto:0;
   const cls={};for(const l of L)cls[l[12]]=(cls[l[12]]||0)+l[9];const refeito=cls.R||0,perda=tot-refeito;
   const peds=new Set(L.map(l=>l[1]+"|"+l[10])),pedInt=new Set(L.filter(l=>!l[13]).map(l=>l[1]+"|"+l[10])).size,itens=L.reduce((s,l)=>s+l[8],0);
@@ -1092,7 +1100,7 @@ function secDev(){
     <div class="nota">${num(ls2.length)} devoluções${ls2.length>600?" · mostrando as 600 mais recentes (use a busca ou baixe a planilha)":""} · "parte" = só parte do pedido foi devolvida.</div>`}
   const abas=`<div class="card sec"><div class="ferr"><div class="tabs" id="dvA" style="flex-wrap:wrap">${ABAS.map(([k,t])=>`<button data-k="${k}" class="${S.dv===k?"on":""}" style="text-transform:none">${t}</button>`).join("")}</div>
     <input type="search" id="dvQ" placeholder="Buscar loja, vendedor, produto, marca ou pedido…" value="${esc(S.dq)}"><button class="dvcsv" id="dvCsv">Baixar planilha</button></div><div id="dvT">${corpo}</div></div>`;
-  return `${filtros}${S.dp==="custom"?barraCustom():""}${kpis}<div class="hero" style="grid-template-columns:1fr 1fr;margin-top:14px">${atuar}${qd}</div>${pd?`<div class="sec">${pd}</div>`:""}${rg}${abas}
+  return `${filtros}${S.dp==="custom"?barraCustom()+(ini<D.periodos.mesAnt.inicio?`<div class="nota" style="color:var(--warn)">As devoluções detalhadas existem a partir de ${dBR(D.periodos.mesAnt.inicio)}; antes disso o período mostra só o que tem.</div>`:""):""}${kpis}<div class="hero" style="grid-template-columns:1fr 1fr;margin-top:14px">${atuar}${qd}</div>${pd?`<div class="sec">${pd}</div>`:""}${rg}${abas}
   <div class="nota">Devolução = itens de tipo DEVOLUÇÃO na Análise Dinâmica do portal (inclui cancelamentos). "% da venda" = devolvido ÷ venda bruta do mesmo período. "Quando" conta os dias entre a venda do pedido e a devolução. "Troca / pedido refeito" = o mesmo cliente abriu um pedido novo no dia da devolução ou até 3 dias depois (o nome/CPF do cliente não fica no painel). Período ${ini.split("-").reverse().join("/")} a ${fim.split("-").reverse().join("/")}.</div>`;
 }
 function ligaDev(){
@@ -1127,7 +1135,7 @@ function render(){
 }
 
 // versão nova do painel publicada? recarrega sozinho (o navegador guarda a página antiga em cache por alguns minutos)
-const VERSAO="2026-12-03f";
+const VERSAO="2026-12-03g";
 async function confereVersao(){try{const h=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=h.match(/const VERSAO="([^"]+)"/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}}
 setInterval(confereVersao,3*60*1000);setTimeout(confereVersao,5000);
 carrega();setInterval(carrega,20*1000); // sem dado novo o GitHub responde 304 (não conta no limite)setInterval(()=>D&&cabecalho(),60*1000);

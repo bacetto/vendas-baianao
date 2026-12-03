@@ -3,8 +3,8 @@ import { chromium } from "playwright";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { agregarPainel, periodosPainel } = require("./agregar.cjs");
-const { coletarRawPainel, coletarRawLeve, coletarRawOntem, coletarResumosDias } = require("./coleta-pagina.cjs");
+const { agregarPainel, periodosPainel, resumoSlim, linhasPorDia } = require("./agregar.cjs");
+const { coletarRawPainel, coletarRawLeve, coletarRawOntem, coletarDias } = require("./coleta-pagina.cjs");
 import { coletarZep } from "./zep.mjs";
 import { ultimaAnalise } from "./ia.mjs";
 
@@ -127,18 +127,41 @@ try {
     raw.versao = 3;
     if (Array.isArray(raw.metasDia) && !raw.metasDia.includes(null)) fs.writeFileSync(CACHE, JSON.stringify({ dia: P.hoje.inicio, metas: raw.metasDia }));
   }
-  // 03/12: resumo do portal dia a dia (mês passado + este mês) pro "Período personalizado": guarda na base e lê só o que falta
-  // (no máximo 8 dias por ciclo; ontem é relido nas leituras completas e na reconferência de ontem)
+  // 03/12: período personalizado — resumo e leads do portal dia a dia (do 1º de janeiro até ontem) e, pros meses antes do mês
+  // passado, as linhas de venda resumidas por dia. Tudo incremental (poucos dias por ciclo) e guardado: mês passado + este mês
+  // na base (raw), meses antigos no histórico (saida/hist.json, guardado criptografado junto da base).
   {
-    const velho = base?.resumoDias || {};
-    raw.resumoDias = { ...velho, ...(raw.resumoDias || {}) };
-    if (!leve || process.env.LEVE === "2") delete raw.resumoDias[P.ontem.inicio];
-    const dias = []; for (let t = Date.parse(P.mesAnt.inicio + "T12:00:00Z"); t <= Date.parse(P.ontem.inicio + "T12:00:00Z"); t += 864e5) dias.push(new Date(t).toISOString().slice(0, 10));
-    for (const d of Object.keys(raw.resumoDias)) if (!dias.includes(d)) delete raw.resumoDias[d];
-    const faltam = dias.filter((d) => !raw.resumoDias[d]).reverse().slice(0, 8);
-    if (faltam.length) { try { Object.assign(raw.resumoDias, await page.evaluate(coletarResumosDias, faltam)); } catch (e) { console.log("⚠️ resumo por dia:", String(e.message).slice(0, 80)); } }
+    const HIST = "saida/hist.json"; let hist = { resumo: {}, leads: {}, linhas: {}, meses: {} };
+    try { hist = { ...hist, ...JSON.parse(fs.readFileSync(HIST, "utf8")) }; } catch (e) {}
+    raw.resumoDias = { ...(base?.resumoDias || {}), ...(raw.resumoDias || {}) };
+    raw.leadsDias = { ...(base?.leadsDias || {}), ...(raw.leadsDias || {}) };
+    if (!leve || process.env.LEVE === "2") { delete raw.resumoDias[P.ontem.inicio]; delete raw.leadsDias[P.ontem.inicio]; }
+    const ano = P.hoje.inicio.slice(0, 4), dias = [];
+    for (let t = Date.parse(`${ano}-01-01T12:00:00Z`); t <= Date.parse(P.ontem.inicio + "T12:00:00Z"); t += 864e5) dias.push(new Date(t).toISOString().slice(0, 10));
+    const recente = (d) => d >= P.mesAnt.inicio;
+    for (const d of Object.keys(raw.resumoDias)) if (!recente(d) || d > P.ontem.inicio) delete raw.resumoDias[d];
+    for (const d of Object.keys(raw.leadsDias)) if (!recente(d) || d > P.ontem.inicio) delete raw.leadsDias[d];
+    // dias que viraram "antigos" (virada do mês): passam da base pro histórico
+    for (const [d, r] of Object.entries(base?.resumoDias || {})) if (!recente(d) && !hist.resumo[d]) hist.resumo[d] = resumoSlim(r);
+    for (const [d, l] of Object.entries(base?.leadsDias || {})) if (!recente(d) && !hist.leads[d]) hist.leads[d] = l;
+    const temR = (d) => (recente(d) ? raw.resumoDias[d] : hist.resumo[d]), temL = (d) => (recente(d) ? raw.leadsDias[d] : hist.leads[d]);
+    const qR = dias.filter((d) => !temR(d)).reverse().slice(0, 8), qL = dias.filter((d) => !temL(d)).reverse().slice(0, 8);
+    // um mês antigo de linhas a cada 3 min (é a consulta mais pesada)
+    const meses = [...new Set(dias.filter((d) => !recente(d)).map((d) => d.slice(0, 7)))].filter((m) => !hist.meses[m]);
+    const mes = meses.length && Date.now() - (hist.ultMes || 0) > 3 * 60e3 ? meses[meses.length - 1] : null;
+    const Q = { resumo: qR, leads: qL, mes: mes ? { inicio: `${mes}-01`, fim: new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5), 0)).toISOString().slice(0, 10) } : null };
+    if (qR.length || qL.length || mes) {
+      try {
+        const o = await page.evaluate(coletarDias, Q);
+        for (const [d, r] of Object.entries(o.resumo)) { if (recente(d)) raw.resumoDias[d] = r; else hist.resumo[d] = resumoSlim(r); }
+        for (const [d, l] of Object.entries(o.leads)) { if (recente(d)) raw.leadsDias[d] = l; else hist.leads[d] = l; }
+        if (mes) { hist.ultMes = Date.now(); if (o.linhas?.length) { Object.assign(hist.linhas, linhasPorDia(o.linhas)); hist.meses[mes] = new Date().toISOString(); console.log(`✅ histórico: ${mes} (${o.linhas.length} linhas)`); } }
+        fs.writeFileSync(HIST, JSON.stringify(hist));
+      } catch (e) { console.log("⚠️ dia a dia:", String(e.message).slice(0, 80)); }
+    }
+    raw.__hist = hist;
   }
-  fs.writeFileSync(RAW, JSON.stringify(raw));
+  { const h = raw.__hist; delete raw.__hist; fs.writeFileSync(RAW, JSON.stringify(raw)); raw.__hist = h; }
   await ctx.storageState({ path: ESTADO }).catch(() => {});
   const dados = agregarPainel(raw);
   dados.historicoHoras = await historicoHoras(dados);

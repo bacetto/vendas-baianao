@@ -2,8 +2,9 @@
 // Assim a coleta volta direto na leitura LEVE (rápida), sem depender da leitura pesada do mês — que falha quando o portal está lento.
 import fs from "node:fs"; import zlib from "node:zlib"; import crypto from "node:crypto";
 const { REPO, SENHA, SENHA_ANTIGA } = process.env; // 02/12: chave nova; antiga só pra transição
-try {
-  const r = await fetch(`https://raw.githubusercontent.com/${REPO}/dados-raw/raw.enc?t=${Date.now()}`);
+// 03/12: também o histórico do período personalizado (hist.enc → saida/hist.json)
+for (const [arq, sai] of [["raw.enc", "raw.json"], ["hist.enc", "hist.json"]]) try {
+  const r = await fetch(`https://raw.githubusercontent.com/${REPO}/dados-raw/${arq}?t=${Date.now()}`);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const e = await r.json(), b = Buffer.from(e.dados, "base64");
   let txt;
@@ -18,6 +19,6 @@ try {
   if (!txt) throw new Error("não abriu com nenhuma chave");
   JSON.parse(txt);
   fs.mkdirSync("saida", { recursive: true });
-  fs.writeFileSync("saida/raw.json", txt);
-  console.log("✅ base completa anterior recuperada");
-} catch (e) { console.log("base anterior não recuperada:", String(e.message).slice(0, 80)); }
+  fs.writeFileSync(`saida/${sai}`, txt);
+  console.log(`✅ ${sai} recuperado`);
+} catch (e) { console.log(`${sai} não recuperado:`, String(e.message).slice(0, 80)); }

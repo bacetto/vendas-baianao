@@ -204,10 +204,21 @@ function agregarPainel(raw) {
       p: Object.entries(o.p).map(([k, z]) => { const [pi, c] = k.split("|"); return [+pi, c, z[0], r2(z[1])]; }),
       ped: Object.fromEntries(Object.entries(o.ped).map(([c, s]) => [c, s.size])),
     };
+    // meses antigos (histórico): linhas já resumidas por dia
+    const H = raw.__hist || {};
+    for (const [dia, o] of Object.entries(H.linhas || {})) {
+      if (dd[dia] || dia >= p.mesAnt.inicio) continue;
+      dd[dia] = { v: o.v.map(([vs, c, v, dv, ped, it]) => [id(V, vs, vs), c, v, dv, ped, it]), p: o.p.map(([ps, g, m, c, q, v]) => [id(PR, ps, [ps, g, m]), c, q, v]), ped: o.ped };
+    }
     const rd = {};
+    for (const [dia, r] of Object.entries(H.resumo || {})) if (r && dia < p.mesAnt.inicio) rd[dia] = r;
     for (const [dia, r] of Object.entries(raw.resumoDias || {})) { const x = resumo(r); if (x) rd[dia] = x; }
     if (raw.resumo?.hoje) { const x = resumo(raw.resumo.hoje); if (x) rd[p.hoje.inicio] = x; }
-    out.diasDet = { v: [...V.values()].map((x) => x[1]), p: [...PR.values()].map((x) => x[1]), d: dd, r: rd, ini: p.mesAnt.inicio, fim: p.hoje.inicio };
+    // leads por dia (o de hoje vem da leitura ao vivo)
+    const ld = { ...(H.leads || {}), ...(raw.leadsDias || {}) };
+    if (raw.leads?.hoje) ld[p.hoje.inicio] = { c: raw.leads.hoje.cards || {}, l: (raw.leads.hoje.resumoPorLoja || []).map((x) => ({ num: Number(x.extra) || 0, regional: x.regional, contatos: x.contatos || 0, convertidos: x.convertidos || 0, valor: x.valor || 0 })) };
+    const todos = [...Object.keys(dd), ...Object.keys(rd)].sort();
+    out.diasDet = { v: [...V.values()].map((x) => x[1]), p: [...PR.values()].map((x) => x[1]), d: dd, r: rd, l: ld, ini: todos[0] || p.mesAnt.inicio, fim: p.hoje.inicio };
   }
   // só as lojas que aparecem em algum período
   const usadas = new Set();
@@ -219,6 +230,34 @@ function agregarPainel(raw) {
     const x = out.periodos[k];
     x.ticket = x.pedidos ? r2(x.bruto / x.pedidos) : 0;
   }
+  return out;
+}
+
+// ---- 03/12: período personalizado — formatos guardados no histórico (meses antes do mês passado) ----
+const _limpa = (s) => String(s ?? "").replace(/\s+/g, " ").trim(), _r2 = (x) => Math.round((x || 0) * 100) / 100;
+const _numLoja = (txt) => { const t = _limpa(txt); if (/^001\d{4}$/.test(t)) return t; const m = t.match(/(\d+)/); return m ? `001${m[1].padStart(4, "0")}` : t; };
+const _LIDER = { R1: "UARA", R2: "DIEGO", R3: "ALEXANDRE", R4: "MICHEL" };
+function resumoSlim(res) {
+  if (!res?.geral) return null;
+  const ind = (o) => ({ venda: _r2(o.mercantil?.venda), meta: _r2(o.mercantil?.meta), pct: o.mercantil?.percentualAtingimento || 0, lucro: _r2(o.margem?.lucro), margem: o.margem?.percentual || 0,
+    sorteQtd: o.sorte?.qtde || 0, sorteValor: _r2(o.sorte?.valor), garantia: _r2(o.garantia?.valor), pacote: _r2(o.pacoteServicos?.valor) });
+  const cats = Object.fromEntries((res.categorias || []).map((c) => [c.codigo, _limpa(c.descricao)])), porCat = {};
+  for (const l of res.porLoja || []) for (const c of l.porCategoria || []) { const k = cats[c.codigo] || c.codigo; porCat[k] ??= { nome: k, venda: 0, meta: 0 }; porCat[k].venda += c.venda || 0; porCat[k].meta += c.meta || 0; }
+  return { geral: ind(res.geral), regionais: (res.porRegional || []).filter((r) => /^R[1-9]$/.test(r.regional)).map((r) => ({ reg: r.regional, lider: _LIDER[r.regional] || "", ...ind(r) })),
+    lojas: (res.porLoja || []).map((l) => ({ cod: _limpa(l.filial || l.loja), ...ind(l) })), categorias: Object.values(porCat).map((c) => ({ ...c, venda: _r2(c.venda), meta: _r2(c.meta) })).filter((c) => c.venda || c.meta) };
+}
+function linhasPorDia(linhas) {
+  const d = {};
+  for (const l of linhas || []) {
+    const dia = String(l.data).slice(0, 10), cod = _numLoja(l.loja), v = l.valorTotal || 0, q = l.quantidade || 0, dev = l.tipo === "DEVOLUCAO", o = (d[dia] ||= { v: {}, p: {}, ped: {} });
+    const kv = _limpa(l.vendedor) + "\u0001" + cod, y = (o.v[kv] ||= [0, 0, new Set(), 0]); y[0] += v; if (dev) y[1] += v; else { y[2].add(l.pedido); y[3] += q; (o.ped[cod] ||= new Set()).add(l.pedido); }
+    const kp = _limpa(l.produto) + "\u0001" + _limpa(l.grupo).replace(/^\d+ - /, "") + "\u0001" + _limpa(l.marca) + "\u0001" + cod, z = (o.p[kp] ||= [0, 0]); z[0] += q; z[1] += v;
+  }
+  const out = {};
+  for (const [dia, o] of Object.entries(d)) out[dia] = {
+    v: Object.entries(o.v).map(([k, y]) => [...k.split("\u0001"), _r2(y[0]), _r2(y[1]), y[2].size, y[3]]),
+    p: Object.entries(o.p).map(([k, z]) => [...k.split("\u0001"), z[0], _r2(z[1])]),
+    ped: Object.fromEntries(Object.entries(o.ped).map(([c, s]) => [c, s.size])) };
   return out;
 }
 
@@ -245,5 +284,5 @@ function periodosPainel(agoraMs = Date.now()) {
   };
 }
 
-if (typeof module !== "undefined") module.exports = { agregarPainel, periodosPainel };
+if (typeof module !== "undefined") module.exports = { agregarPainel, periodosPainel, resumoSlim, linhasPorDia };
 if (typeof window !== "undefined") Object.assign(window, { agregarPainel, periodosPainel });

@@ -99,13 +99,19 @@ async function coletarRawOntem(P) {
   const [leadsOntem, leadsMesAteOntem] = await Promise.all([lq(P.ontem), lq(P.mesAteOntem)]);
   return { resumoOntem: rO, resumoMesAteOntem: rAO, linhasOntem: enxuga(linhas), leadsOntem, leadsMesAteOntem };
 }
-// 03/12: resumo do portal dia a dia (meta, venda, lucro por loja) pro "Período personalizado" do painel. Poucos dias por vez.
-async function coletarResumosDias(dias) {
+// 03/12: período personalizado — resumo e leads do portal dia a dia + as linhas de UM mês antigo (poucos por vez)
+async function coletarDias(Q) {
   let req; self.webpackChunk_N_E.push([[Symbol()], {}, (r) => { req = r; }]);
   let api = null; try { if (req(64665)?.x1?.get) api = req(64665).x1; } catch (e) {}
   if (!api) for (const m of Object.values(req.c || {})) { const x = m?.exports?.x1; if (x?.get && x?.post) { api = x; break; } }
-  const out = {};
-  for (let i = 0; i < dias.length; i += 3) await Promise.all(dias.slice(i, i + 3).map((d) => api.get(`/vendas-lojas/resumo?dataInicio=${d}&dataFim=${d}`).then((r) => { out[d] = r; }).catch(() => {})));
+  const out = { resumo: {}, leads: {}, linhas: null };
+  const lote = async (dias, f) => { for (let i = 0; i < dias.length; i += 3) await Promise.all(dias.slice(i, i + 3).map(f)); };
+  await lote(Q.resumo || [], (d) => api.get(`/vendas-lojas/resumo?dataInicio=${d}&dataFim=${d}`).then((r) => { out.resumo[d] = r; }).catch(() => {}));
+  await lote(Q.leads || [], (d) => api.get(`/vendas-leads?dataInicio=${d}&dataFim=${d}&janelaDias=15`).then((r) => { if (r) out.leads[d] = { c: r.cards || {}, l: (r.resumoPorLoja || []).map((x) => ({ num: Number(x.extra) || 0, regional: x.regional, contatos: x.contatos || 0, convertidos: x.convertidos || 0, valor: x.valor || 0 })) }; }).catch(() => {}));
+  if (Q.mes) {
+    const r = await api.get(`/analise-dinamica-produto/dados?dataInicio=${Q.mes.inicio}&dataFim=${Q.mes.fim}`).catch(() => null);
+    if (r) out.linhas = (r.linhas || []).map((l) => ({ grupo: l.grupo, produto: l.produto, loja: l.loja, data: l.data, vendedor: l.vendedor, pedido: l.pedido, tipo: l.tipo, marca: l.marca, quantidade: l.quantidade, valorTotal: l.valorTotal }));
+  }
   return out;
 }
-if (typeof module !== "undefined") module.exports = { coletarRawPainel, coletarRawLeve, coletarRawOntem, coletarResumosDias };
+if (typeof module !== "undefined") module.exports = { coletarRawPainel, coletarRawLeve, coletarRawOntem, coletarDias };
