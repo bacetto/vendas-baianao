@@ -180,11 +180,8 @@ const salvar = () => fs.writeFileSync(ARQ_BASE, JSON.stringify({ ano: ANO, lojas
 if (!TESTE) { try { await sementeRaw(); salvar(); } catch (e) { console.log("⚠️ base da coleta não usada: " + String(e.message).slice(0, 80)); } }
 // o que já veio da base da coleta não precisa ir ao portal
 for (let i = fila.length - 1; i >= 0; i--) if (lidos[fila[i].mes]) fila.splice(i, 1);
-if (!SO_RAW) try {
-  await login();
-  await page.goto(`${BASE}/portal/colaborador/bi/vendas/vendas-lojas`, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => !!self.webpackChunk_N_E, null, { timeout: 90000 });
-  // 03/12 (Gabriel): estoque por loja (BI > Estoque por Loja): disponível (01 ARMAZEM GERAL) e mostruário (03 MOSTRUARIO); loja 97 = CD
+// 03/12 (Gabriel): estoque por loja (BI > Estoque por Loja): disponível (01 ARMAZEM GERAL) e mostruário (03 MOSTRUARIO); loja 97 = CD
+async function lerEstoque() {
   try {
     estoque = await page.evaluate(async () => {
       let req; self.webpackChunk_N_E.push([[Symbol()], {}, (x) => { req = x; }]);
@@ -200,6 +197,15 @@ if (!SO_RAW) try {
     });
     console.log(`✅ estoque: ${Object.keys(estoque.d).length} produtos com estoque, ${Object.keys(estoque.m).length} em mostruário`);
   } catch (e) { console.log("⚠️ estoque não lido:", String(e.message).slice(0, 80)); }
+}
+// no modo só-base (sem ler meses do portal) entra no portal só pra ler o estoque (é rápido)
+if (SO_RAW) try { await login(); await page.goto(`${BASE}/portal/colaborador/bi/vendas/vendas-lojas`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => !!self.webpackChunk_N_E, null, { timeout: 90000 }); await lerEstoque(); } catch (e) { console.log("⚠️ estoque não lido:", String(e.message).slice(0, 80)); }
+if (!SO_RAW) try {
+  await login();
+  await page.goto(`${BASE}/portal/colaborador/bi/vendas/vendas-lojas`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => !!self.webpackChunk_N_E, null, { timeout: 90000 });
+  await lerEstoque();
   if (TESTE) {
     const x = await page.evaluate(lerPeriodo, { ...fila[0].partes[0], teste: true });
     console.log(`✅ TESTE: ${x.n} linhas · tipos ${JSON.stringify(x.tipos)} · loja ex. "${x.exLoja}" · produto ex. "${x.exProduto}"`);
