@@ -1,0 +1,13 @@
+name: Sonda (uso interno)
+on: { workflow_dispatch: { inputs: { script: { required: true, default: "sonda/devol.mjs" } } } }
+jobs:
+  sonda:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund > /dev/null 2>&1
+      - env: { PORTAL_CPF: "${{ secrets.PORTAL_CPF }}", PORTAL_SENHA: "${{ secrets.PORTAL_SENHA }}" }
+        run: node ${{ github.event.inputs.script }}
