@@ -13,7 +13,8 @@ await page.waitForURL((u) => !/\/login/.test(u.pathname), { timeout: 45000 }).ca
 await page.goto(`${BASE}/portal/colaborador/bi/vendas/vendas-lojas`, { waitUntil: "networkidle" }).catch(() => {});
 const r = await page.evaluate(async () => {
   let req; self.webpackChunk_N_E.push([[Symbol()], {}, (x) => { req = x; }]);
-  let api = null; for (const m of Object.values(req.c || {})) { const x = m?.exports?.x1; if (x?.get && x?.post) { api = x; break; } }
+  let api = null; try { if (req(64665)?.x1?.get) api = req(64665).x1; } catch (e) {}
+  if (!api) for (const m of Object.values(req.c || {})) { const x = m?.exports?.x1; if (x?.get && x?.post) { api = x; break; } }
   const out = { rotas: [], paginas: [], campos: {}, valores: {} };
   // 1) rotas da API e páginas citadas no código do portal
   const srcs = new Set([...document.scripts].map((s) => s.src).filter(Boolean));
