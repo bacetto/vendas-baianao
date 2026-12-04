@@ -66,7 +66,7 @@ tr.tot td{font-weight:700;border-bottom:0}
 .tabs{display:flex;gap:2px;max-width:1180px;margin:0 auto 8px}
 .tabs button{background:none;border:0;color:#d5e0f5;font:inherit;font-weight:600;padding:8px 14px;border-radius:8px;cursor:pointer}
 .tabs button.on{background:#fff;color:var(--navy)}
-table.mt td.pn{min-width:240px}table.mt td.pn b{white-space:normal}.subc button.on{background:var(--navy)!important;color:#fff!important;border-color:var(--navy)!important}.subg{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px;margin-top:14px}.subg .card{margin:0}.sch{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}.sch h2{margin:0;font-size:16px}table.st td,table.st th{padding:6px 8px}@media(max-width:600px){.subg{grid-template-columns:1fr}}.vf{font-size:11px;font-weight:500;white-space:nowrap;line-height:1.25;color:#687087}.vf .fa{color:#c0392b}.vf.ok{color:#fff;font-weight:700}table.mz th.pc{white-space:normal;min-width:96px;max-width:118px;font-size:10.5px;line-height:1.2;vertical-align:bottom;word-break:break-word}table.mz tr.tot td{background:#f3f5fa;border-top:1px solid #d5dbe8}.vis{display:inline-flex;border:1px solid #d5dbe8;border-radius:8px;overflow:hidden}.vis button{border:0;background:#fff;font:inherit;font-size:13px;font-weight:600;padding:6px 12px;cursor:pointer;color:#445}.vis button.on{background:var(--navy);color:#fff}
+table.mt td.pn{min-width:180px}table.mt td.pn b{white-space:normal}.subc button.on{background:var(--navy)!important;color:#fff!important;border-color:var(--navy)!important}.subg{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px;margin-top:14px}.subg .card{margin:0}.sch{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}.sch h2{margin:0;font-size:16px}table.st td,table.st th{padding:6px 8px}@media(max-width:600px){.subg{grid-template-columns:1fr}}.vf{font-size:11px;font-weight:500;white-space:nowrap;line-height:1.25;color:#687087}.vf .fa{color:#c0392b}.vf.ok{color:#fff;font-weight:700}table.mz th.pc{white-space:normal;min-width:96px;max-width:118px;font-size:10.5px;line-height:1.2;vertical-align:bottom;word-break:break-word}table.mz tr.tot td{background:#f3f5fa;border-top:1px solid #d5dbe8}.vis{display:inline-flex;border:1px solid #d5dbe8;border-radius:8px;overflow:hidden}.vis button{border:0;background:#fff;font:inherit;font-size:13px;font-weight:600;padding:6px 12px;cursor:pointer;color:#445}.vis button.on{background:var(--navy);color:#fff}
 .ctrl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .ctrl label{font-size:12px;color:var(--mut);font-weight:600}
 .ctrl select{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 10px;cursor:pointer;max-width:100%}
@@ -88,6 +88,14 @@ tr.det>td{background:#fafbfe;padding:12px 14px}
 @media print{header{position:static}.filtros,.leg{display:none}body{background:#fff}}
 @media(max-width:640px){.marca{height:34px}.top .sep{display:none}main{padding:12px}.kpi b{font-size:18px}}
 .sair{margin-left:auto;align-self:center;background:transparent;border:1px solid rgba(127,127,127,.45);color:inherit;border-radius:8px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.sair:hover{background:rgba(127,127,127,.15)}
+/* 04/12: tabelas de meta mais juntas — título quebra em até 3 linhas, linhas separando as colunas */
+table.mt th,table.ml th{white-space:normal;line-height:1.2;vertical-align:bottom;font-size:11.5px;min-width:58px;max-width:96px;padding:8px 6px}
+table.mt th:nth-child(2),table.ml th:nth-child(2){max-width:none}
+table.mt td,table.ml td{padding:7px 6px}
+table.mt th+th,table.mt td+td,table.ml th+th,table.ml td+td{border-left:1px solid #e3e6ee}
+.tw>table.mt.mt.mt>thead>tr>th,.tw>table.ml.ml.ml>thead>tr>th{border-bottom:2px solid #c9d0de;background:#f7f8fb}
+.tw>table.mt.mt.mt>tbody>tr:nth-child(even)>td,.tw>table.ml.ml.ml>tbody>tr:nth-child(even)>td{background:#fafbfd}
+.tw>table.mt.mt.mt>tbody>tr:hover>td,.tw>table.ml.ml.ml>tbody>tr:hover>td{background:#eef3fb}
 </style>
 </head>
 <body>
@@ -541,7 +549,7 @@ function telaMetas(){
     </tbody></table></div></div>`;
   }else{
     const lj=S.mloja;
-    h+=`<div class="card"><h2>${esc(nomeLoja(lj))} — meta ${SEM?"por semana":"do mês"}</h2><div class="tw"><table><thead><tr><th>#</th><th>Produto</th><th class="n">Vendeu em ${esc(perTxt)}</th><th class="n">Meta ${SEM?"por semana":"do mês"}</th><th class="n">Vendido ontem (${ontTxt})</th><th class="n">Vendido em ${mesTxt}</th><th class="n">% da meta do mês</th><th class="n">Estoque na loja</th><th class="n">Mostruário</th><th class="n">Crescimento pedido</th></tr></thead><tbody>
+    h+=`<div class="card"><h2>${esc(nomeLoja(lj))} — meta ${SEM?"por semana":"do mês"}</h2><div class="tw"><table class="ml"><thead><tr><th>#</th><th>Produto</th><th class="n">Vendeu em ${esc(perTxt)}</th><th class="n">Meta ${SEM?"por semana":"do mês"}</th><th class="n">Vendido ontem (${ontTxt})</th><th class="n">Vendido em ${mesTxt}</th><th class="n">% da meta do mês</th><th class="n">Estoque na loja</th><th class="n">Mostruário</th><th class="n">Crescimento pedido</th></tr></thead><tbody>
     ${top.map((x,i)=>{const y=x.l[lj]||[0,0],mt=metaLoja(x,lj),vend=y[1]/mesesEq;return`<tr><td>${i+1}</td><td><b>${esc(x.n)}</b><div class="cod">${esc(x.c)}${x.m?" · "+esc(x.m):""}</div></td><td class="n">${Math.round(y[1])} un · ${brl(y[0])}</td><td class="n" style="${minimo(x,lj)?"background:#fff4e5":""}"><b>${vis(mt)} un</b>${minimo(x,lj)?' <span class="cod">mínimo</span>':""}</td><td class="n">${qt(Math.max(0,vOnt[i][lj]||0))}</td><td class="n">${qt(Math.max(0,vMes[i][lj]||0))}</td><td class="n">${pc(mt?Math.max(0,vMes[i][lj]||0)/mt:0,0)}</td><td class="n" style="${E&&eL(x,lj)<Math.max(0,mt-Math.max(0,vMes[i][lj]||0))?"background:#fdecea;color:#b03a2e":""}">${E?qt(eL(x,lj)):"—"}</td><td class="n" style="${E?(eL(x,lj,"m")>0?"background:#e6f6ec":"background:#fdecea;color:#b03a2e"):""}">${E?(eL(x,lj,"m")>0?"✓ "+qt(eL(x,lj,"m")):"✗"):"—"}</td><td class="n">${vend>0?`<span class="${mt>=vend?"up":"down"}">${mt>=vend?"+":""}${pc(mt/vend-1,0)}</span>`:"loja não vendeu"}</td></tr>`}).join("")}
     </tbody></table></div><p class="sub" style="margin:8px 0 0">Fatia da loja no faturamento: ${pc(part(lj))}. Crescimento pedido = meta do mês comparada com o que a loja vendeu ${sel.length>1?"por mês ":""}em ${perTxt}. Fundo laranja = meta subiu para o mínimo de 2 por mês.</p></div>`;
   }
