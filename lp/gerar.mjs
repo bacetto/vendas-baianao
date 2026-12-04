@@ -35,6 +35,19 @@ async function baixa(ramo, arq) {
 let prod = null;
 if (!TESTE) { prod = abreSimetrico(await baixa("categorias", "produtos.enc")); console.log(`✅ venda: ${Object.keys(prod.meses || {}).length} meses (até ${prod.ate})`); }
 
+// 1b) resumo de vendas do Universo por loja (publicado pela página Portes das Lojas): venda, lucro e custo da venda
+//     (o custo da venda já tem impostos e despesas; é a base da margem dos regionais). Por mês × loja: [venda, custoVenda, lucro].
+let resumo = {};
+if (!TESTE) try {
+  const po = abreSimetrico(await baixa("portes", "portes.enc"));
+  for (const pt of po.partes || []) { const M = (resumo[pt.mes] ||= {});
+    for (const l of pt.lojas || []) { const y = (M[l[0]] ||= [0, 0, 0]); y[0] += l[3] || 0; y[1] += l[5] || 0; y[2] += l[4] || 0; } }
+  for (const M of Object.values(resumo)) for (const y of Object.values(M)) for (let i = 0; i < 3; i++) y[i] = Math.round(y[i] * 100) / 100;
+  const lojasP = new Set(Object.values(prod.meses || {}).flatMap((M) => (M.prods || []).flatMap((p) => Object.keys(p[4] || {}))));
+  const lojasR = new Set(Object.values(resumo).flatMap((M) => Object.keys(M)));
+  console.log(`✅ resumo por loja (Portes): ${Object.keys(resumo).length} meses até ${po.ate} · lojas da venda achadas no resumo: ${[...lojasP].filter((l) => lojasR.has(l)).length} de ${lojasP.size}`);
+} catch (e) { console.log("⚠️ resumo por loja não lido (" + String(e.message).slice(0, 60) + ") — aba após impostos fica sem dados"); }
+
 // 2) histórico de custos já guardado: { id: [data, [[código, custoUnit], ...]] }
 let hist = {};
 if (!TESTE) try { hist = abreSimetrico(await baixa("lp-base", "custos.enc")).hist || {}; console.log(`✅ histórico de custos guardado: ${Object.keys(hist).length} orçamentos`); }
@@ -116,7 +129,7 @@ for (const [mes, M] of Object.entries(prod.meses || {})) {
     return [g, c, n, m, l, k ? k.u : null, k ? (k.f === "m" ? ["m", k.n, k.min, k.max] : [k.f, k.d]) : null];
   }) };
 }
-const out = { geradoEm: new Date().toISOString(), ano: prod.ano, ate: prod.ate, custoDesde, lojas: prod.lojas, grupos: prod.grupos, subs: prod.subs || {}, meses };
+const out = { geradoEm: new Date().toISOString(), ano: prod.ano, ate: prod.ate, custoDesde, resumo, lojas: prod.lojas, grupos: prod.grupos, subs: prod.subs || {}, meses };
 fs.writeFileSync("saida/lp.json", JSON.stringify(out));
 console.log(`✅ lp.json: ${Object.keys(meses).length} meses · produto×mês com custo: ${comCusto}, sem custo: ${semCusto} · custos desde ${custoDesde}`);
 
