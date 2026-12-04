@@ -107,7 +107,7 @@ try {
   //     Para de ler aos 15 min (o resto fica para o dia seguinte). Se o portal suspender a fonte, para na hora.
   const ontem = new Date(Date.now() - 3 * 3600e3 - 864e5).toISOString().slice(0, 10);
   const lista = []; for (let d = new Date("2026-08-21T12:00:00Z"); d.toISOString().slice(0, 10) <= ontem; d.setUTCDate(d.getUTCDate() + 1)) lista.push(d.toISOString().slice(0, 10));
-  const reler = new Set(lista.slice(-3)), fila = lista.filter((D) => !dias[D] || reler.has(D)), t0 = Date.now();
+  const reler = new Set(lista.slice(-3)), fila = lista.filter((D) => !dias[D] || reler.has(D)).reverse(), t0 = Date.now();
   let lidosDias = 0;
   for (const D of fila) {
     if (Date.now() - t0 > 15 * 60e3) { console.log(`⚠️ resumo por dia: parou no tempo, faltam ${fila.length - lidosDias} dias (seguem amanhã)`); break; }
