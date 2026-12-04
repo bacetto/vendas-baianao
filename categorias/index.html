@@ -128,6 +128,8 @@ const COR={"05":"#00388a","02":"#e3262b","01":"#2a9d8f","04":"#f08a24","03":"#8e
 const corDe=c=>COR[c]||"#9aa1b3";
 const REGS=[["","Rede toda"],["R1","R1 · Uara"],["R2","R2 · Diego"],["R3","R3 · Alexandre"],["R4","R4 · Michel"]];
 const dtBR=s=>s.slice(8,10)+"/"+s.slice(5,7);
+// 04/12 (Gabriel): Utilidades Domésticas sai de todas as abas (nem aparece, nem entra nos totais)
+const FORA=g=>/UTILIDADE/i.test(String((typeof D!=="undefined"&&D?.nomes?.[g])||(typeof P!=="undefined"&&P?.grupos?.[g])||""));
 let D=null,P=null,SEN="",S={reg:"",foco:"",aba:"cat",pmes:"",pcat:"",ploja:"",pdia:"",aberto:"",lim:30,mper:"1",mcres:40,mloja:"",mvis:"mes",rhor:"mes",rfil:"todos",rsub:"*"};
 try{const x=JSON.parse(localStorage.getItem("categorias-baianao")||"{}");if(x.reg!=null)S.reg=x.reg;if(x.aba)S.aba=x.aba}catch(e){}
 const salva=()=>{try{localStorage.setItem("categorias-baianao",JSON.stringify({reg:S.reg,aba:S.aba}))}catch(e){}};
@@ -179,12 +181,12 @@ async function carrega(){
 /* ---------- contas ---------- */
 const dias=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5)+1;
 function calcula(){
-  const cods=Object.keys(D.nomes).sort();
+  const cods=Object.keys(D.nomes).filter(c=>!FORA(c)).sort();
   const meses={};
   for(const p of D.partes){
     let tot=0,cat={};
     const regs=S.reg?[p.reg[S.reg]].filter(Boolean):Object.values(p.reg);
-    for(const o of regs){tot+=o.total;for(const [c,v] of Object.entries(o.cat))cat[c]=(cat[c]||0)+v}
+    for(const o of regs){tot+=o.total;for(const [c,v] of Object.entries(o.cat)){if(FORA(c)){tot-=v;continue}cat[c]=(cat[c]||0)+v}}
     const m=(meses[p.mes]||={mes:p.mes,total:0,cat:{},dias:0,ini:p.ini,fim:p.fim});
     m.total+=tot;m.dias+=dias(p.ini,p.fim);if(p.fim>m.fim)m.fim=p.fim;
     for(const c of cods)m.cat[c]=(m.cat[c]||0)+(cat[c]||0);
@@ -316,7 +318,7 @@ async function produtos(){
 const nomeLoja=lj=>{const l=P.lojas[lj];return l?`${String(l.num).padStart(2,"0")} · ${l.nome}`:lj};
 const regLoja=lj=>(P.lojas[lj]||{}).regional||"Sem regional";
 function telaProdutos(){
-  const mesesP=Object.keys(P.meses).sort(),grupos=Object.keys(P.grupos).filter(g=>/^\d+$/.test(g)).sort();
+  const mesesP=Object.keys(P.meses).sort(),grupos=Object.keys(P.grupos).filter(g=>/^\d+$/.test(g)&&!FORA(g)).sort();
   if(!S.pcat||!grupos.includes(S.pcat))S.pcat=grupos.includes("05")?"05":grupos[0];
   if(S.pmes&&!mesesP.includes(S.pmes))S.pmes="";
   // dia a dia (mês atual e anterior, da base da coleta)
@@ -450,7 +452,7 @@ function juntarCores(pr){
 }
 /* ---------- aba Metas por produto: 10 mais vendidos de cada categoria, média por dia e meta diária por loja ---------- */
 function telaMetas(){
-  const mesesP=Object.keys(P.meses).sort(),grupos=Object.keys(P.grupos).filter(g=>/^\d+$/.test(g)).sort();
+  const mesesP=Object.keys(P.meses).sort(),grupos=Object.keys(P.grupos).filter(g=>/^\d+$/.test(g)&&!FORA(g)).sort();
   if(!S.pcat||!grupos.includes(S.pcat))S.pcat=grupos.includes("05")?"05":grupos[0];
   const fimMes=m=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).toISOString().slice(0,10);
   const fechados=mesesP.filter(m=>(P.meses[m].ate||"")>=fimMes(m));
@@ -585,7 +587,7 @@ function ligaMetas(top,lojas,nomeCat,perTxt){
 }
 /* ---------- 04/12 (Gabriel): aba Ruptura — top 10 de cada categoria + top 5 de cada subcategoria: o que já acabou, o que vai faltar e quanto comprar ---------- */
 function telaRuptura(){
-  const mesesP=Object.keys(P.meses).sort(),grupos=Object.keys(P.grupos).filter(g=>/^\d+$/.test(g)).sort();
+  const mesesP=Object.keys(P.meses).sort(),grupos=Object.keys(P.grupos).filter(g=>/^\d+$/.test(g)&&!FORA(g)).sort();
   if(!S.pcat||!grupos.includes(S.pcat))S.pcat=grupos.includes("05")?"05":grupos[0];
   const fimMes=m=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).toISOString().slice(0,10);
   const fechados=mesesP.filter(m=>(P.meses[m].ate||"")>=fimMes(m));
