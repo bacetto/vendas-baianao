@@ -1,6 +1,7 @@
 {
-  "_como_usar": "Produto do dia (ex.: Quarta Dobrada). Só envia na data abaixo. Pra outro dia/produto, troque data, titulo e codigos.",
-  "data": "2026-12-02",
+  "_como_usar": "Produto do dia (Quarta Dobrada). Envia TODA QUARTA (diaSemana 3) e também na 'data' avulsa, se tiver. Toda semana troque só 'titulo' e 'codigos' pelo produto da oferta.",
+  "diaSemana": 3,
+  "data": "",
   "titulo": "QUARTA DOBRADA — Cômoda 4 gavetas (886/887)",
   "codigos": [
     "886",

@@ -19,7 +19,9 @@ const enviados = () => { try { return fs.readFileSync(MARCAS, "utf8").split("\n"
 
 if (process.env.PASSO === "ver") {
   if (!manual) {
-    if (CFG.data !== hoje) { console.log(`Fora de dia: produto configurado pra ${CFG.data}.`); out("pular", "true"); process.exit(0); }
+    // 04/12: toda quarta (diaSemana: 3) ou numa data avulsa
+    const diaOk = CFG.data === hoje || (CFG.diaSemana != null && new Date(hoje + "T12:00:00Z").getUTCDay() === Number(CFG.diaSemana));
+    if (!diaOk) { console.log("Fora de dia: o produto do dia sai toda quarta (ou na data configurada)."); out("pular", "true"); process.exit(0); }
     if (!CFG.horas.includes(H) || M > 40) { console.log(`Fora de horário (${H}:${String(M).padStart(2, "0")}).`); out("pular", "true"); process.exit(0); }
     if (enviados().includes(chave)) { console.log(`Já enviado: ${chave}.`); out("pular", "true"); process.exit(0); }
   }

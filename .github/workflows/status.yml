@@ -34,7 +34,8 @@ jobs:
     steps:
       - run: |
           J=$(gh api "repos/$REPO/contents/relatorios/produto-dia.json" --jq .content 2>/dev/null | base64 -d 2>/dev/null || echo '{}')
-          [ "$(echo "$J" | jq -r .data)" = "$(TZ=America/Bahia date +%F)" ] || { echo "hoje não tem produto do dia"; exit 0; }
+          # 04/12: toda quarta (diaSemana 3; date +%w: domingo=0) ou na data avulsa
+          { [ "$(echo "$J" | jq -r .data)" = "$(TZ=America/Bahia date +%F)" ] || [ "$(echo "$J" | jq -r '.diaSemana // empty')" = "$(TZ=America/Bahia date +%w)" ]; } || { echo "hoje não tem produto do dia"; exit 0; }
           H=$((10#$(TZ=America/Bahia date +%H))); M=$((10#$(TZ=America/Bahia date +%M)))
           echo "$J" | jq -e --argjson h $H '.horas|index($h)' >/dev/null || { echo "fora das horas"; exit 0; }
           [ "$M" -lt 30 ] || { echo "já passou da meia hora"; exit 0; }
