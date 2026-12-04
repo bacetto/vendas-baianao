@@ -40,12 +40,16 @@ if (!TESTE) { prod = abreSimetrico(await baixa("categorias", "produtos.enc")); c
 let resumo = {};
 if (!TESTE) try {
   const po = abreSimetrico(await baixa("portes", "portes.enc"));
+  // o resumo chama a loja de "LOJA 11"; a venda, de "0010011": casa pelo número da loja
+  const porNum = {}; for (const [c, l] of Object.entries(prod.lojas || {})) if (l?.num != null) porNum[Number(l.num)] = c;
+  const codLoja = (k) => { const m = String(k).match(/^LOJA\s*0*(\d+)/i); return m ? porNum[Number(m[1])] : prod.lojas?.[k] ? k : null; };
+  let semCasar = 0;
   for (const pt of po.partes || []) { const M = (resumo[pt.mes] ||= {});
-    for (const l of pt.lojas || []) { const y = (M[l[0]] ||= [0, 0, 0]); y[0] += l[3] || 0; y[1] += l[5] || 0; y[2] += l[4] || 0; } }
+    for (const l of pt.lojas || []) { const cod = codLoja(l[0]); if (!cod) { semCasar++; continue; } const y = (M[cod] ||= [0, 0, 0]); y[0] += l[3] || 0; y[1] += l[5] || 0; y[2] += l[4] || 0; } }
   for (const M of Object.values(resumo)) for (const y of Object.values(M)) for (let i = 0; i < 3; i++) y[i] = Math.round(y[i] * 100) / 100;
   const lojasP = new Set(Object.values(prod.meses || {}).flatMap((M) => (M.prods || []).flatMap((p) => Object.keys(p[4] || {}))));
   const lojasR = new Set(Object.values(resumo).flatMap((M) => Object.keys(M)));
-  console.log(`✅ resumo por loja (Portes): ${Object.keys(resumo).length} meses até ${po.ate} · lojas da venda achadas no resumo: ${[...lojasP].filter((l) => lojasR.has(l)).length} de ${lojasP.size}`);
+  console.log(`✅ resumo por loja (Portes): ${Object.keys(resumo).length} meses até ${po.ate} · lojas da venda achadas no resumo: ${[...lojasP].filter((l) => lojasR.has(l)).length} de ${lojasP.size} · linhas do resumo sem loja: ${semCasar}`);
 } catch (e) { console.log("⚠️ resumo por loja não lido (" + String(e.message).slice(0, 60) + ") — aba após impostos fica sem dados"); }
 
 // 2) histórico de custos já guardado: { id: [data, [[código, custoUnit], ...]] }
