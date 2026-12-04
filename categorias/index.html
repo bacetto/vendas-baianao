@@ -128,7 +128,7 @@ const COR={"05":"#00388a","02":"#e3262b","01":"#2a9d8f","04":"#f08a24","03":"#8e
 const corDe=c=>COR[c]||"#9aa1b3";
 const REGS=[["","Rede toda"],["R1","R1 · Uara"],["R2","R2 · Diego"],["R3","R3 · Alexandre"],["R4","R4 · Michel"]];
 const dtBR=s=>s.slice(8,10)+"/"+s.slice(5,7);
-let D=null,P=null,SEN="",S={reg:"",foco:"",aba:"cat",pmes:"",pcat:"",ploja:"",pdia:"",aberto:"",lim:30,mper:"1",mcres:40,mloja:"",mvis:"mes",rhor:"mes",rfil:"todos"};
+let D=null,P=null,SEN="",S={reg:"",foco:"",aba:"cat",pmes:"",pcat:"",ploja:"",pdia:"",aberto:"",lim:30,mper:"1",mcres:40,mloja:"",mvis:"mes",rhor:"mes",rfil:"todos",rsub:"*"};
 try{const x=JSON.parse(localStorage.getItem("categorias-baianao")||"{}");if(x.reg!=null)S.reg=x.reg;if(x.aba)S.aba=x.aba}catch(e){}
 const salva=()=>{try{localStorage.setItem("categorias-baianao",JSON.stringify({reg:S.reg,aba:S.aba}))}catch(e){}};
 
@@ -211,10 +211,10 @@ function render(){
   const ger=new Date(D.geradoEm).toLocaleString("pt-BR",{timeZone:"America/Bahia",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
   $("#app").innerHTML=`<header><div class="brand"><div class="top"><img class="marca" src="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030" alt="Baianão"><div class="sep"></div><div style="flex:1;min-width:200px"><h1>Vendas por Categoria · ${D.ano}</h1>
   <div class="hsub">01/01 até ${dtBR(D.ate)}/${D.ate.slice(0,4)} (o dia de hoje não entra) · atualizado em ${ger}</div></div><button class="sair" type="button" onclick="sair()" title="Sair e esquecer a senha neste aparelho">Sair</button></div></div>
-  <div class="nav"><div class="tabs"><button data-a="cat" class="${S.aba==="cat"?"on":""}">Categorias</button><button data-a="prod" class="${S.aba==="prod"?"on":""}">Produtos mais vendidos</button><button data-a="meta" class="${S.aba==="meta"?"on":""}">Metas por produto</button><button data-a="sub" class="${S.aba==="sub"?"on":""}">Top 5 por subcategoria</button><button data-a="msub" class="${S.aba==="msub"?"on":""}">Metas por subcategoria</button><button data-a="rup" class="${S.aba==="rup"?"on":""}">Ruptura</button></div><div class="filtros"><span>Ver:</span>${REGS.filter(([k])=>!REG_FIXO||k===REG_FIXO).map(([k,t])=>`<button data-r="${k}" class="${S.reg===k?"on":""}">${t}</button>`).join("")}</div></div></header><main id="m"></main>`;
+  <div class="nav"><div class="tabs"><button data-a="cat" class="${S.aba==="cat"?"on":""}">Categorias</button><button data-a="prod" class="${S.aba==="prod"?"on":""}">Produtos mais vendidos</button><button data-a="meta" class="${S.aba==="meta"?"on":""}">Metas por produto</button><button data-a="sub" class="${S.aba==="sub"?"on":""}">Top 5 por subcategoria</button><button data-a="msub" class="${S.aba==="msub"?"on":""}">Metas por subcategoria</button><button data-a="rup" class="${S.aba==="rup"?"on":""}">Ruptura</button><button data-a="rsub" class="${S.aba==="rsub"?"on":""}">Ruptura por subcategoria</button></div><div class="filtros"><span>Ver:</span>${REGS.filter(([k])=>!REG_FIXO||k===REG_FIXO).map(([k,t])=>`<button data-r="${k}" class="${S.reg===k?"on":""}">${t}</button>`).join("")}</div></div></header><main id="m"></main>`;
   document.querySelectorAll(".filtros button").forEach(b=>b.onclick=()=>{S.reg=b.dataset.r;S.ploja="";S.aberto="";salva();render()});
   document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{S.aba=b.dataset.a;salva();render()});
-  if(S.aba==="prod"||S.aba==="meta"||S.aba==="sub"||S.aba==="msub"||S.aba==="rup")produtos();else corpo();
+  if(S.aba==="prod"||S.aba==="meta"||S.aba==="sub"||S.aba==="msub"||S.aba==="rup"||S.aba==="rsub")produtos();else corpo();
 }
 function corpo(){
   const X=calcula(),{ms,total,acum,cmp}=X,alvo=S.reg?REGS.find(r=>r[0]===S.reg)[1]:"A rede";
@@ -311,7 +311,7 @@ async function produtos(){
       catch(e){$("#m").innerHTML='<div class="card"><h2>Produtos mais vendidos</h2><p class="sub">Os produtos ainda estão sendo gerados (a leitura do portal sai junto com a atualização da 01:00). Volte em alguns minutos.</p></div>';return}
     }
   }
-  if(S.aba==="rup")telaRuptura();else if(S.aba==="meta"||S.aba==="msub")telaMetas();else telaProdutos();
+  if(S.aba==="rup"||S.aba==="rsub")telaRuptura();else if(S.aba==="meta"||S.aba==="msub")telaMetas();else telaProdutos();
 }
 const nomeLoja=lj=>{const l=P.lojas[lj];return l?`${String(l.num).padStart(2,"0")} · ${l.nome}`:lj};
 const regLoja=lj=>(P.lojas[lj]||{}).regional||"Sem regional";
@@ -610,12 +610,16 @@ function telaRuptura(){
   const mesAt=(P.ate||"").slice(0,7),diaHoje=Number((P.ate||"").slice(8,10))||0,dMes=mesAt?diasMes(mesAt):30,resta=Math.max(0,dMes-diaHoje);
   const mesTxt=MESES_L[+mesAt.slice(5,7)-1]||"mês",proxTxt=MESES_L[(+mesAt.slice(5,7))%12]||"mês que vem";
   const vMesRede=x=>{const cs=new Set(x.itens.map(it=>it.c));let q=0;if(P.rede){for(const [g,c,n,mc,qq] of (P.rede.meses?.[mesAt]?.prods||[]))if(cs.has(c))q+=qq}else for(const [g,c,n,mc,l] of (P.meses[mesAt]?.prods||[]))if(cs.has(c))for(const [lj,[v,qq]] of Object.entries(l))q+=qq;return Math.max(0,q)};
-  const H2=S.rhor==="2",nCat=g=>D.nomes[g]||P.grupos[g]||g,nomeCat="todas";
+  const RS=S.aba==="rsub",H2=S.rhor==="2",nCat=g=>D.nomes[g]||P.grupos[g]||g,nomeCat="todas";
   // mesmos produtos da aba Metas por produto: os 10 mais vendidos de CADA categoria (rede toda, mesma base e mesma ordem)
   const top10=g=>{const pr={};
     if(P.rede){for(const m of sel){const R=P.rede.meses?.[m];if(!R)continue;for(const [gg,c,n,mc,q,v] of R.prods){if(gg!==g)continue;const x=(pr[c]||={c,n,m:mc,v:0,q:0,l:{}});x.v+=v;x.q+=q}}}
     else for(const m of sel)for(const [gg,c,n,mc,l] of P.meses[m].prods){if(gg!==g)continue;for(const [lj,[v,q]] of Object.entries(l)){if(!ativas.has(lj))continue;const x=(pr[c]||={c,n,m:mc,v:0,q:0,l:{}});x.v+=v;x.q+=q}}
-    const l=juntarCores(pr).sort(ordCmp).slice(0,10);l.forEach((x,i)=>{x.g=g;x.rk=i+1});return l};
+    const J=juntarCores(pr);
+    if(!RS){const l=J.sort(ordCmp).slice(0,10);l.forEach((x,i)=>{x.g=g;x.rk=i+1});return l}
+    // 04/12 (Gabriel): Ruptura por subcategoria — os 5 mais vendidos de cada subcategoria, igual à aba Metas por subcategoria
+    const SUBS=P.subs||{},by={};for(const x of J){const k=SUBS[x.itens[0].c]||"";if(k)(by[k]||=[]).push(x)}
+    return Object.entries(by).map(([n,l])=>[n,l.reduce((s,x)=>s+x.v,0),l]).sort((a,b)=>b[1]-a[1]).flatMap(([n,,l])=>{const t=l.slice().sort(ordCmp).slice(0,5);t.forEach((x,i)=>{x.g=g;x.sb=n;x.rk=i+1});return t})};
   const cache=new Map(),calc=x=>{if(cache.has(x))return cache.get(x);
     const meta=metaMes(x),vend=vMesRede(x),falta=Math.max(0,meta-vend),cd=eCD(x),tot=cd,lj=0;   // 04/12 (Gabriel): ruptura olha só o estoque do CD (ignora o das lojas)
     const prec=falta+(H2?meta:0),comprar=Math.max(0,prec-tot),porDia=meta/dMes,dura=porDia>0?tot/porDia:Infinity;
@@ -623,7 +627,10 @@ function telaRuptura(){
     const r={x,meta,vend,falta,tot,cd,lj,prec,comprar,dura,zer,st};cache.set(x,r);return r};
   if(!S.pcat||!grupos.includes(S.pcat))S.pcat=grupos.includes("05")?"05":grupos[0];
   const TODAS=!!S.rtodas;
-  const blocos=(TODAS?[["Todas as categorias — 10 mais vendidos de cada",grupos.flatMap(top10),null]]:[S.pcat].map(g=>[`${nCat(g)} — 10 mais vendidos`,top10(g),g])).filter(([,l])=>l.length);
+  let subsCat=[];
+  const blocos=(RS?(()=>{const l=(TODAS?grupos:[S.pcat]).flatMap(top10);subsCat=[...new Set(l.map(x=>x.sb))];if(TODAS||!subsCat.includes(S.rsub))S.rsub="*";
+      return [[TODAS?"Todas as categorias — 5 mais vendidos de cada subcategoria":S.rsub==="*"?`${nCat(S.pcat)} — 5 mais vendidos de cada subcategoria`:`${nCat(S.pcat)} › ${S.rsub} — 5 mais vendidos`,S.rsub==="*"?l:l.filter(x=>x.sb===S.rsub),TODAS?null:S.pcat]]})()
+    :TODAS?[["Todas as categorias — 10 mais vendidos de cada",grupos.flatMap(top10),null]]:[S.pcat].map(g=>[`${nCat(g)} — 10 mais vendidos`,top10(g),g])).filter(([,l])=>l.length);
   const unicos=[...new Set(blocos.flatMap(([,l])=>l))].map(calc);
   const qt=v=>Math.round(v||0).toLocaleString("pt-BR");
   const perTxt=sel.length>1?`${MESES[+sel[0].slice(5,7)-1]} a ${MESES[+sel[sel.length-1].slice(5,7)-1]}`:MESES_L[+sel[0].slice(5,7)-1];
@@ -636,14 +643,15 @@ function telaRuptura(){
     <label>Ordenar por</label><span class="vis"><button data-ord="v" class="${S.ord==="q"?"":"on"}">Valor (R$)</button><button data-ord="q" class="${S.ord==="q"?"on":""}">Quantidade</button></span>
     <button class="mais" id="rCsv" style="margin:0">Baixar lista de compra (CSV)</button></div>
     <div class="cats"><button data-g="*" class="${TODAS?"on":""}" style="${TODAS?"background:var(--navy);border-color:var(--navy)":""}">Todas as categorias</button>${grupos.map(gg=>`<button data-g="${gg}" class="${!TODAS&&S.pcat===gg?"on":""}" style="${!TODAS&&S.pcat===gg?`background:${corDe(gg)};border-color:${corDe(gg)}`:""}"><i class="cor" style="background:${corDe(gg)}"></i>${esc(nCat(gg))}</button>`).join("")}</div>
+    ${RS&&!TODAS?`<div class="cats subc"><button data-rsub="*" class="${S.rsub==="*"?"on":""}">Todas as subcategorias</button>${subsCat.map(n=>`<button data-rsub="${esc(n)}" class="${S.rsub===n?"on":""}">${esc(n)}</button>`).join("")}</div>`:""}
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 8px">${ST.map(([t,d],i)=>(i===2&&!H2)?"":`<div style="flex:1;min-width:170px;border:1px solid var(--line);border-radius:10px;padding:8px 12px"><span class="st-b st-${i}">${esc(t)}</span><b style="display:block;font-size:22px;margin-top:4px">${cnt(i)} <span style="font-size:15px;color:var(--mut)">· ${pc(unicos.length?cnt(i)/unicos.length:0,0)} dos ${unicos.length}</span></b><span class="sub">${esc(d)}</span></div>`).join("")}<div style="flex:1;min-width:170px;border:1px solid var(--line);border-radius:10px;padding:8px 12px"><span class="st-b" style="background:var(--navy);color:#fff">Comprar</span><b style="display:block;font-size:22px;margin-top:4px">${qt(unicos.reduce((s,r)=>s+r.comprar,0))} un</b><span class="sub">em ${unicos.filter(r=>r.comprar>0).length} de ${unicos.length} produtos</span></div></div>
-    <p class="sub" style="margin:0"><b>Os produtos são os mesmos da aba Metas por produto</b>: os 10 mais vendidos de ${TODAS?"cada categoria":esc(nCat(S.pcat))} (rede toda, base ${esc(perTxt)}, mesma meta e mesma ordem). <b>Comprar</b> = o que falta vender pra bater a meta ${H2?`de ${esc(mesTxt)} + a meta inteira de ${esc(proxTxt)}`:`até o fim de ${esc(mesTxt)}`} − o estoque de hoje <b>no CD</b> (o estoque das lojas não entra). <b>Dura</b> = quantos dias o estoque do CD aguenta vendendo no ritmo da meta (faltam ${resta} dias pro fim de ${esc(mesTxt)}).</p></div>`;
+    <p class="sub" style="margin:0">${RS?`<b>Os produtos são os mesmos da aba Metas por subcategoria</b>: os 5 mais vendidos de cada subcategoria de ${TODAS?"todas as categorias":esc(nCat(S.pcat))}`:`<b>Os produtos são os mesmos da aba Metas por produto</b>: os 10 mais vendidos de ${TODAS?"cada categoria":esc(nCat(S.pcat))}`} (rede toda, base ${esc(perTxt)}, mesma meta e mesma ordem). <b>Comprar</b> = o que falta vender pra bater a meta ${H2?`de ${esc(mesTxt)} + a meta inteira de ${esc(proxTxt)}`:`até o fim de ${esc(mesTxt)}`} − o estoque de hoje <b>no CD</b> (o estoque das lojas não entra). <b>Dura</b> = quantos dias o estoque do CD aguenta vendendo no ritmo da meta (faltam ${resta} dias pro fim de ${esc(mesTxt)}).</p></div>`;
   if(!E){$("#m").innerHTML=h+'<div class="card">O estoque ainda não foi lido do portal. Volte depois da atualização da 01:00.</div>';ligaRup([],mesTxt,proxTxt,H2,nomeCat,ST);return}
   const tabela=(tit,lista,g)=>{const rs=lista.map((x,i)=>[i+1,calc(x)]).filter(([,r])=>!SO||r.st<3);
     if(SO&&!rs.length)return "";
     const T=f=>qt(rs.reduce((s,[,r])=>s+r[f],0));
     return `<div class="card"><h2>${g?`<i class="cor" style="background:${corDe(g)}"></i>`:""}${esc(tit)}</h2><div class="tw"><table class="mt"><thead><tr><th>#</th><th>Produto</th><th class="n">Meta de ${esc(mesTxt)}</th><th class="n">Vendido em ${esc(mesTxt)}</th><th class="n">Falta vender</th><th class="n">Estoque CD</th><th class="n">Dura</th><th>Situação</th><th class="n">Comprar</th></tr></thead><tbody>
-    ${rs.map(([i,r])=>`<tr><td>${i}</td><td class="pn"><b>${esc(r.x.n)}</b><div class="cod">${esc(r.x.m||"")}${r.x.cores>1?"":" · "+esc(r.x.c)}</div>${g?"":`<span class="tag"><i class="cor" style="background:${corDe(r.x.g)}"></i>${esc(nCat(r.x.g))} · ${r.x.rk}º</span>`}</td><td class="n"><b>${qt(r.meta)}</b></td><td class="n">${qt(r.vend)}</td><td class="n">${qt(r.falta)}</td><td class="n" style="${r.cd<=0?"color:#b03a2e;font-weight:700":""}"><b>${qt(r.cd)}</b></td><td class="n" style="${r.dura<resta?"color:#b03a2e;font-weight:700":""}">${r.tot<=0?"zerado":r.dura===Infinity?"—":qt(Math.floor(r.dura))+(Math.floor(r.dura)===1?" dia":" dias")}</td><td><span class="st-b st-${r.st}">${esc(ST[r.st][0])}</span></td><td class="n" style="${r.comprar>0?"background:#eef3fb":""}"><b style="font-size:15px">${r.comprar>0?qt(r.comprar)+" un":"—"}</b></td></tr>`).join("")}
+    ${rs.map(([i,r])=>`<tr><td>${i}</td><td class="pn"><b>${esc(r.x.n)}</b><div class="cod">${esc(r.x.m||"")}${r.x.cores>1?"":" · "+esc(r.x.c)}</div>${g&&!RS?"":`<span class="tag">${g?"":`<i class="cor" style="background:${corDe(r.x.g)}"></i>${esc(nCat(r.x.g))} · `}${RS?esc(r.x.sb)+" · ":""}${r.x.rk}º</span>`}</td><td class="n"><b>${qt(r.meta)}</b></td><td class="n">${qt(r.vend)}</td><td class="n">${qt(r.falta)}</td><td class="n" style="${r.cd<=0?"color:#b03a2e;font-weight:700":""}"><b>${qt(r.cd)}</b></td><td class="n" style="${r.dura<resta?"color:#b03a2e;font-weight:700":""}">${r.tot<=0?"zerado":r.dura===Infinity?"—":qt(Math.floor(r.dura))+(Math.floor(r.dura)===1?" dia":" dias")}</td><td><span class="st-b st-${r.st}">${esc(ST[r.st][0])}</span></td><td class="n" style="${r.comprar>0?"background:#eef3fb":""}"><b style="font-size:15px">${r.comprar>0?qt(r.comprar)+" un":"—"}</b></td></tr>`).join("")}
     <tr class="tot"><td></td><td>Total · ${rs.length} produto${rs.length>1?"s":""}</td><td class="n">${T("meta")}</td><td class="n">${T("vend")}</td><td class="n">${T("falta")}</td><td class="n">${T("cd")}</td><td class="n">—</td><td style="white-space:nowrap">${(()=>{const c=i=>rs.filter(([,r])=>r.st===i).length,pp=i=>pc(rs.length?c(i)/rs.length:0,0);return `<span class="st-b st-0">${c(0)} em falta · ${pp(0)}</span> <span class="st-b st-1">${c(1)} vão faltar · ${pp(1)}</span>${H2?` <span class="st-b st-2">${c(2)} em ${esc(proxTxt)} · ${pp(2)}</span>`:""}`})()}</td><td class="n"><b style="font-size:15px">${T("comprar")} un</b></td></tr>
     </tbody></table></div></div>`};
   const corpoT=blocos.map(([t,l,g])=>tabela(t,l,g)).join("");
@@ -656,9 +664,10 @@ function ligaRup(blocos,mesTxt,proxTxt,H2,nomeCat,ST){
   $("#rH1").onclick=()=>{S.rhor="mes";telaRuptura()};$("#rH2").onclick=()=>{S.rhor="2";telaRuptura()};
   $("#rF1").onclick=()=>{S.rfil="risco";telaRuptura()};$("#rF2").onclick=()=>{S.rfil="todos";telaRuptura()};
   document.querySelectorAll(".cats button[data-g]").forEach(b=>b.onclick=()=>{if(b.dataset.g==="*")S.rtodas=true;else{S.rtodas=false;S.pcat=b.dataset.g}telaRuptura()});
+  document.querySelectorAll("[data-rsub]").forEach(b=>b.onclick=()=>{S.rsub=b.dataset.rsub;telaRuptura()});
   $("#rCsv").onclick=()=>{
     const nCat=g=>D.nomes[g]||P.grupos[g]||g;const L=[["Categoria","Produto","Códigos","Marca","Posição","Meta do mês (un)","Vendido no mês (un)","Falta vender (un)","Estoque CD","Dura (dias)","Situação",`Comprar (${H2?mesTxt+" + "+proxTxt:"resto de "+mesTxt})`]];
-    for(const [t,l] of blocos)l.forEach((r,i)=>L.push([nCat(r.x.g),r.x.n,r.x.c,r.x.m||"",(r.x.rk||i+1)+"º da categoria",r.meta,r.vend,r.falta,r.cd,r.tot<=0?0:r.dura===Infinity?"":Math.floor(r.dura),ST[r.st][0],r.comprar]));
+    for(const [t,l] of blocos)l.forEach((r,i)=>L.push([nCat(r.x.g),r.x.n,r.x.c,r.x.m||"",r.x.sb?r.x.sb+" · "+r.x.rk+"º":(r.x.rk||i+1)+"º da categoria",r.meta,r.vend,r.falta,r.cd,r.tot<=0?0:r.dura===Infinity?"":Math.floor(r.dura),ST[r.st][0],r.comprar]));
     const csv="﻿"+L.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(";")).join("\r\n");
     const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`ruptura-${(blocos[0]?.[0]||"").split(" — ")[0].toLowerCase().replace(/[^a-z0-9]+/gi,"-")}-${(P.ate||"").slice(0,10)}.csv`;a.click();};
 }
