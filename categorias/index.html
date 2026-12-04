@@ -395,7 +395,7 @@ function telaProdutos(){
   const bm=$("#bMais");if(bm)bm.onclick=()=>{S.lim+=50;telaProdutos()};
 }
 /* ---------- cor fora do nome (02/12): mesmo produto em cores diferentes = um produto só ---------- */
-const CORES=["AMENDOA","AMENDOLA","AMEND","CINAMOMO","CINNAMON","CINAMON","CINAM","OFF","OFFN","OFFWHITE","BRANCO","BCO","BCA","PRETO","PTO","PRETA","CINZA","GRAFITE","GRAFITO","GRAF","FREIJO","FRJ","JEQUITIBA","JEQTB","NATURE","NATURAL","ROSA","ROSE","BLACK","WHITE","MARROM","MARRO","MARR","CASTOR","CASTO","TAUPE","TAU","CAPUCCINO","CAPPUCCINO","CAPUC","NOGUEIRA","CARVALHO","AVELA","MEL","AZUL","VERMELHO","VERME","BEGE","PINK","DOURADO","DOURAD","PRATA","INOX","CHUMBO","CAFE","CHOCOLATE","VINHO","VERDE","AMARELO","LARANJA","LILAS","ROXO","GELO","CREME","PALHA","CEDRO","MOGNO","CANELA","TABACO","TABAC","TERRACOTA","AREIA","SAVANA","NOCE","ARTICO","FENDI","RUSTICO","DEMOLICAO","ACACIA","CUMARU","ESPRESSO","ONIX","TECA","CARAMELO","MOSTARDA","MARFIM","TELHA","OLIVA","CHAMPAGNE","CHAMPANHE"],CORSET=new Set(CORES);
+const CORES=["AMENDOA","AMENDOLA","AMEND","CINAMOMO","CINNAMON","CINAMON","CINAM","OFF","OFFN","OFFWHITE","BRANCO","BCO","BCA","PRETO","PTO","PRETA","CINZA","GRAFITE","GRAFITO","GRAF","FREIJO","FRJ","JEQUITIBA","JEQTB","NATURE","NATURAL","ROSA","ROSE","BLACK","WHITE","MARROM","MARRO","MARR","CASTOR","CASTO","TAUPE","TAU","CAPUCCINO","CAPPUCCINO","CAPUC","NOGUEIRA","CARVALHO","AVELA","MEL","AZUL","VERMELHO","VERME","BEGE","PINK","DOURADO","DOURAD","PRATA","INOX","CHUMBO","CAFE","CHOCOLATE","VINHO","VERDE","AMARELO","LARANJA","LILAS","ROXO","GELO","CREME","PALHA","CEDRO","MOGNO","CANELA","TABACO","TABAC","TERRACOTA","AREIA","SAVANA","NOCE","ARTICO","FENDI","RUSTICO","DEMOLICAO","ACACIA","CUMARU","ESPRESSO","ONIX","TECA","CARAMELO","MOSTARDA","MARFIM","TELHA","OLIVA","CHAMPAGNE","CHAMPANHE","TAUARI","PEROL","PEROLA","AVENA"],CORSET=new Set(CORES);
 const corParcial=t=>t.length>=2&&CORES.some(c=>c.startsWith(t));
 function tokensSemCor(nome){
   const s=String(nome).toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
@@ -407,8 +407,12 @@ function tokensSemCor(nome){
 }
 const semCor=n=>tokensSemCor(n).join(" ").replace(/\b(\d+)\s*(PORTAS|PORTA|PTS|PT|P)\b/g,"$1P").replace(/\b(\d+)\s*(MODULOS|MODULO|MODS|MOD|MOB)\b/g,"$1MOD").replace(/\b(\d+)\s*(GAVETAS|GAVETA|GVTS|GVT|G)\b/g,"$1G");
 const nomeSemCor=n=>tokensSemCor(n).join(" ").replace(/\s+/g," ").trim();
+// 04/12 (Gabriel): produtos que são o MESMO, só muda cor/acabamento, mas o portal dá nome diferente → [começo do nome, marca, nome que aparece]
+const MESMO_PROD=[[/^HOME CROSS\b/,/LUKALIAM/,"HOME CROSS"]];
+const apelido=(n,marca)=>{const N=String(n).toUpperCase(),M=String(marca||"").toUpperCase();const a=MESMO_PROD.find(([rn,rm])=>rn.test(N)&&rm.test(M+" "+N));return a?a[2]:null};
 // chave do produto: palavras sem cor, em qualquer ordem, sem a marca (o portal às vezes põe a marca no nome, às vezes não)
 const chaveProd=(n,marca)=>{
+  const ap=apelido(n,marca);if(ap)return "#"+ap;
   const mk=String(marca||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/[\s/\-]+/).filter(t=>t.length>=3);
   const tk=semCor(n).split(" ").filter(Boolean),trunc=String(n).length>=29;
   return tk.filter((t,i)=>!mk.includes(t)&&!(i===tk.length-1&&trunc&&t.length>=3&&mk.some(m=>m.startsWith(t)))).sort().join(" ");
@@ -435,7 +439,7 @@ function juntarCores(pr){
       if(!cl||pu>cl.pult*1.35){cl={k:kk,pmin:pu,itens:[],v:0,q:0,l:{},pm:{}};juntos.push(cl)}
       cl.pult=pu;cl.itens.push(x);cl.v+=x.v;cl.q+=x.q;for(const [lj,[v,q]] of Object.entries(x.l)){const y=(cl.l[lj]||=[0,0]);y[0]+=v;y[1]+=q}
       for(const [m,v] of Object.entries(x.pm||{}))cl.pm[m]=(cl.pm[m]||0)+v}}
-  for(const g of juntos){g.itens.sort((a,b)=>b.v-a.v);const p0=g.itens[0];g.n=g.itens.length>1?nomeSemCor(p0.n):p0.n;g.c=g.itens.map(i=>i.c).join(", ");g.m=p0.m;g.cores=g.itens.length;
+  for(const g of juntos){g.itens.sort((a,b)=>b.v-a.v);const p0=g.itens[0];g.n=g.itens.length>1?(apelido(p0.n,p0.m)||nomeSemCor(p0.n)):p0.n;g.c=g.itens.map(i=>i.c).join(", ");g.m=p0.m;g.cores=g.itens.length;
     if(g.cores>1)g.n+=` · ${g.cores} cores`}
   return juntos.sort(ordCmp);
 }
