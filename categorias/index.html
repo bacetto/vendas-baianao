@@ -331,7 +331,7 @@ function telaProdutos(){
   const alvo=S.ploja?nomeLoja(S.ploja):S.reg?REGS.find(r=>r[0]===S.reg)[1]:"Rede toda";
   let h=`<div class="card"><div class="ctrl"><label>Mês</label><select id="sMes"><option value="">${P.faltam?.length?"Todos os meses já carregados":"Ano todo"}</option>${mesesP.map(m=>`<option value="${m}" ${S.pmes===m?"selected":""}>${MESES_L[+m.slice(5,7)-1][0].toUpperCase()+MESES_L[+m.slice(5,7)-1].slice(1)}${P.meses[m].ate<new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).toISOString().slice(0,10)?" (até "+dtBR(P.meses[m].ate)+")":""}</option>`).join("")}</select>
     <label>Dia</label><select id="sDia" ${diasP.length?"":"disabled"}><option value="">${diasP.length?"Todos os dias":"Dia a dia só nos 2 últimos meses"}</option>${diasP.map(d=>`<option value="${d}" ${S.pdia===d?"selected":""}>${dtBR(d)} · ${["dom","seg","ter","qua","qui","sex","sáb"][new Date(d+"T12:00:00Z").getUTCDay()]}</option>`).join("")}</select>
-    <label>Loja</label><select id="sLoja"><option value="">Todas as lojas${S.reg?" do "+S.reg:""}</option>${[...lojasCat].sort((a,b)=>(P.lojas[a]?.num||0)-(P.lojas[b]?.num||0)).map(lj=>`<option value="${lj}" ${S.ploja===lj?"selected":""}>${esc(nomeLoja(lj))}</option>`).join("")}</select></div>
+    <label>Loja</label><select id="sLoja"><option value="">Todas as lojas${S.reg?" do "+S.reg:""}</option>${[...lojasCat].sort((a,b)=>(P.lojas[a]?.num||0)-(P.lojas[b]?.num||0)).map(lj=>`<option value="${lj}" ${S.ploja===lj?"selected":""}>${esc(nomeLoja(lj))}</option>`).join("")}</select><label>Ordenar por</label><span class="vis"><button data-ord="v" class="${S.ord==="q"?"":"on"}">Valor (R$)</button><button data-ord="q" class="${S.ord==="q"?"on":""}">Quantidade</button></span></div>
     <div class="cats">${grupos.map(g=>`<button data-g="${g}" class="${S.pcat===g?"on":""}" style="${S.pcat===g?`background:${corDe(g)};border-color:${corDe(g)}`:""}"><i class="cor" style="background:${corDe(g)}"></i>${esc(D.nomes[g]||P.grupos[g])}</button>`).join("")}</div>
     ${P.faltam?.length?`<p class="sub" style="margin:0 0 8px;color:var(--at)">Carregando o histórico: ${P.faltam.map(m=>MESES[+m.slice(5,7)-1]).join(", ")} ainda não ${P.faltam.length>1?"entraram":"entrou"} — entra${P.faltam.length>1?"m":""} sozinho${P.faltam.length>1?"s":""} na atualização desta madrugada.</p>`:""}
     <p class="lead" style="margin:0"><b>${esc(nomeCat)}</b> · ${esc(alvo)} · ${per}</p></div>`;
@@ -341,14 +341,14 @@ function telaProdutos(){
     for(const [c,x] of Object.entries(pr)){const sg=SUB[c]||"Sem subcategoria";(porSub[sg]||={})[c]=x}
     const grupos2=Object.entries(porSub).map(([sg,o])=>{const l=juntarCores(o);return {sg,l,v:l.reduce((a,x)=>a+x.v,0),q:l.reduce((a,x)=>a+x.q,0)}}).filter(g=>g.v>0).sort((a,b)=>(a.sg==="Sem subcategoria")-(b.sg==="Sem subcategoria")||b.v-a.v);
     const semSub=porSub["Sem subcategoria"]?Object.values(porSub["Sem subcategoria"]).reduce((a,x)=>a+x.v,0):0;
-    h+=`<div class="card"><p class="sub" style="margin:0">Os <b>5 produtos mais vendidos de cada subcategoria</b> de ${esc(nomeCat)} (${esc(alvo)}, ${per}), por valor vendido. O mesmo produto em cores diferentes aparece uma vez só, com a soma das cores. As subcategorias estão em ordem de venda.${semSub>0?` <span style="color:var(--at)">${pc(totCat?semSub/totCat:0)} da venda ainda está sem subcategoria (produtos só vendidos em meses antigos; completa sozinho nas próximas atualizações).</span>`:""}</p></div>
+    h+=`<div class="card"><p class="sub" style="margin:0">Os <b>5 produtos mais vendidos de cada subcategoria</b> de ${esc(nomeCat)} (${esc(alvo)}, ${per}), ${S.ord==="q"?"por quantidade vendida":"por valor vendido"}. O mesmo produto em cores diferentes aparece uma vez só, com a soma das cores. As subcategorias estão em ordem de venda.${semSub>0?` <span style="color:var(--at)">${pc(totCat?semSub/totCat:0)} da venda ainda está sem subcategoria (produtos só vendidos em meses antigos; completa sozinho nas próximas atualizações).</span>`:""}</p></div>
     <div class="subg">${grupos2.map(g=>`<div class="card sc"><div class="sch"><h2>${esc(g.sg)}</h2><span class="sub">${mi(g.v)} · ${pc(totCat?g.v/totCat:0)} de ${esc(nomeCat)} · ${g.l.length} produto${g.l.length>1?"s":""}</span></div>
       <table class="st"><thead><tr><th>#</th><th>Produto</th><th class="n">Qtd</th><th class="n">Vendido</th><th class="n">% da sub.</th></tr></thead><tbody>${g.l.slice(0,5).map((x,i)=>`<tr><td>${i+1}</td><td><b>${esc(x.n)}</b><div class="cod">${esc(x.c)}${x.m?" · "+esc(x.m):""}</div></td><td class="n">${Math.round(x.q).toLocaleString("pt-BR")}</td><td class="n">${mi(x.v)}</td><td class="n"><b>${pc(g.v?x.v/g.v:0)}</b></td></tr>`).join("")}</tbody></table></div>`).join("")||'<div class="card">Sem venda neste recorte.</div>'}</div>`;
     h+=`<p class="foot">Fonte: portal Universo Baianão (Análise Dinâmica de Produto) · valores já tirando devoluções · atualiza sozinho todo dia</p>`;
     $("#m").innerHTML=h;
     $("#sMes").onchange=e=>{S.pmes=e.target.value;if(S.pdia&&S.pmes&&!S.pdia.startsWith(S.pmes))S.pdia="";telaProdutos()};
     $("#sDia").onchange=e=>{S.pdia=e.target.value;if(S.pdia)S.pmes=S.pdia.slice(0,7);telaProdutos()};
-    $("#sLoja").onchange=e=>{S.ploja=e.target.value;telaProdutos()};
+    $("#sLoja").onchange=e=>{S.ploja=e.target.value;telaProdutos()};ligaOrd(telaProdutos);
     document.querySelectorAll(".cats button").forEach(b=>b.onclick=()=>{S.pcat=b.dataset.g;telaProdutos()});
     return;
   }
@@ -374,7 +374,7 @@ function telaProdutos(){
   $("#m").innerHTML=h;
   $("#sMes").onchange=e=>{S.pmes=e.target.value;if(S.pdia&&S.pmes&&!S.pdia.startsWith(S.pmes))S.pdia="";S.aberto="";S.lim=30;telaProdutos()};
   $("#sDia").onchange=e=>{S.pdia=e.target.value;if(S.pdia)S.pmes=S.pdia.slice(0,7);S.aberto="";S.lim=30;telaProdutos()};
-  $("#sLoja").onchange=e=>{S.ploja=e.target.value;S.aberto="";S.lim=30;telaProdutos()};
+  $("#sLoja").onchange=e=>{S.ploja=e.target.value;S.aberto="";S.lim=30;telaProdutos()};ligaOrd(telaProdutos);
   document.querySelectorAll(".cats button").forEach(b=>b.onclick=()=>{S.pcat=b.dataset.g;S.aberto="";S.lim=30;telaProdutos()});
   document.querySelectorAll("tr.cl").forEach(t=>t.onclick=()=>{S.aberto=S.aberto===t.dataset.p?"":t.dataset.p;telaProdutos()});
   const bm=$("#bMais");if(bm)bm.onclick=()=>{S.lim+=50;telaProdutos()};
@@ -404,6 +404,9 @@ function precoRef(c){
     for(const [cc,[v,q]] of Object.entries(t))if(q>0&&v>0)PREF[cc]=v/q}catch(e){}}
   return PREF[c];
 }
+// 04/12 (Gabriel): prioridade dos produtos — por valor vendido (padrão) ou por quantidade
+const ordCmp=(a,b)=>S.ord==="q"?(b.q-a.q||b.v-a.v):(b.v-a.v||b.q-a.q);
+const ligaOrd=f=>document.querySelectorAll("[data-ord]").forEach(b=>b.onclick=()=>{S.ord=b.dataset.ord;f()});
 /* junta o mesmo produto em cores diferentes (soma qtd, valor, lojas e meses); preço médio parecido confirma que é o mesmo */
 function juntarCores(pr){
   const grp={};
@@ -419,7 +422,7 @@ function juntarCores(pr){
       for(const [m,v] of Object.entries(x.pm||{}))cl.pm[m]=(cl.pm[m]||0)+v}}
   for(const g of juntos){g.itens.sort((a,b)=>b.v-a.v);const p0=g.itens[0];g.n=g.itens.length>1?nomeSemCor(p0.n):p0.n;g.c=g.itens.map(i=>i.c).join(", ");g.m=p0.m;g.cores=g.itens.length;
     if(g.cores>1)g.n+=` · ${g.cores} cores`}
-  return juntos.sort((a,b)=>b.v-a.v);
+  return juntos.sort(ordCmp);
 }
 /* ---------- aba Metas por produto: 10 mais vendidos de cada categoria, média por dia e meta diária por loja ---------- */
 function telaMetas(){
@@ -455,12 +458,12 @@ function telaMetas(){
   }
   // 02/12 (Gabriel): mesmo produto em cores diferentes vira UM produto (a cor sai do nome)
   const juntos=juntarCores(pr);
-  let top=juntos.sort((a,b)=>b.v-a.v).slice(0,10);
+  let top=juntos.sort(ordCmp).slice(0,10);
   // 03/12 (Gabriel): Metas por subcategoria — mesmas regras, com os 5 mais vendidos da rede em cada subcategoria
   const MSUB=S.aba==="msub";let subsList=[];
   if(MSUB){const SUBS=P.subs||{},sg=x=>SUBS[x.itens[0].c]||"",by={};for(const x of juntos){const k=sg(x);if(k)(by[k]||=[]).push(x)}
     subsList=Object.entries(by).map(([n,l])=>[n,l.reduce((s,x)=>s+x.v,0)]).sort((a,b)=>b[1]-a[1]);
-    if(!subsList.some(([n])=>n===S.msub))S.msub=subsList[0]?.[0]||"";top=(by[S.msub]||[]).slice().sort((a,b)=>b.v-a.v).slice(0,5)}
+    if(!subsList.some(([n])=>n===S.msub))S.msub=subsList[0]?.[0]||"";top=(by[S.msub]||[]).slice().sort(ordCmp).slice(0,5)}
   // 03/12 (Gabriel): estoque por loja (disponível e mostruário) — BI > Estoque por Loja, lido todo dia; "97" = CD
   const E=P.estoque,nn=lj=>String(P.lojas[lj]?.num??"").padStart(2,"0");
   const eL=(x,lj,t="d")=>E?x.itens.reduce((s,it)=>s+(E[t]?.[it.c]?.[nn(lj)]||0),0):0;
@@ -501,10 +504,11 @@ function telaMetas(){
     <label>Meta = base + 40%</label>
     <label>Ver</label><span class="vis"><button id="vMes" class="${SEM?"":"on"}">Por mês</button><button id="vSem" class="${SEM?"on":""}">Por semana</button></span>
     <label>Loja</label><select id="mLoja"><option value="">Todas as lojas${S.reg?" do "+S.reg:""}</option>${lojas.map(lj=>`<option value="${lj}" ${S.mloja===lj?"selected":""}>${esc(nomeLoja(lj))}</option>`).join("")}</select>
+    <label>Ordenar por</label><span class="vis"><button data-ord="v" class="${S.ord==="q"?"":"on"}">Valor (R$)</button><button data-ord="q" class="${S.ord==="q"?"on":""}">Quantidade</button></span>
     <button class="mais" id="mCsv" style="margin:0">Baixar planilha (CSV)</button></div>
     <div class="cats">${grupos.map(g=>`<button data-g="${g}" class="${S.pcat===g?"on":""}" style="${S.pcat===g?`background:${corDe(g)};border-color:${corDe(g)}`:""}"><i class="cor" style="background:${corDe(g)}"></i>${esc(D.nomes[g]||P.grupos[g])}</button>`).join("")}</div>
     ${MSUB?`<div class="cats subc">${subsList.map(([n])=>`<button data-sub="${esc(n)}" class="${S.msub===n?"on":""}">${esc(n)}</button>`).join("")}</div>`:""}
-    <p class="lead" style="margin:0"><b>${MSUB?`5 mais vendidos de ${esc(S.msub)} (${esc(nomeCat)})`:`10 mais vendidos de ${esc(nomeCat)}`} na rede toda</b> · base: ${perTxt} · ${S.reg?esc(REGS.find(r=>r[0]===S.reg)[1]):"Rede toda"} · ${lojas.length} lojas em funcionamento</p>
+    <p class="lead" style="margin:0"><b>${MSUB?`5 mais vendidos de ${esc(S.msub)} (${esc(nomeCat)})`:`10 mais vendidos de ${esc(nomeCat)}`} na rede toda</b>${S.ord==="q"?" (por quantidade)":" (por valor)"} · base: ${perTxt} · ${S.reg?esc(REGS.find(r=>r[0]===S.reg)[1]):"Rede toda"} · ${lojas.length} lojas em funcionamento</p>
     <p class="sub" style="margin:6px 0 0"><b>Regra da meta:</b> meta do mês = ${sel.length>1?"média por mês vendida":"o que foi vendido"} em ${perTxt} <b>+ 40%</b>, <b>dividida entre todas as lojas da rede proporcional ao faturamento de cada uma</b> (fatia da loja na venda total da rede em ${perTxt}), arredondada pra cima, no mínimo 2 por mês. Mesmo produto em cores diferentes conta como um só.${SEM?" <b>Por semana</b> = meta do mês ÷ 4,3 semanas (média por semana).":""}</p></div>`;
   if(!top.length){$("#m").innerHTML=h+'<div class="card">Sem venda neste recorte.</div>';ligaMetas.metaLoja=metaLoja;ligaMetas([],lojas,nomeCat,perTxt);return}
   if(!S.mloja){
@@ -541,7 +545,7 @@ function telaMetas(){
   $("#m").innerHTML=h;ligaMetas.metaLoja=metaLoja;ligaMetas.vend={o:vOnt,m:vMes};ligaMetas(top,lojas,nomeCat,perTxt);
 }
 function ligaMetas(top,lojas,nomeCat,perTxt){
-  $("#mPer").onchange=e=>{S.mper=e.target.value;telaMetas()};
+  $("#mPer").onchange=e=>{S.mper=e.target.value;telaMetas()};ligaOrd(telaMetas);
   $("#mLoja").onchange=e=>{S.mloja=e.target.value;telaMetas()};
   $("#vMes").onclick=()=>{S.mvis="mes";telaMetas()};document.querySelectorAll("[data-mc]").forEach(b=>b.onclick=()=>{S.mcel=b.dataset.mc;telaMetas()});$("#vSem").onclick=()=>{S.mvis="sem";telaMetas()};
   document.querySelectorAll(".cats button[data-g]").forEach(b=>b.onclick=()=>{S.pcat=b.dataset.g;telaMetas()});
