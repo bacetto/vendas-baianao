@@ -612,7 +612,8 @@ function telaRuptura(){
     const prec=falta+(H2?meta:0),comprar=Math.max(0,prec-tot),porDia=meta/dMes,dura=porDia>0?tot/porDia:Infinity;
     const zer=lojasV.filter(l=>eL(x,l)<=0).length,st=tot<=0?0:tot<falta?1:(H2&&tot<prec)?2:3;
     const r={x,meta,vend,falta,tot,cd,lj,prec,comprar,dura,zer,st};cache.set(x,r);return r};
-  const blocos=grupos.map(g=>[`${nCat(g)} — 10 mais vendidos`,top10(g),g]).filter(([,l])=>l.length);
+  if(!S.pcat||!grupos.includes(S.pcat))S.pcat=grupos.includes("05")?"05":grupos[0];
+  const blocos=[S.pcat].map(g=>[`${nCat(g)} — 10 mais vendidos`,top10(g),g]).filter(([,l])=>l.length);
   const unicos=[...new Set(blocos.flatMap(([,l])=>l))].map(calc);
   const qt=v=>Math.round(v||0).toLocaleString("pt-BR");
   const perTxt=sel.length>1?`${MESES[+sel[0].slice(5,7)-1]} a ${MESES[+sel[sel.length-1].slice(5,7)-1]}`:MESES_L[+sel[0].slice(5,7)-1];
@@ -624,8 +625,9 @@ function telaRuptura(){
     <label>Mostrar</label><span class="vis"><button id="rF2" class="${SO?"":"on"}">Todos os produtos da meta</button><button id="rF1" class="${SO?"on":""}">Só o que vai faltar</button></span>
     <label>Ordenar por</label><span class="vis"><button data-ord="v" class="${S.ord==="q"?"":"on"}">Valor (R$)</button><button data-ord="q" class="${S.ord==="q"?"on":""}">Quantidade</button></span>
     <button class="mais" id="rCsv" style="margin:0">Baixar lista de compra (CSV)</button></div>
+    <div class="cats">${grupos.map(gg=>`<button data-g="${gg}" class="${S.pcat===gg?"on":""}" style="${S.pcat===gg?`background:${corDe(gg)};border-color:${corDe(gg)}`:""}"><i class="cor" style="background:${corDe(gg)}"></i>${esc(nCat(gg))}</button>`).join("")}</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 8px">${ST.map(([t,d],i)=>(i===2&&!H2)?"":`<div style="flex:1;min-width:170px;border:1px solid var(--line);border-radius:10px;padding:8px 12px"><span class="st-b st-${i}">${esc(t)}</span><b style="display:block;font-size:22px;margin-top:4px">${cnt(i)}</b><span class="sub">${esc(d)}</span></div>`).join("")}<div style="flex:1;min-width:170px;border:1px solid var(--line);border-radius:10px;padding:8px 12px"><span class="st-b" style="background:var(--navy);color:#fff">Comprar</span><b style="display:block;font-size:22px;margin-top:4px">${qt(unicos.reduce((s,r)=>s+r.comprar,0))} un</b><span class="sub">em ${unicos.filter(r=>r.comprar>0).length} de ${unicos.length} produtos</span></div></div>
-    <p class="sub" style="margin:0"><b>Os produtos são os mesmos da aba Metas por produto</b>: os 10 mais vendidos de cada categoria (rede toda, base ${esc(perTxt)}, mesma meta e mesma ordem). <b>Comprar</b> = o que falta vender pra bater a meta ${H2?`de ${esc(mesTxt)} + a meta inteira de ${esc(proxTxt)}`:`até o fim de ${esc(mesTxt)}`} − o estoque de hoje (todas as lojas + CD). <b>Dura</b> = quantos dias o estoque aguenta vendendo no ritmo da meta (faltam ${resta} dias pro fim de ${esc(mesTxt)}).</p></div>`;
+    <p class="sub" style="margin:0"><b>Os produtos são os mesmos da aba Metas por produto</b>: os 10 mais vendidos de ${esc(nCat(S.pcat))} (rede toda, base ${esc(perTxt)}, mesma meta e mesma ordem). <b>Comprar</b> = o que falta vender pra bater a meta ${H2?`de ${esc(mesTxt)} + a meta inteira de ${esc(proxTxt)}`:`até o fim de ${esc(mesTxt)}`} − o estoque de hoje (todas as lojas + CD). <b>Dura</b> = quantos dias o estoque aguenta vendendo no ritmo da meta (faltam ${resta} dias pro fim de ${esc(mesTxt)}).</p></div>`;
   if(!E){$("#m").innerHTML=h+'<div class="card">O estoque ainda não foi lido do portal. Volte depois da atualização da 01:00.</div>';ligaRup([],mesTxt,proxTxt,H2,nomeCat,ST);return}
   const tabela=(tit,lista,g)=>{const rs=lista.map((x,i)=>[i+1,calc(x)]).filter(([,r])=>!SO||r.st<3);
     if(SO&&!rs.length)return "";
@@ -643,11 +645,12 @@ function ligaRup(blocos,mesTxt,proxTxt,H2,nomeCat,ST){
   $("#mPer").onchange=e=>{S.mper=e.target.value;telaRuptura()};ligaOrd(telaRuptura);
   $("#rH1").onclick=()=>{S.rhor="mes";telaRuptura()};$("#rH2").onclick=()=>{S.rhor="2";telaRuptura()};
   $("#rF1").onclick=()=>{S.rfil="risco";telaRuptura()};$("#rF2").onclick=()=>{S.rfil="todos";telaRuptura()};
+  document.querySelectorAll(".cats button[data-g]").forEach(b=>b.onclick=()=>{S.pcat=b.dataset.g;telaRuptura()});
   $("#rCsv").onclick=()=>{
     const nCat=g=>D.nomes[g]||P.grupos[g]||g;const L=[["Categoria","Produto","Códigos","Marca","Posição","Meta do mês (un)","Vendido no mês (un)","Falta vender (un)","Estoque lojas","Estoque CD","Estoque total","Dura (dias)","Lojas sem estoque","Situação",`Comprar (${H2?mesTxt+" + "+proxTxt:"resto de "+mesTxt})`]];
     for(const [t,l] of blocos)l.forEach((r,i)=>L.push([nCat(r.x.g),r.x.n,r.x.c,r.x.m||"",(i+1)+"º da categoria",r.meta,r.vend,r.falta,r.lj,r.cd,r.tot,r.tot<=0?0:r.dura===Infinity?"":Math.floor(r.dura),r.zer,ST[r.st][0],r.comprar]));
     const csv="﻿"+L.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(";")).join("\r\n");
-    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`ruptura-${(P.ate||"").slice(0,10)}.csv`;a.click();};
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`ruptura-${(blocos[0]?.[0]||"").split(" — ")[0].toLowerCase().replace(/[^a-z0-9]+/gi,"-")}-${(P.ate||"").slice(0,10)}.csv`;a.click();};
 }
 carrega();
 </script>
