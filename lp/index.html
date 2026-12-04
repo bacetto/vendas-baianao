@@ -265,7 +265,7 @@ function telaProd(){
   <div class="tw"><table><thead><tr><th>#</th><th>Produto</th><th class="n">Qtd</th><th class="n">Vendido</th><th class="n">Custo</th><th class="n">Lucro</th><th class="n">Margem</th><th style="width:14%" class="n">Margem (barra cheia = 100%)</th></tr></thead><tbody>`;
   const maxLu=Math.max(1,...lista.map(g=>g.lu));
   h+=lista.slice(0,S.lim).map((g,i)=>{const ab=S.aberto===g.k;
-    let r=`<tr class="cl" data-k="${esc(g.k)}"><td>${i+1}</td><td><b>${esc(g.n)}</b><div class="cod">${esc(g.c)}${g.m?" · "+esc(g.m):""}${!S.cat?" · "+esc(D.grupos[g.g]||g.g):""}${g.sem>0.005?` · <span class="down">${brl(g.sem)} sem custo</span>`:""}</div></td><td class="n">${int(g.q)}</td><td class="n">${brl(g.v)}</td><td class="n">${brl(g.cu)}</td><td class="n"><b>${brl(g.lu)}</b></td><td class="n"><b>${pc(g.mg)}</b></td><td><div class="bw"><div class="bar"><div style="width:${Math.min(100,Math.max(0.5,(g.mg||0)*100))}%;background:${corDe(g.g)}"></div></div></div></td></tr>`;
+    let r=`<tr class="cl" data-k="${esc(g.k)}"><td>${i+1}</td><td><b>${esc(g.n)}</b><div class="cod">${esc(g.c)}${g.m?" · "+esc(g.m):""}${!S.cat?" · "+esc(D.grupos[g.g]||g.g):""}${g.sem>0.005?` · <span class="down">${brl(g.sem)} sem custo</span>`:""}${g.itens.some(x=>x.cus.some(k=>k[2]&&k[2][0]==="r"))?` · <span title="custo calculado pelo resumo do Universo">custo calculado</span>`:""}</div></td><td class="n">${int(g.q)}</td><td class="n">${brl(g.v)}</td><td class="n">${brl(g.cu)}</td><td class="n"><b>${brl(g.lu)}</b></td><td class="n"><b>${pc(g.mg)}</b></td><td><div class="bw"><div class="bar"><div style="width:${Math.min(100,Math.max(0.5,(g.mg||0)*100))}%;background:${corDe(g.g)}"></div></div></div></td></tr>`;
     if(ab)r+=`<tr class="det"><td colspan="8">${detalhe(g)}</td></tr>`;return r}).join("");
   h+=`</tbody></table></div>${lista.length>S.lim?`<button class="mais" id="bMais">Mostrar mais (${lista.length-S.lim})</button>`:""}</div>`;
   h+=rodape();
@@ -299,7 +299,7 @@ function telaImp(){
   <div class="tw"><table><thead><tr><th>#</th><th>Produto</th><th class="n">Qtd</th><th class="n">Vendido</th><th class="n">Custo produto</th><th class="n">Impostos e desp.</th><th class="n">Lucro</th><th class="n">Margem</th><th style="width:12%" class="n">Margem (barra cheia = 100%)</th></tr></thead><tbody>`;
   const maxLu=Math.max(1,...lista.map(g=>g.la));
   h+=lista.slice(0,S.lim).map((g,i)=>{const ab=S.aberto===g.k;
-    let r=`<tr class="cl" data-k="${esc(g.k)}"><td>${i+1}</td><td><b>${esc(g.n)}</b><div class="cod">${esc(g.c)}${g.m?" · "+esc(g.m):""}${!S.cat?" · "+esc(D.grupos[g.g]||g.g):""}${g.sem>0.005?` · <span class="down">${brl(g.sem)} sem custo</span>`:""}${g.semimp>0.005?` · <span class="down">${brl(g.semimp)} no e-commerce, fora</span>`:""}</div></td><td class="n">${int(g.q)}</td><td class="n">${brl(g.vi)}</td><td class="n">${brl(g.ci)}</td><td class="n">${brl(g.dp)}</td><td class="n"><b class="${g.la<0?"down":""}">${brl(g.la)}</b></td><td class="n"><b class="${g.ma<0?"down":""}">${pc(g.ma)}</b></td><td><div class="bw"><div class="bar"><div style="width:${Math.min(100,Math.max(0.5,(g.ma||0)*100))}%;background:${corDe(g.g)}"></div></div></div></td></tr>`;
+    let r=`<tr class="cl" data-k="${esc(g.k)}"><td>${i+1}</td><td><b>${esc(g.n)}</b><div class="cod">${esc(g.c)}${g.m?" · "+esc(g.m):""}${!S.cat?" · "+esc(D.grupos[g.g]||g.g):""}${g.sem>0.005?` · <span class="down">${brl(g.sem)} sem custo</span>`:""}${g.itens.some(x=>x.cus.some(k=>k[2]&&k[2][0]==="r"))?` · <span title="custo calculado pelo resumo do Universo">custo calculado</span>`:""}${g.semimp>0.005?` · <span class="down">${brl(g.semimp)} no e-commerce, fora</span>`:""}</div></td><td class="n">${int(g.q)}</td><td class="n">${brl(g.vi)}</td><td class="n">${brl(g.ci)}</td><td class="n">${brl(g.dp)}</td><td class="n"><b class="${g.la<0?"down":""}">${brl(g.la)}</b></td><td class="n"><b class="${g.ma<0?"down":""}">${pc(g.ma)}</b></td><td><div class="bw"><div class="bar"><div style="width:${Math.min(100,Math.max(0.5,(g.ma||0)*100))}%;background:${corDe(g.g)}"></div></div></div></td></tr>`;
     if(ab)r+=`<tr class="det"><td colspan="9">${detalheImp(g)}</td></tr>`;return r}).join("");
   h+=`</tbody></table></div>${lista.length>S.lim?`<button class="mais" id="bMais">Mostrar mais (${lista.length-S.lim})</button>`:""}</div>`;
   // por categoria
@@ -325,11 +325,11 @@ function detalheImp(g){
   if(mm.length>1)h+=`<div class="sub" style="margin:12px 0 6px"><b>Mês a mês</b> (lucro após impostos · margem):</div><div class="mes">${mm.map(([m,o])=>`<div>${nomeMes(m).slice(0,3)}<b>${mi(o.la)}</b>${pc(o.ma)}</div>`).join("")}</div>`;
   return h+`<div class="sub" style="margin-top:8px">O custo do produto usado está na aba Lucro por produto.</div>`;
 }
-const FONTE={m:"mais frequente nos orçamentos do mês",a:"último custo antes do mês",d:"primeiro custo depois do mês (aproximado)"};
+const FONTE={m:"mais frequente nos orçamentos do mês",a:"último custo antes do mês",d:"primeiro custo depois do mês (aproximado)",r:"calculado pelo resumo do Universo: produto que nunca passou por orçamento"};
 function detalhe(g){
   // custo usado de cada código
   let h=`<div class="sub" style="margin-bottom:6px"><b>Custo usado</b> (custo unitário do produto no Universo):</div><table class="mini"><thead><tr><th>Código</th><th>Mês</th><th class="n">Custo un.</th><th>De onde</th></tr></thead><tbody>`;
-  for(const x of g.itens)for(const [m,cu,fo] of x.cus){h+=`<tr><td>${esc(x.c)} <span class="cod">${esc(x.n)}</span></td><td>${nomeMes(m)}</td><td class="n">${brl(cu)}</td><td class="sub">${fo?FONTE[fo[0]]+(fo[0]==="m"?` (${fo[1]} orçamento${fo[1]>1?"s":""}${fo[3]-fo[2]>0.009?`; variou de ${brl(fo[2])} a ${brl(fo[3])}`:""})`:` (${dtBR(fo[1])})`):""}</td></tr>`}
+  for(const x of g.itens)for(const [m,cu,fo] of x.cus){h+=`<tr><td>${esc(x.c)} <span class="cod">${esc(x.n)}</span></td><td>${nomeMes(m)}</td><td class="n">${brl(cu)}</td><td class="sub">${fo?FONTE[fo[0]]+(fo[0]==="m"?` (${fo[1]} orçamento${fo[1]>1?"s":""}${fo[3]-fo[2]>0.009?`; variou de ${brl(fo[2])} a ${brl(fo[3])}`:""})`:fo[0]==="r"?` (o mesmo custo saiu em ${fo[1]} dias)`:` (${dtBR(fo[1])})`):""}</td></tr>`}
   for(const x of g.itens)if(!x.cus.length)h+=`<tr><td>${esc(x.c)} <span class="cod">${esc(x.n)}</span></td><td>—</td><td class="n">—</td><td class="down">sem custo no Universo</td></tr>`;
   h+=`</tbody></table>`;
   // por loja
@@ -362,7 +362,7 @@ function telaCat(){
   }
   h+=rodape();$("#m").innerHTML=h;liga();
 }
-const rodape=()=>`<div class="foot"><b>Como é a conta:</b> a venda é a mesma da página Vendas por Categoria (valor e quantidade de cada produto, com as devoluções já tiradas). O custo é o <b>custo unitário do produto no Universo</b>, o mesmo que aparece nos orçamentos. Em cada mês vale o custo mais frequente nos orçamentos daquele mês. Se o produto não teve orçamento no mês, vale o último custo antes do mês.<br>
+const rodape=()=>`<div class="foot"><b>Como é a conta:</b> a venda é a mesma da página Vendas por Categoria (valor e quantidade de cada produto, com as devoluções já tiradas). O custo é o <b>custo unitário do produto no Universo</b>, o mesmo que aparece nos orçamentos. Em cada mês vale o custo mais frequente nos orçamentos daquele mês. Se o produto não teve orçamento no mês, vale o último custo antes do mês. Produto que nunca passou por orçamento tem o custo <b>calculado pelo resumo do Universo</b>: num dia em que ele foi o único produto sem custo da loja, o custo dele é o que sobra do custo da venda depois de tirar os outros produtos e a taxa fixa do Universo${D.taxaUniverso?` (${pc(D.taxaUniverso,2)} da venda)`:""}. Só vale quando o mesmo custo aparece em pelo menos 2 dias; aparece marcado "custo calculado".<br>
 <b>Atenção:</b> isso é o lucro sobre o custo do produto. A margem do resumo de vendas do Universo (a dos regionais) usa um custo maior, com impostos e despesas, então os dois números não se comparam (a aba <b>Após impostos</b> põe tudo na régua do Universo). Venda de produto sem custo no Universo fica fora do lucro e da margem.<br>Custos guardados desde ${dtBR(D.custoDesde)}.</div>`;
 carrega();
 </script>

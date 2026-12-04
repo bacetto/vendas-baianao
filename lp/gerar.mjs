@@ -53,8 +53,8 @@ if (!TESTE) try {
 } catch (e) { console.log("⚠️ resumo por loja não lido (" + String(e.message).slice(0, 60) + ") — aba após impostos fica sem dados"); }
 
 // 2) histórico de custos já guardado: { id: [data, [[código, custoUnit], ...]] }
-let hist = {};
-if (!TESTE) try { hist = abreSimetrico(await baixa("lp-base", "custos.enc")).hist || {}; console.log(`✅ histórico de custos guardado: ${Object.keys(hist).length} orçamentos`); }
+let hist = {}, dias = {};   // dias: { "AAAA-MM-DD": { loja: [venda, custoVenda, [[código, qtd, valor], ...]] } } (resumo do Universo por loja-dia)
+if (!TESTE) try { const b = abreSimetrico(await baixa("lp-base", "custos.enc")); hist = b.hist || {}; dias = b.dias || {}; console.log(`✅ histórico guardado: ${Object.keys(hist).length} orçamentos · ${Object.keys(dias).length} dias de resumo`); }
 catch (e) { console.log("⚠️ sem histórico guardado ainda (" + String(e.message).slice(0, 60) + ") — começa do que o portal tem"); }
 
 // 3) orçamentos do portal (só leitura, em páginas de 100, com pausa: leve pro portal)
@@ -101,11 +101,44 @@ try {
     guarda(r); await page.waitForTimeout(300);
   }
   console.log(`✅ orçamentos lidos agora: ${lidosAgora} (${tp} páginas) · no histórico: ${Object.keys(hist).length}`);
+
+  // 3b) resumo do Universo por loja e dia (venda e custo da venda) + produtos vendidos no dia: serve para descobrir, por
+  //     diferença, o custo de produto que nunca passou por orçamento. Lê os dias que faltam (desde 21/08) e relê os 3 últimos.
+  //     Para de ler aos 15 min (o resto fica para o dia seguinte). Se o portal suspender a fonte, para na hora.
+  const ontem = new Date(Date.now() - 3 * 3600e3 - 864e5).toISOString().slice(0, 10);
+  const lista = []; for (let d = new Date("2026-08-21T12:00:00Z"); d.toISOString().slice(0, 10) <= ontem; d.setUTCDate(d.getUTCDate() + 1)) lista.push(d.toISOString().slice(0, 10));
+  const reler = new Set(lista.slice(-3)), fila = lista.filter((D) => !dias[D] || reler.has(D)), t0 = Date.now();
+  let lidosDias = 0;
+  for (const D of fila) {
+    if (Date.now() - t0 > 15 * 60e3) { console.log(`⚠️ resumo por dia: parou no tempo, faltam ${fila.length - lidosDias} dias (seguem amanhã)`); break; }
+    let r = null, susp = false;
+    for (let t = 0; t < 3 && !r && !susp; t++) {
+      try {
+        r = await page.evaluate(async (D) => {
+          let req; self.webpackChunk_N_E.push([[Symbol()], {}, (x) => { req = x; }]);
+          let api = null; try { if (req(64665)?.x1?.get) api = req(64665).x1; } catch (e) {}
+          if (!api) for (const m of Object.values(req.c || {})) { const x = m?.exports?.x1; if (x?.get && x?.post) { api = x; break; } }
+          const res = await api.get(`/vendas-lojas/resumo?dataInicio=${D}&dataFim=${D}`);
+          await new Promise((ok) => setTimeout(ok, 1500));
+          const adp = await api.get(`/analise-dinamica-produto/dados?dataInicio=${D}&dataFim=${D}`);
+          const L = {};
+          for (const l of res.porLoja || []) L[String(l.filial).trim()] = [Math.round((l.mercantil?.venda || 0) * 100) / 100, Math.round((l.margem?.custoVenda || 0) * 100) / 100, []];
+          for (const l of adp.linhas || []) { const k = String(l.loja).trim(); if (!L[k]) continue;
+            L[k][2].push([String(l.produto).split(" - ")[0].trim(), l.tipo === "DEVOLUCAO" ? -Math.abs(l.quantidade) : Number(l.quantidade), Math.round(Number(l.valorTotal) * 100) / 100]); }
+          return L;
+        }, D);
+      } catch (e) { const m = String(e.message); if (/indispon|suspens/i.test(m)) susp = true; else await page.waitForTimeout(8000 * (t + 1)); }
+    }
+    if (susp) { console.log("⚠️ resumo por dia: o portal suspendeu a fonte de vendas — para por hoje"); break; }
+    if (r) { dias[D] = r; lidosDias++; }
+    await page.waitForTimeout(3000);
+  }
+  console.log(`✅ resumo por dia: ${lidosDias} dias lidos agora · ${Object.keys(dias).length} guardados`);
 } catch (e) {
   console.log("⚠️ orçamentos não lidos agora: " + String(e.message).slice(0, 100) + " — usa só o histórico guardado");
 } finally { await browser.close().catch(() => {}); }
 if (!Object.keys(hist).length) throw new Error("sem nenhum custo (nem do portal nem guardado)");
-fs.writeFileSync("saida/custos.json", JSON.stringify({ hist }));
+fs.writeFileSync("saida/custos.json", JSON.stringify({ hist, dias }));
 
 // 4) custo de cada produto em cada mês
 const porCod = {};   // código → [[data, custo], ...]
@@ -125,15 +158,43 @@ function custoMes(c, mes) {
   const dep = rs.filter((r) => r[0].slice(0, 7) > mes).sort((a, b) => (a[0] < b[0] ? -1 : 1));
   return dep.length ? { u: dep[0][1], f: "d", d: dep[0][0] } : null;
 }
+// 4b) custo descoberto pelo resumo, para produto que nunca passou por orçamento. Em cada loja-dia o Universo dá o custo da
+//     venda = custo dos produtos + taxa fixa × venda (medida: ~32,85%). Se só UM produto do dia não tem custo conhecido,
+//     o custo dele = (custo da venda − taxa × venda − custo dos outros) ÷ quantidade. Vale só quando 2+ dias dão o mesmo
+//     custo a ±1% (testado nos produtos de custo conhecido: ~92% dentro de 2%; a maior parte do resto era outro custo real).
+const custoConhecido = (c, D) => custoMes(c, D.slice(0, 7))?.u ?? null;
+const taxas = [];
+for (const [D, L] of Object.entries(dias)) for (const [V, C, it] of Object.values(L)) {
+  if (!(V > 1000)) continue; let P = 0, vt = 0, ok = true;
+  for (const [c, q, v] of it) { vt += v; const u = custoConhecido(c, D); if (u == null) { ok = false; break; } P += u * q; }
+  if (ok && Math.abs(vt - V) < 0.01 * V) taxas.push((C - P) / V);
+}
+taxas.sort((a, b) => a - b);
+const taxa = taxas.length >= 30 ? taxas[Math.floor(taxas.length / 2)] : null;
+const estObs = {};
+if (taxa != null) for (const [D, L] of Object.entries(dias)) for (const [V, C, it] of Object.values(L)) {
+  if (!(V > 0)) continue; let P = 0; const qn = {};
+  for (const [c, q] of it) { const u = custoConhecido(c, D); if (u == null) qn[c] = (qn[c] || 0) + q; else P += u * q; }
+  const unk = Object.entries(qn).filter(([, q]) => q !== 0);
+  if (unk.length === 1 && unk[0][1] > 0) (estObs[unk[0][0]] ||= []).push([D, (C - taxa * V - P) / unk[0][1]]);
+}
+const estimado = {};
+for (const [c, obs] of Object.entries(estObs)) {
+  const e = obs.map((o) => o[1]).filter((x) => x > 0).sort((a, b) => a - b); if (e.length < 2) continue;
+  let best = null; for (const a of e) { const g = e.filter((b) => Math.abs(b - a) <= 0.01 * a); if (!best || g.length > best.length) best = g; }
+  if (best.length >= 2) estimado[c] = { u: Math.round(best[Math.floor(best.length / 2)] * 100) / 100, n: best.length };
+}
+console.log(`✅ custo descoberto pelo resumo: ${Object.keys(estimado).length} produtos (de ${Object.keys(estObs).length} com alguma observação) · taxa medida em ${taxas.length} loja-dias`);
+
 const meses = {};
 let comCusto = 0, semCusto = 0;
 for (const [mes, M] of Object.entries(prod.meses || {})) {
   meses[mes] = { ate: M.ate, prods: (M.prods || []).map(([g, c, n, m, l]) => {
-    const k = custoMes(c, mes); k ? comCusto++ : semCusto++;
-    return [g, c, n, m, l, k ? k.u : null, k ? (k.f === "m" ? ["m", k.n, k.min, k.max] : [k.f, k.d]) : null];
+    const k = custoMes(c, mes) || (estimado[c] ? { u: estimado[c].u, f: "r", n: estimado[c].n } : null); k ? comCusto++ : semCusto++;
+    return [g, c, n, m, l, k ? k.u : null, k ? (k.f === "m" ? ["m", k.n, k.min, k.max] : k.f === "r" ? ["r", k.n] : [k.f, k.d]) : null];
   }) };
 }
-const out = { geradoEm: new Date().toISOString(), ano: prod.ano, ate: prod.ate, custoDesde, resumo, lojas: prod.lojas, grupos: prod.grupos, subs: prod.subs || {}, meses };
+const out = { geradoEm: new Date().toISOString(), ano: prod.ano, ate: prod.ate, custoDesde, resumo, taxaUniverso: taxa, lojas: prod.lojas, grupos: prod.grupos, subs: prod.subs || {}, meses };
 fs.writeFileSync("saida/lp.json", JSON.stringify(out));
 console.log(`✅ lp.json: ${Object.keys(meses).length} meses · produto×mês com custo: ${comCusto}, sem custo: ${semCusto} · custos desde ${custoDesde}`);
 
