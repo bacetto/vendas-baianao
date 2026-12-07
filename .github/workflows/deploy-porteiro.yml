@@ -36,3 +36,5 @@ jobs:
           sleep 5
           curl -s https://porteiro-baianao.gabriel-bacetto.workers.dev/ ; echo
           curl -s -X POST https://porteiro-baianao.gabriel-bacetto.workers.dev/entrar -H "Origin: https://bacetto.github.io" -H "Content-Type: application/json" -d '{"usuario":"teste","senha":"x","codigo":"000000"}'; echo
+          # 07/12: usuário real com senha errada (roda o PBKDF2): tem que voltar 401 em JSON, não erro do Cloudflare
+          for i in 1 2 3; do curl -s -o /tmp/r -w "gabriel senha errada -> HTTP %{http_code} em %{time_total}s\n" -X POST https://porteiro-baianao.gabriel-bacetto.workers.dev/entrar -H "Origin: https://bacetto.github.io" -H "Content-Type: application/json" -d '{"usuario":"gabriel","senha":"teste-errada","codigo":"000000"}'; head -c 200 /tmp/r; echo; done
