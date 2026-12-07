@@ -62,13 +62,15 @@ jobs:
         run: |
           [ -n "$SENHA" ] || { echo "Falta o secret DADOS_CHAVE"; exit 1; }
           if [ "$ACAO" = "conectar-whatsapp-robo" ]; then echo "seguir=1" >> "$GITHUB_OUTPUT"; exit 0; fi
-          outros() { gh run list -R "$REPO" -w robo-descontos.yml -L 20 --json databaseId,status \
-            --jq "[.[]|select(.databaseId != ${{ github.run_id }} and .status != \"completed\")]|length"; }
+          # 07/12: rodada "fantasma" (presa na fila do GitHub há 20+ min sem nunca começar) não conta como robô rodando
+          VIVO='(.status == "in_progress" or ((now - (.createdAt|fromdateiso8601)) < 1200))'
+          outros() { gh run list -R "$REPO" -w robo-descontos.yml -L 20 --json databaseId,status,createdAt \
+            --jq "[.[]|select(.databaseId != ${{ github.run_id }} and .status != \"completed\" and $VIVO)]|length"; }
           if [ "${{ github.event.inputs.sucessor }}" = "1" ]; then
             # sucessor: espera o anterior soltar o WhatsApp (até 6 min)
             # 02/12: espera só os turnos MAIS ANTIGOS (dois sucessores esperando um pelo outro travavam e os dois saíam)
-            antigos() { gh run list -R "$REPO" -w robo-descontos.yml -L 20 --json databaseId,status \
-              --jq "[.[]|select(.databaseId < ${{ github.run_id }} and .status != \"completed\")]|length"; }
+            antigos() { gh run list -R "$REPO" -w robo-descontos.yml -L 20 --json databaseId,status,createdAt \
+              --jq "[.[]|select(.databaseId < ${{ github.run_id }} and .status != \"completed\" and $VIVO)]|length"; }
             for i in $(seq 1 36); do [ "$(antigos)" = "0" ] && break; sleep 10; done
             if [ "$(antigos)" = "0" ]; then echo "seguir=1" >> "$GITHUB_OUTPUT"; exit 0; fi
           fi
