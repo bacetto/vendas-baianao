@@ -1,6 +1,7 @@
 // Página à parte (só os donos): lucro por produto = venda − custo unitário do produto no Universo × quantidade.
 // Venda: a mesma base da página Vendas por Categoria (categorias/produtos.enc, mês × produto × loja, já sem devoluções).
-// Custo: o custo unitário de cada produto nos orçamentos do Universo (/regras-desconto/historico-orcamentos).
+// Custo (07/12, Gabriel): 1º o custo REAL de cada venda na tela Margem Venda do Universo (/margem-vendas/resumo, custo do Protheus
+//   no dia da venda; mais frequente no mês). Só se o produto não tem venda lá no mês: custo dos orçamentos (/regras-desconto/historico-orcamentos).
 //   O portal só guarda uns meses de orçamentos, então o histórico lido fica guardado (cifrado, ramo lp-base) e vai crescendo.
 //   Custo do produto no mês = o custo mais frequente nos orçamentos do mês; sem orçamento no mês, o último antes; senão o primeiro depois.
 // Saída: cifrada com a CHAVE PÚBLICA (lp/chave-publica.pem). Só quem tem a senha de um dono abre a chave privada (lp/acessos.json).
@@ -53,8 +54,9 @@ if (!TESTE) try {
 } catch (e) { console.log("⚠️ resumo por loja não lido (" + String(e.message).slice(0, 60) + ") — aba após impostos fica sem dados"); }
 
 // 2) histórico de custos já guardado: { id: [data, [[código, custoUnit], ...]] }
-let hist = {}, dias = {};   // dias: { "AAAA-MM-DD": { loja: [venda, custoVenda, [[código, qtd, valor], ...]] } } (resumo do Universo por loja-dia)
-if (!TESTE) try { const b = abreSimetrico(await baixa("lp-base", "custos.enc")); hist = b.hist || {}; dias = b.dias || {}; console.log(`✅ histórico guardado: ${Object.keys(hist).length} orçamentos · ${Object.keys(dias).length} dias de resumo`); }
+let hist = {}, dias = {}, mv = {};   // mv: { "AAAA-MM-DD": { código: [custoUnit mais frequente, nº de linhas] } } (Margem Venda)
+   // dias: { "AAAA-MM-DD": { loja: [venda, custoVenda, [[código, qtd, valor], ...]] } } (resumo do Universo por loja-dia)
+if (!TESTE) try { const b = abreSimetrico(await baixa("lp-base", "custos.enc")); hist = b.hist || {}; dias = b.dias || {}; mv = b.mv || {}; console.log(`✅ histórico guardado: ${Object.keys(hist).length} orçamentos · ${Object.keys(dias).length} dias de resumo`); }
 catch (e) { console.log("⚠️ sem histórico guardado ainda (" + String(e.message).slice(0, 60) + ") — começa do que o portal tem"); }
 
 // 3) orçamentos do portal (só leitura, em páginas de 100, com pausa: leve pro portal)
@@ -134,11 +136,42 @@ try {
     await page.waitForTimeout(3000);
   }
   console.log(`✅ resumo por dia: ${lidosDias} dias lidos agora · ${Object.keys(dias).length} guardados`);
+
+  // 3c) 07/12: custo real de cada venda (Margem Venda). Lê de 7 em 7 dias o que falta desde 01/01 e relê os 3 últimos dias.
+  //     Para aos 12 min (o resto fica pra próxima rodada). Só leitura.
+  const listaMv = []; for (let d = new Date("2026-01-01T12:00:00Z"); d.toISOString().slice(0, 10) <= ontem; d.setUTCDate(d.getUTCDate() + 1)) listaMv.push(d.toISOString().slice(0, 10));
+  const relerMv = new Set(listaMv.slice(-3)), faltaMv = listaMv.filter((D) => !mv[D] || relerMv.has(D)).reverse(), t1 = Date.now();
+  let lidosMv = 0, falhouMv = 0;
+  for (let i = 0; i < faltaMv.length; i += 7) {
+    if (Date.now() - t1 > 12 * 60e3) { console.log(`⚠️ Margem Venda: parou no tempo, faltam ${faltaMv.length - i} dias (seguem na próxima)`); break; }
+    const bloco = faltaMv.slice(i, i + 7), ini = bloco[bloco.length - 1], fim = bloco[0];
+    let r = null;
+    for (let t = 0; t < 3 && !r; t++) {
+      try {
+        r = await page.evaluate(async ([ini, fim]) => {
+          let req; self.webpackChunk_N_E.push([[Symbol()], {}, (x) => { req = x; }]);
+          let api = null; try { if (req(64665)?.x1?.get) api = req(64665).x1; } catch (e) {}
+          if (!api) for (const m of Object.values(req.c || {})) { const x = m?.exports?.x1; if (x?.get && x?.post) { api = x; break; } }
+          const res = await api.get(`/margem-vendas/resumo?dataInicio=${ini}&dataFim=${fim}`); const d = res?.data ?? res;
+          const out = {};
+          for (const l of d.linhas || []) { const D = String(l.dataMovimento || "").slice(0, 10), c = String(l.codProduto || "").trim(), u = Math.round(Number(l.custoUnitario) * 100) / 100;
+            if (!D || !c || !(u > 0)) continue; ((out[D] ||= {})[c] ||= {})[u] = (out[D][c][u] || 0) + 1; }
+          return out;
+        }, [ini, fim]);
+      } catch (e) { if (/Token|401|login/i.test(String(e.message))) await login().catch(() => {}); await page.waitForTimeout(8000 * (t + 1)); }
+    }
+    if (!r) { falhouMv += bloco.length; continue; }
+    for (const D of bloco) { const P = r[D] || {}, o = {};
+      for (const [c, f] of Object.entries(P)) { const [u, n] = Object.entries(f).sort((a, b) => b[1] - a[1])[0]; o[c] = [Number(u), Object.values(f).reduce((a, b) => a + b, 0), n]; }
+      mv[D] = o; lidosMv++; }
+    await page.waitForTimeout(3000);
+  }
+  console.log(`✅ Margem Venda: ${lidosMv} dias lidos agora${falhouMv ? ` · ${falhouMv} não lidos` : ""} · ${Object.keys(mv).length} guardados`);
 } catch (e) {
   console.log("⚠️ orçamentos não lidos agora: " + String(e.message).slice(0, 100) + " — usa só o histórico guardado");
 } finally { await browser.close().catch(() => {}); }
 if (!Object.keys(hist).length) throw new Error("sem nenhum custo (nem do portal nem guardado)");
-fs.writeFileSync("saida/custos.json", JSON.stringify({ hist, dias }));
+fs.writeFileSync("saida/custos.json", JSON.stringify({ hist, dias, mv }));
 
 // 4) custo de cada produto em cada mês
 const porCod = {};   // código → [[data, custo], ...]
@@ -162,7 +195,11 @@ function custoMes(c, mes) {
 //     venda = custo dos produtos + taxa fixa × venda (medida: ~32,85%). Se só UM produto do dia não tem custo conhecido,
 //     o custo dele = (custo da venda − taxa × venda − custo dos outros) ÷ quantidade. Vale só quando 2+ dias dão o mesmo
 //     custo a ±1% (testado nos produtos de custo conhecido: ~92% dentro de 2%; a maior parte do resto era outro custo real).
-const custoConhecido = (c, D) => custoMes(c, D.slice(0, 7))?.u ?? null;
+// 4a) 07/12: custo real da Margem Venda no mês (mais frequente entre as vendas do mês) — vem antes do orçamento
+const mvMes = {}; for (const [D, P] of Object.entries(mv)) for (const [c, [u, n]] of Object.entries(P)) { const f = ((mvMes[D.slice(0, 7)] ||= {})[c] ||= {}); f[u] = (f[u] || 0) + n; }
+function custoMv(c, mes) { const f = mvMes[mes]?.[c]; if (!f) return null; const us = Object.keys(f).map(Number), n = Object.values(f).reduce((a, b) => a + b, 0);
+  const [u] = Object.entries(f).sort((a, b) => b[1] - a[1])[0]; return { u: Number(u), f: "v", n, min: Math.min(...us), max: Math.max(...us) }; }
+const custoConhecido = (c, D) => custoMv(c, D.slice(0, 7))?.u ?? custoMes(c, D.slice(0, 7))?.u ?? null;
 const taxas = [];
 for (const [D, L] of Object.entries(dias)) for (const [V, C, it] of Object.values(L)) {
   if (!(V > 1000)) continue; let P = 0, vt = 0, ok = true;
@@ -187,16 +224,17 @@ for (const [c, obs] of Object.entries(estObs)) {
 console.log(`✅ custo descoberto pelo resumo: ${Object.keys(estimado).length} produtos (de ${Object.keys(estObs).length} com alguma observação) · taxa medida em ${taxas.length} loja-dias`);
 
 const meses = {};
-let comCusto = 0, semCusto = 0;
+let comCusto = 0, semCusto = 0, deMv = 0;
 for (const [mes, M] of Object.entries(prod.meses || {})) {
   meses[mes] = { ate: M.ate, prods: (M.prods || []).map(([g, c, n, m, l]) => {
-    const k = custoMes(c, mes) || (estimado[c] ? { u: estimado[c].u, f: "r", n: estimado[c].n } : null); k ? comCusto++ : semCusto++;
-    return [g, c, n, m, l, k ? k.u : null, k ? (k.f === "m" ? ["m", k.n, k.min, k.max] : k.f === "r" ? ["r", k.n] : [k.f, k.d]) : null];
+    const k = custoMv(c, mes) || custoMes(c, mes) || (estimado[c] ? { u: estimado[c].u, f: "r", n: estimado[c].n } : null); k ? comCusto++ : semCusto++; if (k?.f === "v") deMv++;
+    return [g, c, n, m, l, k ? k.u : null, k ? (k.f === "m" || k.f === "v" ? [k.f, k.n, k.min, k.max] : k.f === "r" ? ["r", k.n] : [k.f, k.d]) : null];
   }) };
 }
-const out = { geradoEm: new Date().toISOString(), ano: prod.ano, ate: prod.ate, custoDesde, resumo, taxaUniverso: taxa, lojas: prod.lojas, grupos: prod.grupos, subs: prod.subs || {}, meses };
+const mvDesde = Object.keys(mv).sort()[0] || null;
+const out = { mvDesde, custoDesdeOrc: custoDesde, geradoEm: new Date().toISOString(), ano: prod.ano, ate: prod.ate, resumo, taxaUniverso: taxa, custoDesde: [custoDesde, mvDesde].filter(Boolean).sort()[0], lojas: prod.lojas, grupos: prod.grupos, subs: prod.subs || {}, meses };
 fs.writeFileSync("saida/lp.json", JSON.stringify(out));
-console.log(`✅ lp.json: ${Object.keys(meses).length} meses · produto×mês com custo: ${comCusto}, sem custo: ${semCusto} · custos desde ${custoDesde}`);
+console.log(`✅ lp.json: ${Object.keys(meses).length} meses · produto×mês com custo: ${comCusto}, sem custo: ${semCusto} · do Margem Venda: ${deMv} · custos desde ${custoDesde}`);
 
 // 5) cifra com a chave pública: chave AES nova a cada publicação, embrulhada com RSA-OAEP
 const pub = crypto.createPublicKey(fs.readFileSync(new URL("./chave-publica.pem", import.meta.url)));

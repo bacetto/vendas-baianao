@@ -25,7 +25,7 @@ concurrency:
 jobs:
   lp:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 55
     env:
       SENHA: ${{ secrets.DADOS_CHAVE }}
       SENHA_ANTIGA: ${{ secrets.PAINEL_SENHA }}
@@ -57,7 +57,7 @@ jobs:
         if: github.event.inputs.teste != '1'
         run: |
           set -o pipefail
-          timeout 1800 node lp/gerar.mjs 2>&1 | grep --line-buffered -E '^(✅|⚠️|❌)|Error' | sed -u -E 's/^(.{200}).*/\1/'
+          timeout 2700 node lp/gerar.mjs 2>&1 | grep --line-buffered -E '^(✅|⚠️|❌)|Error' | sed -u -E 's/^(.{200}).*/\1/'
 
       - name: Guardar o histórico de custos (cifrado)
         if: github.event.inputs.teste != '1'
