@@ -61,7 +61,7 @@ jobs:
               H=$((10#$(TZ=America/Bahia date +%H))); M=$((10#$(TZ=America/Bahia date +%M)))
               if [ "$H" -ge 7 ] && [ "$H" -lt 23 ] && [ $((M % 5)) -eq 0 ] && [ ! -f "/tmp/robo-$dia-$H-$M" ]; then
                 touch "/tmp/robo-$dia-$H-$M"
-                VIVO=$(gh run list -R "$REPO" -w robo-descontos.yml -L 10 --json status --jq '[.[]|select(.status!="completed")]|length' 2>/dev/null)
+                VIVO=$(gh run list -R "$REPO" -w robo-descontos.yml -L 10 --json status,createdAt --jq '[.[]|select(.status!="completed" and (.status=="in_progress" or ((now-(.createdAt|fromdateiso8601))<1200)))]|length' 2>/dev/null)  # 07/12: ignora rodada fantasma presa na fila
                 if [ "$VIVO" = "0" ]; then gh workflow run robo-descontos.yml --ref main -R "$REPO" -f acao=rodar >/dev/null 2>&1 && echo "robô de descontos religado $(TZ=America/Bahia date +%H:%M)"; fi
               fi
               # guardião dos horários (status, vigia, análise): se não houver um rodando, liga (um vigia o outro)
