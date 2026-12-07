@@ -46,7 +46,7 @@ async function criaToken(cfg, usuario, v) {
 async function leToken(cfg, token) {
   const [corpo, ass] = String(token || "").split(".");
   if (!corpo || !ass || !igual(await hmac(cfg.seg, corpo), ass)) return null;
-  const t = JSON.parse(ub64url(corpo)); const u = cfg.usuarios[t.u];
+  const t = JSON.parse(ub64url(corpo)); const u = cfg.usuarios[t.u]; if (bloqueado(t.u, u)) return null;
   if (!u || u.v !== t.v || t.exp < Date.now() / 1000) return null;
   return { usuario: t.u, nome: u.nome, exp: t.exp };
 }
@@ -54,6 +54,10 @@ async function leToken(cfg, token) {
 const chaveErro = (ip, u) => new Request(`https://porteiro.erros/${encodeURIComponent(ip)}/${encodeURIComponent(u)}`);
 async function erros(ip, u) { const r = await caches.default.match(chaveErro(ip, u)); return r ? Number(await r.text()) || 0 : 0; }
 async function marcaErro(ip, u) { const n = (await erros(ip, u)) + 1; await caches.default.put(chaveErro(ip, u), new Response(String(n), { headers: { "Cache-Control": `max-age=${JANELA_ERROS}` } })); return n; }
+
+// 07/12 (Gabriel): Ednilson desligado. Usuário bloqueado: não entra e as sessões abertas caem.
+const BLOQUEADOS = ["ednilson", "ed"];
+const bloqueado = (id, u) => BLOQUEADOS.includes(String(id)) || /ednilson/i.test(String(u?.nome || ""));
 
 function resp(obj, status, origem) {
   return new Response(status === 204 ? null : JSON.stringify(obj), { status, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": origem, "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Cache-Control": "no-store", "Vary": "Origin" } });
@@ -72,7 +76,7 @@ export default {
     if (rota === "/entrar") {
       const usuario = String(corpo.usuario || "").trim().toLowerCase();
       if ((await erros(ip, usuario)) >= MAX_ERROS) return resp({ erro: "bloqueado", msg: "Muitas tentativas erradas. Espere 15 minutos." }, 429, okOrigem);
-      const u = cfg.usuarios[usuario];
+      const u = bloqueado(usuario, cfg.usuarios[usuario]) ? null : cfg.usuarios[usuario];
       const ok = u && (await senhaOk(u, String(corpo.senha || ""))) && (await codigoOk(u.t, String(corpo.codigo || "").replace(/\s/g, "")));
       if (!ok) { const n = await marcaErro(ip, usuario); await new Promise((r) => setTimeout(r, 600)); return resp({ erro: "invalido", msg: n >= MAX_ERROS ? "Muitas tentativas erradas. Espere 15 minutos." : "Usuário, senha ou código incorreto." }, 401, okOrigem); }
       return resp({ token: await criaToken(cfg, usuario, u.v), chave: env.CHAVE_DADOS, nome: u.nome, dias: DIAS_SESSAO }, 200, okOrigem);
