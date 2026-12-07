@@ -100,7 +100,13 @@ table.mt th+th,table.mt td+td,table.ml th+th,table.ml td+td{border-left:1px soli
 .st-b{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11.5px;font-weight:700;white-space:nowrap}.st-0{background:#c0392b;color:#fff}.st-1{background:#fdecea;color:#b03a2e}.st-2{background:#fff4e5;color:#a65f00}.st-3{background:#e6f6ec;color:#1e8449}
 .tag{display:inline-block;font-size:10.5px;font-weight:600;color:#4a5578;background:#eef1f7;border-radius:4px;padding:1px 5px;margin:2px 4px 0 0;white-space:nowrap}
 /* 04/12: cabeçalho das tabelas de Metas e Ruptura fica parado embaixo da barra azul ao rolar a página */
-@media(min-width:900px){.tw:has(>table.mt){overflow:visible}.tw>table.mt>thead>tr>th{position:sticky!important;top:var(--hh,0px);z-index:4!important}}
+@media(min-width:900px){
+/* 07/12: tabela por loja (metas) compacta, sem barra de rolar, com o cabeçalho travado ao descer a página */
+.tw:has(>table.mz){overflow:visible}.tw>table.mz>thead>tr>th{position:sticky!important;top:var(--hh,0px);z-index:4!important;background:#f7f8fb!important;box-shadow:0 1px 0 #d5dbe8}
+table.mz{width:100%}table.mz>thead>tr>th,table.mz>tbody>tr>td{padding:5px 5px!important}table.mz>tbody>tr>td{font-size:12.5px}
+table.mz th.pc{min-width:0!important;max-width:86px!important;font-size:10px!important;line-height:1.15!important}
+table.mz>tbody>tr>td:first-child,table.mz>thead>tr>th:first-child{white-space:nowrap;max-width:190px}table.mz>tbody>tr>td:first-child .cod{font-size:10px}
+.tw:has(>table.mt){overflow:visible}.tw>table.mt>thead>tr>th{position:sticky!important;top:var(--hh,0px);z-index:4!important}}
 </style>
 </head>
 <body>
@@ -554,13 +560,15 @@ function telaMetas(){
     const vf=(mt,vm)=>MC!=="meta"?"":vm>=mt&&mt>0?`<div class="vf ok">${qt(vm)} ✓ bateu</div>`:`<div class="vf">${qt(vm)}-<span class="fa">${qt(Math.max(0,mt-vm))}</span></div>`;
     const sub=(i,ls)=>vf(ls.reduce((s,lj)=>s+metaLoja(top[i],lj),0),Math.max(0,soma(vMes[i],ls)));
     const subTot=ls=>vf(top.reduce((s,x)=>s+ls.reduce((a,lj)=>a+metaLoja(x,lj),0),0),top.reduce((s,x,i)=>s+Math.max(0,soma(vMes[i],ls)),0));
+    // 07/12 (Gabriel): nomes curtos pra tabela caber sem barra de rolar
+    const curtoReg=r=>/sem/i.test(r)?"Sem Reg":r,curtoLj=lj=>nomeLoja(lj).replace(/E-?COMMERCE/i,"Ecomm");
     const linha=(rot,ls,tot)=>`<tr class="${tot?"tot":""}"><td style="white-space:nowrap">${rot}</td><td class="n">${pc(ls.reduce((s,lj)=>s+part(lj),0))}</td>${top.map((x,i)=>`<td class="n" style="${fundo(i,ls)}"><b>${MC==="most"?(ls.length===1?(val(i,ls)>0?"✓ "+qt(val(i,ls)):"✗"):qt(val(i,ls))+"/"+ls.length):MC==="est"?qt(val(i,ls)):fmt(val(i,ls))}</b>${MC==="est"?`<div class="vf">falta ${qt(faltaM(i,ls))}</div>`:sub(i,ls)}</td>`).join("")}${MC==="most"?'<td class="n">—</td>':MC==="est"?`<td class="n"><b>${qt(top.reduce((s,x,i)=>s+val(i,ls),0))}</b><div class="vf">falta ${qt(top.reduce((s,x,i)=>s+faltaM(i,ls),0))}</div></td>`:`<td class="n" style="${MC!=="ont"&&MC!=="falta"&&top.reduce((s,x,i)=>s+Math.max(0,soma(vMes[i],ls)),0)>=top.reduce((s,x)=>s+ls.reduce((a,lj)=>a+metaLoja(x,lj),0),0)?"background:#1e9e52;color:#fff":""}"><b>${fmt(top.reduce((s,x,i)=>s+val(i,ls),0))}</b>${subTot(ls)}</td>`}</tr>`;
     const regs=[...new Set(lojas.map(regLoja))].sort();
     h+=`<div class="card"><h2>Por loja</h2><div class="ctrl" style="margin:4px 0 8px"><label>Mostrar</label><span class="vis">${OPC.map(([v,t])=>`<button data-mc="${v}" class="${MC===v?"on":""}">${t}</button>`).join("")}</span></div>
     <p class="sub" style="margin:0 0 8px">${MC==="est"?`Estoque disponível em cada loja (lido do portal em ${E?dtBR(E.em.slice(0,10)):""}). Embaixo: quanto ainda falta vender pra meta do mês. <span style="background:#e6f6ec;padding:1px 6px;border-radius:4px">Verde</span> = tem estoque na loja. A maior parte da venda sai do CD — a última linha mostra o estoque do CD de cada produto, e a tabela de cima diz se o estoque da rede cobre a meta.`:MC==="most"?`Produto no mostruário da loja: ✓ e a quantidade exposta, ✗ não está exposto. Nos totais: em quantas lojas está exposto.`:MC==="meta"?`Meta da loja para cada produto ${SEM?"(média por semana)":"no mês"}, proporcional à fatia dela no faturamento. Embaixo, pequeno: <b>vendido em ${mesTxt} até ${ontTxt}</b> - <b style="color:#c0392b">quanto falta</b> (atualiza todo dia à 01:00). <span style="background:#1e9e52;color:#fff;padding:1px 6px;border-radius:4px">Verde</span> = já bateu a meta do mês. <span style="background:#fff4e5;padding:1px 6px;border-radius:4px">Laranja</span> = ficou no mínimo de 2.`:MC==="ont"?`Unidades vendidas em ${ontTxt}.`:MC==="mes"?`Unidades vendidas em ${mesTxt} até ${ontTxt}. <span style="background:#e6f6ec;padding:1px 6px;border-radius:4px">Verde</span> = já bateu a meta do mês.`:`Quanto ainda falta vender no mês para bater a meta.`} No fim, o total de cada regional e da rede.</p>
     <div class="tw"><table class="mini mz"><thead><tr><th>Loja</th><th class="n">Fatia</th>${top.map((x,i)=>`<th class="n pc" title="${esc(x.n)}">${i+1}. ${esc(x.n.replace(/ · \d+ cores$/,"").replace(/\bROUPEIRO\b/g,"ROUP"))}</th>`).join("")}<th class="n">Total</th></tr></thead><tbody>
-    ${lojas.map(lj=>linha(`<b>${esc(nomeLoja(lj))}</b> <span class="cod">${esc(regLoja(lj))}</span>`,[lj],false)).join("")}
-    ${(S.reg?[]:regs.map(r=>[`Total ${r}`,lojas.filter(lj=>regLoja(lj)===r)])).concat([[S.reg?`Total ${S.reg}`:"Total rede",lojas]]).map(([t,ls])=>linha(`<b>${esc(t)}</b>`,ls,true)).join("")}
+    ${lojas.map(lj=>linha(`<b>${esc(curtoLj(lj))}</b> <span class="cod">${esc(curtoReg(regLoja(lj)))}</span>`,[lj],false)).join("")}
+    ${(S.reg?[]:regs.map(r=>[`Total ${curtoReg(r)}`,lojas.filter(lj=>regLoja(lj)===r)])).concat([[S.reg?`Total ${S.reg}`:"Total rede",lojas]]).map(([t,ls])=>linha(`<b>${esc(t)}</b>`,ls,true)).join("")}
     ${MC==="est"?`<tr class="tot"><td><b>CD (97)</b></td><td class="n">—</td>${top.map(x=>`<td class="n"><b>${qt(eCD(x))}</b></td>`).join("")}<td class="n"><b>${qt(top.reduce((s,x)=>s+eCD(x),0))}</b></td></tr>`:""}
     </tbody></table></div></div>`;
   }else{
