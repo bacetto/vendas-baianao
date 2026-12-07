@@ -72,7 +72,7 @@ jobs:
             echo "\"categorias_dados\":\"$(data_ramo categorias)\","
             echo "\"portes\":$(lista "$REPO" portes.yml 3),"
             echo "\"portes_dados\":\"$(data_ramo portes)\","
-            echo "\"fotos\":$(lista bacetto/fotos-baianao publicar.yml 3)"
+            echo "\"fotos\":$(lista bacetto/fotos-baianao publicar.yml 30)"
             echo "}"
           } > pub/status.json
           python3 -c "import json;json.load(open('pub/status.json'))" || { echo "❌ status.json inválido — não publica"; exit 1; }
