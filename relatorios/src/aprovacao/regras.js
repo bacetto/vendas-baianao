@@ -143,11 +143,15 @@ export function soEdnilson(item) {
   // 01/12 (Gabriel): ACIMA de 20% TUDO passa pelo robô (mesmo sem lista de aprovadores ou se o portal ainda não liberou a decisão)
   // 01/12: o portal às vezes manda o pedido SEM a lista de aprovadores (ex.: "nível 1: margem ainda não disponível pra avaliar")
   // e o robô ignorava (ex.: #036296, 24%). Acima de 20% só o Ed aprova de qualquer jeito -> entra mesmo sem a lista.
-  // 28/11 (Gabriel): desconto ATÉ 20% é sempre do regional/gerente -> NUNCA entra no robô (nem aprova, nem avisa),
+  // 28/11 (Gabriel, trocado em 07/12 — ver abaixo): desconto ATÉ 20% era sempre do regional/gerente -> não entrava no robô,
   // mesmo que o portal mande só pro Ed. Só entra desconto ACIMA de 20% (com 2 casas, igual ao aviso).
   // 25/11: acima de 20% passa do limite de gerente (10%) e regional (20%) -> só o Ed pode aprovar (entra), mesmo com eles na lista.
+  // 07/12 (Gabriel): ATÉ 20% também entra quando o pedido é EXCLUSIVO do Ed (todos os grupos aprovadores são "(Apenas Ednilson)").
+  // Se gerente/regional/compras também puder aprovar, continua fora.
   const desc = Number(item?.discountPercentage);
-  return Number.isFinite(desc) && Math.round(desc * 100) / 100 > 20;
+  if (Number.isFinite(desc) && Math.round(desc * 100) / 100 > 20) return true;
+  const gs = item?.evaluation?.approverGroups;
+  return Array.isArray(gs) && gs.length > 0 && gs.every((g) => /apenas\s+ednilson/i.test(String(g?.name ?? g?.nome ?? g)));
 }
 
 // 25/11 (Gabriel): pedido COM serviço vendido junto pode ter desconto até o "D com serviço" (maxServ, ex.: 27%);
