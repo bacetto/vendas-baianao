@@ -284,6 +284,14 @@ async function ciclo() {
     est.ajustes.push("reenvio-2026-11-24-17"); sujo = true;
     console.log("✅ Reenvio das 15h–17h pro Ed");
   }
+  // 07/12 (Gabriel): Ed saiu; o aviso das 13h foi pro número antigo. Reenvia uma vez pro novo destino (Michel).
+  if (!SIMULAR && ED && !est.ajustes.includes("reenvio-2026-12-07-13") && est.fotos?.dia === "2026-12-07" && est.fotos[13] && Object.keys(nomeLoja).length) {
+    const info = {};
+    for (const n of Object.keys(est.fotos[13])) info[n] = { reg: est.fotos.reg?.[n], nome: nomeLoja[n] || `Loja ${n}` };
+    wa.enviar(ED, textoDia(est.fotos[13], info, 13));
+    est.ajustes.push("reenvio-2026-12-07-13"); sujo = true;
+    console.log("✅ Reenvio das 13h (lojas abaixo de 5 mil) pro novo destino");
+  }
   // lê DIRETO os pendentes do Ed no portal (não espera o grupo): decide assim que o pedido cai lá
   const itens = await portal.pendentes();
   for (const it of itens) {
