@@ -167,7 +167,7 @@ const R_BLACK = { min: 38, serv: 8, maxServ: 30, servOu: true, servServ: 7 };
 const REGRAS_DIA = { "2026-11-27": R_BLACK, "2026-11-28": { ...R_BLACK, servServ: 6 } };
 // 27/11 10:32 (Gabriel): SÓ HOJE, todo pedido da automação com desconto até 25% é aprovado direto, mesmo fora de M/S,
 // O aviso no grupo sai IGUAL a qualquer aprovado (selos de M/D/S como estão), sem citar essa regra. Acima de 25% segue as regras do dia.
-const LIVRE_DIA = { "2026-11-27": 25, "2026-11-28": 25 };
+const LIVRE_DIA = { "2026-11-27": 25, "2026-11-28": 25, "2026-12-08": 35 };   // 08/12 (Gabriel): só hoje, até 35% aprova direto (só pedidos do Ed)
 // 27/11: desconto, margem e serviços comparados com 2 casas (o que aparece no aviso): 30,004% conta como 30%, 37,996% conta como 38%
 const r2 = (n) => Math.round(Number(n) * 100) / 100;
 // 29/11 (Gabriel): virou regra fixa — desconto até 25% aprova mesmo sem cumprir M/S (aviso normal no grupo, sem citar a regra).
