@@ -1,0 +1,9 @@
+{
+  "_como": "Devoluções que a loja confirmou que são TROCA (não é venda perdida). Formato: \"código da loja|número do pedido\": \"quem confirmou e quando\". O painel passa a mostrar como troca.",
+  "0010051|031558": "09/12 Gabriel: loja confirmou troca (estofado Chicago)",
+  "0010024|028082": "09/12 Gabriel: loja confirmou troca (vendas da Alaíde)",
+  "0010024|028162": "09/12 Gabriel: loja confirmou troca (vendas da Alaíde)",
+  "0010024|028164": "09/12 Gabriel: loja confirmou troca (vendas da Alaíde)",
+  "0010024|028176": "09/12 Gabriel: loja confirmou troca (vendas da Alaíde)",
+  "0010024|028387": "09/12 Gabriel: loja confirmou troca (vendas da Alaíde)"
+}

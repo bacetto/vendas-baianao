@@ -1006,12 +1006,13 @@ async function iaRegional(){
 }
 
 // ===== 03/12 (Gabriel): aba Devoluções — de onde vêm, quando acontecem e onde atuar =====
-const DV_CLASSE={R:["Troca / pedido refeito","o mesmo cliente abriu um pedido novo no dia da devolução ou até 3 dias depois (troca de produto, nota ou condição) — a venda não foi perdida","#6b7cff"],
+const DV_CLASSE={R:["Troca / pedido refeito","o mesmo cliente abriu um pedido novo até 3 dias antes ou depois da devolução, ou a loja confirmou que é troca — a venda não foi perdida","#6b7cff"],
+  P:["Aguardando troca","devolvida há até 3 dias e o cliente ainda não abriu pedido novo; se abrir, vira troca, senão vira perda","#94a3b8"],
   "0":["Mesmo dia da venda","cancelado no dia em que vendeu (erro no pedido, desistência na hora)","#f59e0b"],
   "7":["1 a 7 dias depois","antes ou logo após a entrega (desistência, atraso, avaria)","#ef4444"],
   "30":["8 a 30 dias depois","depois de entregue (defeito, montagem, insatisfação)","#b91c1c"],
   M:["Mais de 30 dias","troca/garantia tardia","#7f1d1d"],N:["Venda mais antiga","a venda foi antes do mês passado (fora do período lido)","#9aa1b5"]};
-const DV_ORDEM=["R","0","7","30","M","N"];
+const DV_ORDEM=["R","P","0","7","30","M","N"];
 // enquanto o coletor ao vivo não traz D.devol, a aba usa a leitura avulsa (ramo "devol")
 const DVX={dados:null,tentou:0};
 async function dvCarregaAvulso(){if(DVX.tentou&&Date.now()-DVX.tentou<(DVX.dados?180000:60000))return;DVX.tentou=Date.now();
@@ -1035,14 +1036,14 @@ function dvDados(){
     for(const [k,v] of Object.entries(b.sg))bSG[k]=(bSG[k]||0)+v;dias.push([d,bd])}
   return {X,L,bruto,bL,bG,bV,bP,bSG,dias:dias.sort((a,b)=>a[0]<b[0]?-1:1),rede:!S.dr&&!S.dl};
 }
-const dvAgrupa=(L,kf)=>{const m=new Map();for(const l of L){const k=kf(l);let x=m.get(k);if(!x){x={k,v:0,q:0,n:0,R:0,ped:new Set(),c:{}};m.set(k,x)}x.v+=l[9];x.q+=l[8];x.n++;x.ped.add(l[1]+"|"+l[10]);if(l[12]==="R")x.R+=l[9];x.c[l[12]]=(x.c[l[12]]||0)+l[9]}return [...m.values()].sort((a,b)=>b.v-a.v)};
+const dvAgrupa=(L,kf)=>{const m=new Map();for(const l of L){const k=kf(l);let x=m.get(k);if(!x){x={k,v:0,q:0,n:0,R:0,P:0,ped:new Set(),c:{}};m.set(k,x)}x.v+=l[9];x.q+=l[8];x.n++;x.ped.add(l[1]+"|"+l[10]);if(l[12]==="R")x.R+=l[9];if(l[12]==="P")x.P+=l[9];x.c[l[12]]=(x.c[l[12]]||0)+l[9]}return [...m.values()].sort((a,b)=>b.v-a.v)};
 function dvCor(p,ref){return !ref?"var(--ink)":p>ref*1.3?"var(--bad)":p>ref*1.05?"var(--warn)":"var(--ok)"}
 function dvBarraClasse(c){const t=DV_ORDEM.reduce((s,k)=>s+(c[k]||0),0)||1;return `<span class="dvst">${DV_ORDEM.filter(k=>c[k]).map(k=>`<i style="width:${c[k]/t*100}%;background:${DV_CLASSE[k][2]}" title="${DV_CLASSE[k][0]}: ${mil(c[k])}"></i>`).join("")}</span>`}
 function secDev(){
   const X=DVD();if(!X){dvCarregaAvulso();return `<div class="card">Carregando as devoluções… (se demorar, a leitura do portal ainda está terminando — tente de novo em alguns minutos)</div>`}
   const dvIni=X.L.length?X.L[X.L.length-1][0]:"";
   const R=dvDados(),{L,bruto}=R,[ini,fim,lab]=dvPeriodo(),tot=L.reduce((s,l)=>s+l[9],0),ref=bruto?tot/bruto:0;
-  const cls={};for(const l of L)cls[l[12]]=(cls[l[12]]||0)+l[9];const refeito=cls.R||0,perda=tot-refeito;
+  const cls={};for(const l of L)cls[l[12]]=(cls[l[12]]||0)+l[9];const refeito=cls.R||0,aguarda=cls.P||0,perda=tot-refeito-aguarda;
   const peds=new Set(L.map(l=>l[1]+"|"+l[10])),pedInt=new Set(L.filter(l=>!l[13]).map(l=>l[1]+"|"+l[10])).size,itens=L.reduce((s,l)=>s+l[8],0);
   const dic=X.dic,nomeV=i=>dic.v[i].replace(/^\d+\s*-\s*/,""),nomeP=i=>dic.p[i].replace(/^\d+\s*-\s*/,""),codP=i=>(dic.p[i].match(/^(\d+)/)||[])[1]||"";
   const lojasF=[...new Set(X.L.map(l=>l[1]))].filter(c=>!S.dr||regLoja(c)===S.dr).sort((a,b)=>(D.lojas[a]?.num||0)-(D.lojas[b]?.num||0));
@@ -1056,7 +1057,7 @@ function secDev(){
     ${kpi(`Devolvido · ${esc(lab)}`,`<span style="color:var(--bad)">${mil(tot)}</span>`,`<b style="color:var(--bad)">${pct(ref)}</b> da venda bruta (${mil(bruto)})`)}
     ${kpi("Devoluções",`${num(peds.size)} pedidos`,`${num(itens)} itens · ${num(pedInt)} pedido${pedInt===1?"":"s"} inteiro${pedInt===1?"":"s"} e ${num(peds.size-pedInt)} só em parte`)}
     ${kpi("Troca / pedido refeito (não é venda perdida)",mil(refeito),`${pct(tot?refeito/tot:0,0)} do devolvido · o cliente abriu pedido novo em até 3 dias`)}
-    ${kpi("Perda real",`<span style="color:var(--bad)">${mil(perda)}</span>`,`${pct(bruto?perda/bruto:0)} da venda bruta · devolvido menos os refeitos`)}</div>`;
+    ${kpi("Perda real",`<span style="color:var(--bad)">${mil(perda)}</span>`,`${pct(bruto?perda/bruto:0)} da venda bruta · devolvido menos os refeitos${aguarda?` · ${mil(aguarda)} aguardando troca (até 3 dias) ficam fora`:""}`)}</div>`;
   // ---- quando acontece
   const qd=`<div class="card"><b>Quando a devolução acontece</b> <span class="sub">(conta a partir da data da venda do mesmo pedido)</span>
     <div class="dvq">${DV_ORDEM.filter(k=>cls[k]).map(k=>`<div class="dvql"><span><i style="background:${DV_CLASSE[k][2]}"></i><b>${DV_CLASSE[k][0]}</b><br><span class="sub">${DV_CLASSE[k][1]}</span></span><span class="dvqb"><i style="width:${cls[k]/tot*100}%;background:${DV_CLASSE[k][2]}"></i></span><span class="n"><b>${mil(cls[k])}</b><br><span class="sub">${pct(cls[k]/tot,0)}</span></span></div>`).join("")}</div>
@@ -1079,17 +1080,19 @@ function secDev(){
   const ls=dvAgrupa(L,l=>l[7]);if(ls.length>1&&ls[0].v/tot>.4)top.push(`<b>${pct(ls[0].v/tot,0)} das devoluções são de "${esc(dic.ls[ls[0].k])}"</b> — conferir prazo/qualidade dessa forma de entrega.`);
   const atuar=`<div class="card ia"><div class="iat">🎯 Onde atuar · ${esc(lab)}${S.dr?" · "+S.dr:""}${S.dl?" · "+esc(nomeLoja(S.dl)):""}</div><ul class="dvat">${top.map(t=>`<li>${t}</li>`).join("")}</ul></div>`;
   // ---- regionais
-  const rg=!S.dr&&!S.dl?(()=>{const m={};for(const l of L){const r=regLoja(l[1]);(m[r]||={v:0,R:0,q:0,ped:new Set()});m[r].v+=l[9];m[r].q+=l[8];m[r].ped.add(l[1]+"|"+l[10]);if(l[12]==="R")m[r].R+=l[9]}
+  const rg=!S.dr&&!S.dl?(()=>{const m={};for(const l of L){const r=regLoja(l[1]);(m[r]||={v:0,R:0,P:0,q:0,ped:new Set()});m[r].v+=l[9];m[r].q+=l[8];m[r].ped.add(l[1]+"|"+l[10]);if(l[12]==="R")m[r].R+=l[9];if(l[12]==="P")m[r].P+=l[9]}
     const b={};for(const [c,v] of Object.entries(R.bL)){const r=regLoja(c);b[r]=(b[r]||0)+v}
-    const rows=["R1","R2","R3","R4"].filter(r=>m[r]||b[r]).map(r=>({r,...(m[r]||{v:0,R:0,q:0,ped:new Set()}),b:b[r]||0}));
-    return `<div class="card sec"><b>Por regional</b>${tabelaSimples([{t:"Regional",l:1,f:x=>`<a class="dvlk" data-r="${x.r}"><b>${x.r}</b> · ${esc({R1:"UARA",R2:"DIEGO",R3:"ALEXANDRE",R4: "ROGERIO"}[x.r]||"")}</a>`},{t:"Venda bruta",f:x=>mil(x.b)},{t:"Devolvido",f:x=>`<b>${mil(x.v)}</b>`},{t:"% da venda",f:x=>`<b style="color:${dvCor(x.b?x.v/x.b:0,ref)}">${pct(x.b?x.v/x.b:0)}</b>`},{t:"Pedidos",f:x=>num(x.ped.size)},{t:"Itens",f:x=>num(x.q)},{t:"Refeitos",f:x=>x.R?mil(x.R):"—"},{t:"Perda real",f:x=>mil(x.v-x.R)}],rows)}</div>`})():"";
+    const rows=["R1","R2","R3","R4"].filter(r=>m[r]||b[r]).map(r=>({r,...(m[r]||{v:0,R:0,P:0,q:0,ped:new Set()}),b:b[r]||0}));
+    // 09/12 (Gabriel): linha de total da rede embaixo
+    if(rows.length>1)rows.push(rows.reduce((t,x)=>({...t,v:t.v+x.v,R:t.R+x.R,P:t.P+(x.P||0),q:t.q+x.q,b:t.b+x.b,ped:new Set([...t.ped,...x.ped])}),{tot:1,r:"",v:0,R:0,P:0,q:0,b:0,ped:new Set()}));
+    return `<div class="card sec"><b>Por regional</b>${tabelaSimples([{t:"Regional",l:1,f:x=>x.tot?`<b>Total da rede</b>`:`<a class="dvlk" data-r="${x.r}"><b>${x.r}</b> · ${esc({R1:"UARA",R2:"DIEGO",R3:"ALEXANDRE",R4: "ROGERIO"}[x.r]||"")}</a>`},{t:"Venda bruta",f:x=>mil(x.b)},{t:"Devolvido",f:x=>`<b>${mil(x.v)}</b>`},{t:"% da venda",f:x=>`<b style="color:${dvCor(x.b?x.v/x.b:0,ref)}">${pct(x.b?x.v/x.b:0)}</b>`},{t:"Pedidos",f:x=>num(x.ped.size)},{t:"Itens",f:x=>num(x.q)},{t:"Refeitos",f:x=>x.R?mil(x.R):"—"},{t:"Perda real",f:x=>x.tot?`<b>${mil(x.v-x.R-(x.P||0))}</b>`:mil(x.v-x.R-(x.P||0))}],rows)}</div>`})():"";
   // ---- sub-abas
   const ABAS=[["loja","Por loja"],["vend","Por vendedor"],["prod","Por produto"],["cat","Por categoria"],["ent","Por entrega"],["lista","Lista completa"]];
   const q=S.dq.trim().toUpperCase(),bate=t=>!q||String(t).toUpperCase().includes(q);
   const pctC=(v,b)=>b>=1000?`<b style="color:${dvCor(v/b,ref)}">${pct(v/b)}</b>`:"—";
   let corpo="";
-  if(S.dv==="loja")corpo=tabelaSimples([{t:"#",f:(x,i)=>i+1},{t:"Loja",l:1,n:1,f:x=>`<a class="dvlk" data-l="${x.k}">${esc(nomeLoja(x.k))}</a>`},{t:"Regional",f:x=>esc(regLoja(x.k))},{t:"Venda bruta",f:x=>mil(x.b)},{t:"Devolvido",f:x=>`<b>${mil(x.v)}</b>`},{t:"% da venda",f:x=>pctC(x.v,x.b)},{t:"Pedidos",f:x=>num(x.ped.size)},{t:"Itens",f:x=>num(x.q)},{t:"Quando",f:x=>dvBarraClasse(x.c)},{t:"Perda real",f:x=>mil(x.v-x.R)}],lj.filter(x=>bate(nomeLoja(x.k))),{max:60});
-  else if(S.dv==="vend")corpo=tabelaSimples([{t:"#",f:(x,i)=>i+1},{t:"Vendedor",l:1,n:1,f:x=>esc(nomeV(x.k))},{t:"Loja",l:1,f:x=>esc([...new Set(L.filter(l=>l[2]===x.k).map(l=>nomeLoja(l[1])))].join(", "))},{t:"Vendeu (bruto)",f:x=>x.b?mil(x.b):"—"},{t:"Devolvido",f:x=>`<b>${mil(x.v)}</b>`},{t:"% do que vendeu",f:x=>pctC(x.v,x.b)},{t:"Pedidos",f:x=>num(x.ped.size)},{t:"Itens",f:x=>num(x.q)},{t:"Quando",f:x=>dvBarraClasse(x.c)},{t:"Perda real",f:x=>mil(x.v-x.R)}],vd.filter(x=>bate(dic.v[x.k])),{max:150});
+  if(S.dv==="loja")corpo=tabelaSimples([{t:"#",f:(x,i)=>i+1},{t:"Loja",l:1,n:1,f:x=>`<a class="dvlk" data-l="${x.k}">${esc(nomeLoja(x.k))}</a>`},{t:"Regional",f:x=>esc(regLoja(x.k))},{t:"Venda bruta",f:x=>mil(x.b)},{t:"Devolvido",f:x=>`<b>${mil(x.v)}</b>`},{t:"% da venda",f:x=>pctC(x.v,x.b)},{t:"Pedidos",f:x=>num(x.ped.size)},{t:"Itens",f:x=>num(x.q)},{t:"Quando",f:x=>dvBarraClasse(x.c)},{t:"Perda real",f:x=>x.tot?`<b>${mil(x.v-x.R-(x.P||0))}</b>`:mil(x.v-x.R-(x.P||0))}],lj.filter(x=>bate(nomeLoja(x.k))),{max:60});
+  else if(S.dv==="vend")corpo=tabelaSimples([{t:"#",f:(x,i)=>i+1},{t:"Vendedor",l:1,n:1,f:x=>esc(nomeV(x.k))},{t:"Loja",l:1,f:x=>esc([...new Set(L.filter(l=>l[2]===x.k).map(l=>nomeLoja(l[1])))].join(", "))},{t:"Vendeu (bruto)",f:x=>x.b?mil(x.b):"—"},{t:"Devolvido",f:x=>`<b>${mil(x.v)}</b>`},{t:"% do que vendeu",f:x=>pctC(x.v,x.b)},{t:"Pedidos",f:x=>num(x.ped.size)},{t:"Itens",f:x=>num(x.q)},{t:"Quando",f:x=>dvBarraClasse(x.c)},{t:"Perda real",f:x=>x.tot?`<b>${mil(x.v-x.R-(x.P||0))}</b>`:mil(x.v-x.R-(x.P||0))}],vd.filter(x=>bate(dic.v[x.k])),{max:150});
   else if(S.dv==="prod")corpo=tabelaSimples([{t:"#",f:(x,i)=>i+1},{t:"Produto",l:1,n:1,f:x=>`${esc(nomeP(x.k))} <span class="sub">${codP(x.k)}</span>`},{t:"Categoria",l:1,f:x=>esc(dic.sg[L.find(l=>l[3]===x.k)[5]]||"")},{t:"Marca",l:1,f:x=>esc(dic.mc[L.find(l=>l[3]===x.k)[6]]||"")},{t:"Un. devolvidas",f:x=>`<b>${num(x.q)}</b>`},{t:"Valor",f:x=>mil(x.v)},{t:"Quando",f:x=>dvBarraClasse(x.c)}],pr.filter(x=>bate(dic.p[x.k])),{max:200});
   else if(S.dv==="cat"){const sg=dvAgrupa(L,l=>l[5]),mc=dvAgrupa(L,l=>l[6]);
     corpo=`<div class="hero" style="grid-template-columns:1fr 1fr;margin:0">${tabelaSimples([{t:"Categoria",l:1,n:1,f:x=>esc(dic.g[x.k])},{t:"Venda bruta",f:x=>mil(R.bG[x.k]||0)},{t:"Devolvido",f:x=>`<b>${mil(x.v)}</b>`},{t:"% da venda",f:x=>pctC(x.v,R.bG[x.k]||0)},{t:"Itens",f:x=>num(x.q)}],gg.sort((a,b)=>b.v-a.v))}
@@ -1136,8 +1139,8 @@ function render(){
 }
 
 // versão nova do painel publicada? recarrega sozinho (o navegador guarda a página antiga em cache por alguns minutos)
-const VERSAO="2026-12-03g";
-async function confereVersao(){try{const h=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=h.match(/const VERSAO="([^"]+)"/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}}
+const VERSAO="2026-12-09a";
+async function confereVersao(){try{const h=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=h.match(/const VERSAO="2026-12-09a"]+)"/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}}
 setInterval(confereVersao,3*60*1000);setTimeout(confereVersao,5000);
 carrega();setInterval(carrega,20*1000); // sem dado novo o GitHub responde 304 (não conta no limite)setInterval(()=>D&&cabecalho(),60*1000);
 </script>
