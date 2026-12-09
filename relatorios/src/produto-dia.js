@@ -78,23 +78,26 @@ const MED = ["🥇", "🥈", "🥉", "4️⃣"];
 const data = hoje.split("-").reverse().join("/");
 const atualizado = String(D.geradoEm || "").match(/T(\d\d:\d\d)/)?.[1];
 const LINHA = "━━━━━━━━━━━━━━━━━━━━";
+// 09/12 (Gabriel): produto vendido em kit (ex.: kit de 2 camas = 2 unidades no sistema) conta como 1 kit. "porKit" no produto-dia.json.
+const KIT = Number(CFG.porKit) > 1 ? Number(CFG.porKit) : 1;
+const un = (q) => { if (KIT === 1) return `${q} un`; const k = Math.floor(q / KIT), a = q % KIT; return `${k} kit${k === 1 ? "" : "s"}${a ? ` + ${a} avulsa${a > 1 ? "s" : ""}` : ""}`; };
 const pc = (a, b) => (b ? Math.round((a / b) * 100) : 0) + "%";
 
 const t = [];
 t.push(`🔥 *${CFG.titulo}*`);
 t.push(`📅 ${data} às ${String(H).padStart(2, "0")}h`);
 t.push("");
-t.push(`📦 *Total da rede: ${tot.un} un*`);
+t.push(`📦 *Total da rede: ${un(tot.un)}*`);
 t.push(`✅ Venderam: *${tot.vend}* lojas  ·  ❌ Não venderam: *${tot.nao}*`);
 t.push(LINHA);
 t.push("*POR REGIONAL*");
-ordem.forEach((x, i) => t.push(`${MED[i]} *${x.r} - ${x.lider}* — ${x.un} un · ${x.vend.length}/${x.total} lojas (${pc(x.vend.length, x.total)})`));
+ordem.forEach((x, i) => t.push(`${MED[i]} *${x.r} - ${x.lider}* — ${un(x.un)} · ${x.vend.length}/${x.total} lojas (${pc(x.vend.length, x.total)})`));
 t.push(LINHA);
 t.push("✅ *VENDERAM*");
 for (const x of ordem) {
   t.push(""); t.push(`*${x.r} - ${x.lider}*`);
   if (!x.vend.length) t.push("_nenhuma loja ainda_");
-  for (const l of x.vend) t.push(`• ${l.nome} — *${l.q} un*`);
+  for (const l of x.vend) t.push(`• ${l.nome} — *${un(l.q)}*`);
 }
 t.push(LINHA);
 t.push("❌ *NÃO VENDERAM*");
