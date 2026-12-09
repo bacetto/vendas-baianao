@@ -40,6 +40,11 @@ td{padding:9px 8px;border-bottom:1px solid var(--line)}
 td.n,th.n{text-align:right;white-space:nowrap}
 tr.tot td{font-weight:700;border-bottom:0}
 .tw{overflow-x:auto}
+/* 09/12: tabela das lojas com o cabeçalho travado ao descer (computador: na página, abaixo do topo azul; celular: dentro da caixa) */
+.tw>table.fx>thead>tr>th{position:sticky;top:0;z-index:3;background:#fff;box-shadow:0 1px 0 #d5dbe8}
+.tw>table.fx>thead>tr>th:first-child{z-index:4}
+@media(min-width:900px){.tw:has(>table.fx){overflow:visible}.tw>table.fx>thead>tr>th{top:var(--hh,0px)}}
+@media(max-width:899px){.tw:has(>table.fx){max-height:78vh;overflow:auto}}
 /* 02/12 (Gabriel): ao rolar a tabela pro lado, a 1ª coluna (loja/produto) fica parada na tela */
 .tw>table>thead>tr>th:first-child,.tw>table>tbody>tr:not(.det)>td:first-child{position:sticky;left:0;z-index:2;background:#fff;box-shadow:1px 0 0 #e3e6ee}
 .tw>table.mz>tbody>tr.tot>td:first-child{background:#f3f5fa}
@@ -83,6 +88,8 @@ tr.grp td{background:var(--soft);font-weight:700;color:var(--navy);border-bottom
 // 02/12: tabela que começa com "#" fixa também a 2ª coluna (nome do produto/loja)
 new MutationObserver(()=>document.querySelectorAll(".tw>table:not(.fx)").forEach(t=>{t.classList.add("fx");if((t.querySelector("th")?.textContent||"").trim()==="#")t.classList.add("c2")})).observe(document.documentElement,{childList:true,subtree:true});
 const $=s=>document.querySelector(s);
+const hh=()=>{const h=document.querySelector("header");if(h)document.documentElement.style.setProperty("--hh",(getComputedStyle(h).position==="sticky"?h.offsetHeight:0)+"px")};
+new MutationObserver(()=>requestAnimationFrame(hh)).observe(document.documentElement,{childList:true,subtree:true});addEventListener("resize",hh);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const mil=v=>"R$ "+Math.round((v||0)/1000).toLocaleString("pt-BR")+" mil";
 const milUp=v=>"R$ "+Math.max(1,Math.ceil((v||0)/1000)).toLocaleString("pt-BR")+" mil";
@@ -258,7 +265,7 @@ function corpo(){
   </tbody></table></div>${insights(G,rA,rB)}</div>`;
   // tabela de lojas
   h+=`<div class="card"><h2>Lojas por porte</h2><p class="sub" style="margin:0 0 8px">"Falta" = quanto a loja precisa vender a mais por mês, na média, para entrar no porte de cima.${rA?(per?` ${rA} → ${rB} compara com o mês anterior.`:` ${rA} → ${rB} compara a média mensal do começo e do fim do ano.`):""}</p>
-  <div class="tw"><table><thead><tr><th>Loja</th><th>Reg.</th><th class="n">${per?"Venda do mês":"Média/mês"}</th>${per?"":`<th class="n">Melhor mês</th>`}${rA?`<th class="n">${rA} → ${rB}</th>`:""}<th class="n">Móv.+estof.</th><th class="n">Margem</th><th class="n">Falta p/ subir</th></tr></thead><tbody>
+  <div class="tw"><table class="fx"><thead><tr><th>Loja</th><th>Reg.</th><th class="n">${per?"Venda do mês":"Média/mês"}</th>${per?"":`<th class="n">Melhor mês</th>`}${rA?`<th class="n">${rA} → ${rB}</th>`:""}<th class="n">Móv.+estof.</th><th class="n">Margem</th><th class="n">Falta p/ subir</th></tr></thead><tbody>
   ${[1,2,3,4].map(p=>{const g=cl.filter(o=>o.porte===p).sort((a,b)=>b.media-a.media);if(!g.length)return"";
     return`<tr class="grp"><td colspan="${(rA?8:7)-(per?1:0)}">${tag(p)} Porte ${p} · ${FAIXA_TXT[p]} · ${g.length} ${g.length===1?"loja":"lojas"}</td></tr>`+g.map(o=>`<tr><td><b>${esc(o.cod)}</b> ${esc(o.nomeB)}</td><td>${esc(o.reg)}</td><td class="n"><b>${mil(o.media)}</b></td>${per?"":`<td class="n">${o.melhor?mil(o.melhor.v)+` <span class="mini">(${MESES[+o.melhor.mes.slice(5,7)-1].toLowerCase()})</span>`:"—"}</td>`}${rA?`<td class="n">${o.tA!=null?`${mil(o.tA)} → ${mil(o.tB)} ${var_(o.tV)}`:"—"}</td>`:""}<td class="n">${pc(o.mix,0)}</td><td class="n">${pc(o.mk)}</td><td class="n">${o.porte<4?`+${milUp(o.falta)} <span class="mini">→ P${o.porte+1}</span>`:"—"}</td></tr>`).join("")}).join("")}
   </tbody></table></div></div>`;
