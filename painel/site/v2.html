@@ -480,10 +480,12 @@ function renderUni(){
 /* v2 */
 // ===== Painel v2: Visão geral (projeção, alertas, resumo), ZepSystem e Rede total =====
 const SECS=[["geral","Visão geral"],["regs","Regionais"],["uni","Universo Baianão"],["zep","BaianãoEletro"],["rede","Rede total"],["dev","Devoluções"],["leads","Leads"]];
-try{const q=new URLSearchParams(location.search).get("sec");if(q)S.sec=q}catch(e){} // 09/12: Gestão Baianão abre direto numa seção (?sec=dev)
-if(!SECS.some(s=>s[0]===S.sec))S.sec="geral";
+// 09/12: na Gestão Baianão, ?so=1 trava a página numa seção só (Devoluções, Leads) e ?sem=dev,leads tira essas do painel.
+//   Nesses modos a página não grava a seção, pra uma aba não mudar o que a outra abre.
+let SO=false,SEM=[];try{const u=new URLSearchParams(location.search),q=u.get("sec");if(q)S.sec=q;SO=u.get("so")==="1";SEM=(u.get("sem")||"").split(",").filter(Boolean)}catch(e){} // 09/12: Gestão Baianão abre direto numa seção (?sec=dev)
+if(!SECS.some(s=>s[0]===S.sec))S.sec="geral";if(SEM.includes(S.sec))S.sec="geral";
 try{S.reg2=localStorage.getItem("painel-reg2")||"R1"}catch(e){S.reg2="R1"}
-const salva2=()=>{try{localStorage.setItem("painel-baianao",JSON.stringify({per:S.per,aba:S.aba,sec:S.sec,ci:S.ci,cf:S.cf}))}catch(e){}};
+const salva2=()=>{try{const v=JSON.parse(localStorage.getItem("painel-baianao")||"{}");localStorage.setItem("painel-baianao",JSON.stringify({per:S.per,aba:S.aba,sec:(SO||SEM.length)?v.sec:S.sec,ci:S.ci,cf:S.cf}))}catch(e){}};
 const soma=a=>(a||[]).reduce((s,x)=>s+(x||0),0);
 const hoje=()=>Number(D.periodos.hoje.fim.slice(8));
 const fmtPct=v=>pct(v,0);
@@ -1133,7 +1135,8 @@ function ligaDev(){
 // ---------- roteador ----------
 function render(){
   if(!D)return;prepararMesF();ligaChat();
-  $("#secs").innerHTML=SECS.map(([k,t])=>`<button data-s="${k}" class="${S.sec===k?"on":""}">${t}</button>`).join("");
+  $("#secs").innerHTML=SO?"":SECS.filter(([k])=>!SEM.includes(k)).map(([k,t])=>`<button data-s="${k}" class="${S.sec===k?"on":""}">${t}</button>`).join("");
+  $("#secs").style.display=SO?"none":"";
   $("#secs").onclick=e=>{const s=e.target.dataset.s;if(s){S.sec=s;if(s!=="uni"&&s!=="leads"&&(S.per==="regionais"||S.per==="custom"))S.per="mes";salva2();render()}};
   if(S.sec==="uni"){renderUni();$("#tabsP").style.display="";return}
   if(S.sec==="leads"){renderLeads();$("#tabsP").style.display="";[...$("#tabsP").querySelectorAll("button")].forEach(b=>{if(b.dataset.p==="regionais")b.remove()});return}
@@ -1148,7 +1151,7 @@ function render(){
 }
 
 // versão nova do painel publicada? recarrega sozinho (o navegador guarda a página antiga em cache por alguns minutos)
-const VERSAO="2026-12-09c";
+const VERSAO="2026-12-09d";
 async function confereVersao(){try{const h=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=h.match(/const VERSAO="([^"]+)"/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}}
 setInterval(confereVersao,3*60*1000);setTimeout(confereVersao,5000);
 carrega();setInterval(carrega,20*1000); // sem dado novo o GitHub responde 304 (não conta no limite)setInterval(()=>D&&cabecalho(),60*1000);
