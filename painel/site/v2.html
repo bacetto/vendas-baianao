@@ -974,7 +974,7 @@ function secRegs(){
     <div class="card"><b>Alertas da ${i.reg}</b><div class="alertas">${A.map(a=>`<div class="al ${a.nivel}"><div>${ico[a.nivel]} ${a.t}</div><div class="sub">${a.d}</div></div>`).join("")||'<div class="sub">Nada fora do normal agora.</div>'}</div></div>
     <div class="card"><b>Vendedores da ${i.reg} · hoje</b>${tabelaSimples([{t:"#",f:(r,x)=>x+1},{t:"Vendedor",l:1,n:1,f:r=>esc(r.nome)},{t:"Loja",l:1,f:r=>esc(nomeLoja(r.loja))},{t:"Venda",f:r=>mil(r.venda)},{t:"Pedidos",f:r=>num(r.pedidos)}],vend("hoje"),{max:12})}</div>
   </div>
-  <div class="card sec"><b>Lojas da ${i.reg}</b> <span class="sub">· mês até ontem (${ateOntemTxt()}), ordenadas pelo % da meta; hoje separado</span>${tabelaSimples([{t:"Loja",l:1,n:1,f:r=>esc(nomeLoja(r.cod))},{t:"Hoje",f:r=>mil(r.h.venda||0)},{t:"% meta hoje",f:r=>r.h.meta?pbar(r.h.pct):"—"},{t:"Mês até ontem",f:r=>mil(r.venda)},{t:"Meta até ontem",f:r=>mil(r.meta)},{t:"% meta",f:r=>r.meta?pbar(r.pct):"—"},{t:`vs ${P.mesAnt.label.slice(0,3)} (mesmo período)`,f:r=>cresc(r.venda,ant[r.cod])},{t:"Margem",f:r=>pct(r.margem)},{t:"BaianãoEletro até ontem",f:r=>r.z?mil(r.z):"—"}],lojas,{max:30})}
+  <div class="card sec"><b>Lojas da ${i.reg}</b> <span class="sub">· mês até ontem (${ateOntemTxt()}), ordenadas pelo % da meta; hoje separado; margem do mês até agora, igual ao Universo</span>${tabelaSimples([{t:"Loja",l:1,n:1,f:r=>esc(nomeLoja(r.cod))},{t:"Hoje",f:r=>mil(r.h.venda||0)},{t:"% meta hoje",f:r=>r.h.meta?pbar(r.h.pct):"—"},{t:"Mês até ontem",f:r=>mil(r.venda)},{t:"Meta até ontem",f:r=>mil(r.meta)},{t:"% meta",f:r=>r.meta?pbar(r.pct):"—"},{t:`vs ${P.mesAnt.label.slice(0,3)} (mesmo período)`,f:r=>cresc(r.venda,ant[r.cod])},{t:"Margem do mês (até agora)",f:r=>{const m=(P.mes.resumo?.lojas||[]).find(x=>x.cod===r.cod);return pct(m?m.margem:r.margem)}},{t:"BaianãoEletro até ontem",f:r=>r.z?mil(r.z):"—"}],lojas,{max:30})}
   <div class="nota">O mês conta só os dias fechados (até ontem): o dia de hoje ainda está acontecendo. O crescimento compara com ${esc(P.mesF.ant.label)}.</div></div>
   <div class="card sec"><b>Vendedores da ${i.reg} · mês até ontem</b>${tabelaSimples([{t:"#",f:(r,x)=>x+1},{t:"Vendedor",l:1,n:1,f:r=>esc(r.nome)},{t:"Loja",l:1,f:r=>esc(nomeLoja(r.loja))},{t:"Universo",f:r=>mil(r.venda)},{t:"BaianãoEletro",f:r=>zv[r.nome.toUpperCase()]?mil(zv[r.nome.toUpperCase()]):"—"},{t:"Pedidos",f:r=>num(r.pedidos)},{t:"Ticket",f:r=>r.pedidos?brl(r.venda/r.pedidos):"—"},{t:"Devolução",f:r=>r.devol?mil(r.devol):"—"}],vend("mesF"),{max:60})}</div>`;
 }
@@ -1154,7 +1154,7 @@ function render(){
 }
 
 // versão nova do painel publicada? recarrega sozinho (o navegador guarda a página antiga em cache por alguns minutos)
-const VERSAO="2026-12-09f";
+const VERSAO="2026-12-09g";
 async function confereVersao(){try{const h=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=h.match(/const VERSAO="([^"]+)"/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}}
 setInterval(confereVersao,3*60*1000);setTimeout(confereVersao,5000);
 carrega();setInterval(carrega,15*1000); // sem dado novo o GitHub responde 304 (não conta no limite)setInterval(()=>D&&cabecalho(),60*1000);
