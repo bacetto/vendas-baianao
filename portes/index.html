@@ -195,7 +195,7 @@ function calcula(){
     o.media=per?(diasPer<diasMesPer?o.venda/diasPer*diasMesPer:o.venda):(o.diasAt?o.venda/o.diasAt*30.4:0);
     o.mk=o.custo?o.lucro/o.custo:0;
     o.pSorte=o.venda?o.sorte/o.venda:0;o.pGar=o.venda?o.gar/o.venda:0;o.pPac=o.venda?o.pac/o.venda:0;
-    o.mix=o.venda?(o.cat["05"]+o.cat["04"])/o.venda:0;o.pEle=o.venda?o.cat["02"]/o.venda:0;
+    o.mix=o.venda?(o.cat["05"]+o.cat["04"])/o.venda:0;o.mix3=o.venda?(o.cat["05"]+o.cat["04"]+o.cat["01"])/o.venda:0;o.pEle=o.venda?o.cat["02"]/o.venda:0;
     const ms=Object.entries(o.meses).sort().filter(([m,x])=>x.venda>1000&&(!o.ini||m>=o.ini.slice(0,7)));
     const cheios=ms.filter(([m])=>m!==mesAtual||ate===fimMesAtual);
     const best=cheios.reduce((b,x)=>!b||x[1].venda>b[1].venda?x:b,null);
@@ -267,9 +267,9 @@ function corpo(){
   </tbody></table></div>${insights(G,rA,rB)}</div>`;
   // tabela de lojas
   h+=`<div class="card"><h2>Lojas por porte</h2><p class="sub" style="margin:0 0 8px">"Falta" = quanto a loja precisa vender a mais por mês, na média, para entrar no porte de cima.${rA?(per?` ${rA} → ${rB} compara com o mês anterior.`:` ${rA} → ${rB} compara a média mensal do começo e do fim do ano.`):""}</p>
-  <div class="tw"><table class="fx"><thead><tr><th>Loja</th><th>Reg.</th><th class="n">${per?"Venda do mês":"Média/mês"}</th>${per?"":`<th class="n">Melhor mês</th>`}${rA?`<th class="n">${rA} → ${rB}</th>`:""}<th class="n">Móv.+estof.</th><th class="n">Margem</th><th class="n">Falta p/ subir</th></tr></thead><tbody>
+  <div class="tw"><table class="fx"><thead><tr><th>Loja</th><th>Reg.</th><th class="n">${per?"Venda do mês":"Média/mês"}</th>${per?"":`<th class="n">Melhor mês</th>`}${rA?`<th class="n">${rA} → ${rB}</th>`:""}<th class="n" style="color:#0e7c66;line-height:1.2">Móv. + estof.<br>+ colch. e box</th><th class="n">Margem</th><th class="n">Falta p/ subir</th></tr></thead><tbody>
   ${[1,2,3,4].map(p=>{const g=cl.filter(o=>o.porte===p).sort((a,b)=>b.media-a.media);if(!g.length)return"";
-    return`<tr class="grp"><td colspan="${(rA?8:7)-(per?1:0)}">${tag(p)} Porte ${p} · ${FAIXA_TXT[p]} · ${g.length} ${g.length===1?"loja":"lojas"}</td></tr>`+g.map(o=>`<tr><td><b>${esc(o.cod)}</b> ${esc(o.nomeB)}</td><td>${esc(o.reg)}</td><td class="n"><b>${mil(o.media)}</b></td>${per?"":`<td class="n">${o.melhor?mil(o.melhor.v)+` <span class="mini">(${MESES[+o.melhor.mes.slice(5,7)-1].toLowerCase()})</span>`:"—"}</td>`}${rA?`<td class="n">${o.tA!=null?`${mil(o.tA)} → ${mil(o.tB)} ${var_(o.tV)}`:"—"}</td>`:""}<td class="n">${pc(o.mix,0)}</td><td class="n">${pc(o.mk)}</td><td class="n">${o.porte<4?`+${milUp(o.falta)} <span class="mini">→ P${o.porte+1}</span>`:"—"}</td></tr>`).join("")}).join("")}
+    return`<tr class="grp"><td colspan="${(rA?8:7)-(per?1:0)}">${tag(p)} Porte ${p} · ${FAIXA_TXT[p]} · ${g.length} ${g.length===1?"loja":"lojas"}</td></tr>`+g.map(o=>`<tr><td><b>${esc(o.cod)}</b> ${esc(o.nomeB)}</td><td>${esc(o.reg)}</td><td class="n"><b>${mil(o.media)}</b></td>${per?"":`<td class="n">${o.melhor?mil(o.melhor.v)+` <span class="mini">(${MESES[+o.melhor.mes.slice(5,7)-1].toLowerCase()})</span>`:"—"}</td>`}${rA?`<td class="n">${o.tA!=null?`${mil(o.tA)} → ${mil(o.tB)} ${var_(o.tV)}`:"—"}</td>`:""}<td class="n">${pc(o.mix3,0)}</td><td class="n">${pc(o.mk)}</td><td class="n">${o.porte<4?`+${milUp(o.falta)} <span class="mini">→ P${o.porte+1}</span>`:"—"}</td></tr>`).join("")}).join("")}
   </tbody></table></div></div>`;
   // ganhos rápidos e risco
   const rap=cl.filter(o=>o.porte<4&&o.falta<=50e3).sort((a,b)=>a.falta-b.falta);
