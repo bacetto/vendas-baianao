@@ -37,7 +37,11 @@ button{font:inherit;cursor:pointer}
 #area{flex:1;position:relative}
 #area iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
 #area iframe{display:none}#area iframe.vis{display:block}
-#inicio{position:absolute;inset:0;overflow-y:auto;padding:26px 30px 40px}
+#inicio,.pag{position:absolute;inset:0;overflow-y:auto;padding:26px 30px 40px}
+.tb{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--lin);border-radius:14px;overflow:hidden}.tb th,.tb td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--lin);font-size:13px}.tb th{background:#f7f8fb;color:var(--sub);font-weight:600;font-size:12px}.tb td.n,.tb th.n{text-align:right}
+.flt{display:flex;gap:6px;margin:0 0 12px}.flt button{border:1px solid var(--lin);background:#fff;border-radius:99px;padding:6px 14px;font-size:12.5px}.flt button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}@media(max-width:1000px){.duas{grid-template-columns:1fr}}
+.pill{display:inline-block;border-radius:99px;padding:2px 9px;font-size:11.5px;font-weight:600}
 #veu{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:15}
 /* início */
 .ola{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-bottom:18px}
@@ -65,6 +69,7 @@ h2{font-size:15px;margin:0 0 10px;color:var(--navy)}
 .neg button{margin-top:12px;padding:9px 16px;border:0;border-radius:9px;background:var(--navy);color:#fff;font-weight:700}
 @media(max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:860px){
+  .pag{padding:18px 14px 30px}.tb th,.tb td{padding:8px 8px;font-size:12px}
   #side{transform:translateX(-100%)}body.menu #side{transform:none}body.menu #veu{display:block}
   #main{margin-left:0}#barra{display:flex}#inicio{padding:18px 14px 30px}
 }
@@ -79,7 +84,7 @@ h2{font-size:15px;margin:0 0 10px;color:var(--navy)}
 <div id="veu" onclick="document.body.classList.remove('menu')"></div>
 <div id="main">
   <div id="barra"><button onclick="document.body.classList.add('menu')" aria-label="Menu">☰</button><b id="tit">Gestão Baianão</b></div>
-  <div id="area"><div id="inicio"><div class="carr">Carregando…</div></div></div>
+  <div id="area"><div id="inicio"><div class="carr">Carregando…</div></div><div id="robo" class="pag" style="display:none"><div class="carr">Carregando…</div></div></div>
 </div>
 <script>
 // Gestão Baianão (09/12): um endereço só, com cada página/automação numa aba. As páginas entram como estão (iframe),
@@ -96,10 +101,18 @@ const ABAS=[
     ["categorias","🛋️","Vendas por categoria","Categorias, top produtos, metas, estoque e ruptura","../categorias/"],
     ["portes","🏬","Portes das lojas","Mix e porte de cada loja","../portes/"],
     ["lp","💰","Lucro por produto","Custo real, impostos, lucro e margem","../lp/"]]],
+  ["Robô de descontos",[
+    ["robo","🤖","Robô de descontos","Ligado ou não, regras de hoje e cada pedido aprovado",null]]],
   ["Automações",[
-    ["central","⚙️","Central de Automações","O que roda sozinho, agenda e regras do robô","../automacoes/"]]]
+    ["central","⚙️","Situação agora","Tudo que roda sozinho e se está funcionando","../automacoes/","status"],
+    ["agenda","📅","Agenda de hoje","Todos os envios automáticos e os horários","../automacoes/","agenda"],
+    ["autos","🧩","Automações","Cada automação, quando roda e pra quem vai","../automacoes/","automacoes"],
+    ["regras","📐","Regras do robô","M, D e S de cada regional e como o robô decide","../automacoes/","robo"],
+    ["regionais","🗺️","Regionais","Lojas e líderes de cada regional","../automacoes/","regionais"],
+    ["travar","🛟","Se travar","O que fazer quando algo para","../automacoes/","seguranca"]]]
 ];
 const TODAS=ABAS.flatMap(g=>g[1]);
+const CARDS=TODAS.filter(a=>a[0]!=="inicio"&&!["agenda","autos","regras","regionais","travar"].includes(a[0]));
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const brl=v=>(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0});
@@ -118,12 +131,21 @@ function abre(id){
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.id===id));
   $("#tit").textContent=a[2];document.title=(id==="inicio"?"":a[2]+" · ")+"Gestão Baianão";
   document.body.classList.remove("menu");
-  $("#inicio").style.display=id==="inicio"?"":"none";
+  $("#inicio").style.display=id==="inicio"?"":"none";$("#robo").style.display=id==="robo"?"":"none";
+  if(id==="robo")robo();
   Object.values(frames).forEach(f=>f.classList.remove("vis"));
-  if(a[4]){ // cada página carrega na primeira vez e fica aberta (trocar de aba é instantâneo)
-    if(!frames[id]){const f=document.createElement("iframe");f.src=a[4];f.title=a[2];$("#area").appendChild(f);frames[id]=f}
-    frames[id].classList.add("vis");
+  if(a[4]){ // cada página carrega na primeira vez e fica aberta (trocar de aba é instantâneo); as abas da Central usam a mesma página
+    const fk=a[4];
+    if(!frames[fk]){const f=document.createElement("iframe");f.src=fk;f.title=a[2];$("#area").appendChild(f);frames[fk]=f}
+    frames[fk].classList.add("vis");
+    if(a[5])irSecao(frames[fk],a[5]);
   }
+}
+// Central: a página se monta sozinha depois do login; espera a seção aparecer e rola até ela
+function irSecao(f,sec,n=0){
+  try{const el=f.contentDocument&&f.contentDocument.getElementById(sec);
+    if(el){el.scrollIntoView({block:"start"});return}}catch(e){}
+  if(n<60)setTimeout(()=>irSecao(f,sec,n+1),250);
 }
 window.addEventListener("hashchange",()=>abre(location.hash.slice(1)));
 
@@ -157,13 +179,71 @@ async function inicio(chave){
   const [D,S]=await Promise.all([pegaDados(chave).catch(()=>null),pegaStatus()]);
   const agora=new Date(Date.now()-3*3600e3),dias=["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
   const hoje=D?.periodos?.hoje?.resumo?.geral,mes=D?.periodos?.mesAteOntem?.resumo?.geral,ont=D?.periodos?.ontem?.resumo?.geral;
-  const kp=D?`<div class="kpis">${kpi("Vendido hoje",hoje?.venda,hoje?.meta)}${kpi("Vendido ontem",ont?.venda,ont?.meta)}${kpi("Mês até ontem",mes?.venda,mes?.meta)}<div class="k"><small>Margem do mês até ontem</small><b>${mes?pct(mes.margem):"—"}</b><div class="s">lucro de ${mil(mes?.lucro)}</div></div></div>`:`<div class="ia"><b>Não consegui abrir os números agora.</b><p>As abas continuam funcionando normalmente.</p></div>`;
+  const kp=D?`<div class="kpis">${kpi("Vendido hoje (líquido)",hoje?.venda,hoje?.meta).replace('</div></div>',`</div>${D.periodos.hoje.devolucoes?`<div class="s">vendeu ${mil(D.periodos.hoje.bruto)} · devolveu ${mil(-D.periodos.hoje.devolucoes)}</div>`:""}</div>`)}${kpi("Vendido ontem",ont?.venda,ont?.meta)}${kpi("Mês até ontem",mes?.venda,mes?.meta)}<div class="k"><small>Margem do mês até ontem</small><b>${mes?pct(mes.margem):"—"}</b><div class="s">lucro de ${mil(mes?.lucro)}</div></div></div>`:`<div class="ia"><b>Não consegui abrir os números agora.</b><p>As abas continuam funcionando normalmente.</p></div>`;
   const ia=D?.ia?.manchete?`<div class="ia"><b>${esc(D.ia.manchete)}</b><p>${esc(D.ia.resumo||"")}</p></div>`:"";
   $("#inicio").innerHTML=`<div class="ola"><div><h1></h1><p>${dias[agora.getUTCDay()]}, ${agora.toISOString().slice(8,10)}/${agora.toISOString().slice(5,7)}/${agora.getUTCFullYear()}</p></div>
     <div class="hora">${D?`Números do portal de ${hm(D.geradoEm)}`:""}</div></div>
     ${kp}${ia}<div class="st">${situacao(S)}</div>
-    <h2>Tudo o que temos</h2><div class="mods">${TODAS.filter(a=>a[4]).map(([id,i,t,d])=>`<button class="mod" onclick="location.hash='${id}'"><span class="i">${i}</span><span><b>${t}</b><span>${d}</span></span></button>`).join("")}</div>`;
+    <h2>Tudo o que temos</h2><div class="mods">${CARDS.map(([id,i,t,d])=>(id==="central"?[id,i,"Central de Automações","Situação, agenda, cada automação, regras e o que fazer se travar"]:[id,i,t,d])).map(([id,i,t,d])=>`<button class="mod" onclick="location.hash='${id}'"><span class="i">${i}</span><span><b>${t}</b><span>${d}</span></span></button>`).join("")}</div>`;
   $("#inicio .ola h1").textContent=(agora.getUTCHours()<12?"Bom dia":agora.getUTCHours()<18?"Boa tarde":"Boa noite")+", Gabriel";
+}
+
+// ---------- robô de descontos ----------
+let CH=null,RB={per:"hoje"};
+async function pegaEstado(){
+  let enc=null;
+  try{const c=await fetch("https://api.github.com/repos/bacetto/vendas-baianao/commits/aprovacao",{cache:"no-cache",headers:{Accept:"application/vnd.github+json"}});
+    if(c.ok){const sha=(await c.json()).sha;const r=await fetch(`https://raw.githubusercontent.com/bacetto/vendas-baianao/${sha}/estado.enc`);if(r.ok)enc=await r.json()}}catch(e){}
+  if(!enc){const r=await fetch("https://raw.githubusercontent.com/bacetto/vendas-baianao/aprovacao/estado.enc?t="+Date.now(),{cache:"no-store"});if(r.ok)enc=await r.json()}
+  if(!enc)return null;
+  const b=b64(enc.dados),k0=await crypto.subtle.importKey("raw",new TextEncoder().encode(CH),"PBKDF2",false,["deriveKey"]);
+  const k=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(enc.salt),iterations:200000,hash:"SHA-256"},k0,{name:"AES-GCM",length:256},false,["decrypt"]);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(enc.iv)},k,b)));
+}
+async function regraLivre(){ // a mesma regra que o robô usa (relatorios/src/aprovacao/regras.js)
+  try{const t=await fetch("../relatorios/src/aprovacao/regras.js?t="+Date.now(),{cache:"no-store"}).then(r=>r.text());
+    const pad=Number((t.match(/const LIVRE_PADRAO = (\d+(?:\.\d+)?)/)||[])[1]);
+    const dia={};for(const m of ((t.match(/const LIVRE_DIA = \{([^}]*)\}/)||[])[1]||"").matchAll(/"(\d{4}-\d{2}-\d{2})":\s*(\d+(?:\.\d+)?)/g))dia[m[1]]=Number(m[2]);
+    const hoje=new Date(Date.now()-3*3600e3).toISOString().slice(0,10);return {pad,hoje:dia[hoje]??pad,especial:dia[hoje]!=null};
+  }catch(e){return null}
+}
+const dLoc=t=>new Date(t-3*3600e3);
+async function robo(){
+  const [E,S,L]=await Promise.all([pegaEstado().catch(()=>null),pegaStatus(),regraLivre()]);
+  if(!E){$("#robo").innerHTML='<div class="ia"><b>Não consegui abrir os dados do robô agora.</b><p>Tente de novo em instantes.</p></div>';return}
+  const vivo=(S?.robo_vivo||[])[0],hojeD=dLoc(Date.now()).toISOString().slice(0,10);
+  const dp=E.diaPedidos&&E.diaPedidos.dia===hojeD?E.diaPedidos:{ids:{},aprov:{}};
+  const entr={},apr={};for(const r of Object.values(dp.ids||{}))entr[r]=(entr[r]||0)+1;for(const r of Object.values(dp.aprov||{}))apr[r]=(apr[r]||0)+1;
+  const tEnt=Object.values(entr).reduce((a,b)=>a+b,0),tApr=Object.values(apr).reduce((a,b)=>a+b,0);
+  const ini={hoje:0,ontem:1,"7d":6}[RB.per],fim=RB.per==="ontem"?1:0;
+  const dia=n=>dLoc(Date.now()-n*864e5).toISOString().slice(0,10);
+  const hs=(E.historico||[]).filter(h=>h.tipo==="APROVADO").filter(h=>{const d=dLoc(h.t).toISOString().slice(0,10);return d>=dia(ini)&&d<=dia(fim)}).sort((a,b)=>b.t-a.t);
+  const vistos=new Set(),lista=hs.filter(h=>{const k=h.pedido+"|"+dLoc(h.t).toISOString().slice(0,10);if(vistos.has(k))return false;vistos.add(k);return true});
+  const regs=["R1","R2","R3","R4"],rg=E.regras||{};
+  const f2=v=>typeof v==="number"?v.toLocaleString("pt-BR",{maximumFractionDigits:2})+"%":"—";
+  $("#robo").innerHTML=`<div class="ola"><div><h1>🤖 Robô de descontos</h1><p>Aprova sozinho os pedidos que só a gerência geral libera, quando estão dentro das regras. Nunca reprova.</p></div></div>
+  <div class="kpis">
+    <div class="k"><small>Situação</small><b style="color:${vivo?"var(--ok)":"var(--bad)"}">${vivo?"Ligado":"Parado"}</b><div class="s">${vivo?`rodando desde ${hm(vivo.startedAt||vivo.createdAt)}`:"a coleta religa sozinha em até 5 min"}</div></div>
+    <div class="k"><small>Pedidos que chegaram hoje</small><b>${tEnt}</b><div class="s">${regs.map(r=>`${r}: ${entr[r]||0}`).join(" · ")}</div></div>
+    <div class="k"><small>Aprovados pelo robô hoje</small><b style="color:var(--ok)">${tApr}</b><div class="s">${regs.map(r=>`${r}: ${apr[r]||0}`).join(" · ")}</div></div>
+    <div class="k"><small>Não aprovados pelo robô</small><b>${Math.max(0,tEnt-tApr)}</b><div class="s">ficaram pra gerência (fora das regras ou dado faltando) ou ainda em análise</div></div>
+  </div>
+  <div class="ia"><b>Regra de hoje: ${L?`desconto até ${f2(L.hoje)} aprova direto${L.especial?" (regra especial só de hoje)":""}`:"—"}</b><p>Acima disso, o robô só aprova se o pedido cumprir as 3 regras do regional: margem do regional no dia (M), desconto máximo (D) e serviços sobre a venda do dia (S). O que não passa vai pro grupo DETALHAMENTO com o motivo, pra gerência decidir. Aprovação do robô sai no portal com a descrição "vendaa".</p></div>
+  <div class="duas">
+    <div><h2>Regras por regional</h2><table class="tb"><tr><th>Regional</th><th class="n">M (margem mín.)</th><th class="n">D (desconto máx.)</th><th class="n">D com serviço</th><th class="n">S (serviços mín.)</th></tr>
+      ${regs.map(r=>{const x=rg[r]||{};return `<tr><td><b>${r}</b></td><td class="n">${f2(x.min)}</td><td class="n">${f2(x.max)}</td><td class="n">${f2(x.maxServ)}</td><td class="n">${f2(x.serv)}</td></tr>`}).join("")}</table>
+      <p style="color:var(--sub);font-size:12px;margin:8px 2px">Regras mandadas no grupo DETALHAMENTO, no formato <b>R1 - M40 - D25 - S7</b>.${rg.R1?.em?` Última mudança: ${dLoc(Date.parse(rg.R1.em)).toISOString().slice(8,10)}/${dLoc(Date.parse(rg.R1.em)).toISOString().slice(5,7)}.`:""}</p></div>
+    <div><h2>Como o robô decide cada pedido</h2><table class="tb">
+      <tr><td>1</td><td>Só entram pedidos que <b>apenas a gerência geral</b> pode liberar. O que gerente ou regional libera fica com eles.</td></tr>
+      <tr><td>2</td><td>Desconto até <b>${L?f2(L.hoje):"—"}</b>: aprova direto.</td></tr>
+      <tr><td>3</td><td>Acima disso: aprova só se <b>M, D e S</b> do regional passarem com os números do dia.</td></tr>
+      <tr><td>4</td><td>Faltou dado ou ficou fora: <b>não mexe</b> no portal e avisa no grupo com o motivo.</td></tr>
+      <tr><td>5</td><td>Boletins no WhatsApp: margem e serviços, lojas abaixo de R$ 5 mil e leads, nos horários da Agenda.</td></tr></table></div>
+  </div>
+  <h2>Pedidos aprovados pelo robô</h2>
+  <div class="flt">${[["hoje","Hoje"],["ontem","Ontem"],["7d","Últimos 7 dias"]].map(([k,t])=>`<button data-p="${k}" class="${RB.per===k?"on":""}">${t}</button>`).join("")}</div>
+  ${lista.length?`<table class="tb"><tr><th>Quando</th><th>Pedido</th><th>Regional</th><th class="n">Desconto</th></tr>${lista.map(h=>{const d=dLoc(h.t).toISOString();return `<tr><td>${RB.per==="hoje"?"":d.slice(8,10)+"/"+d.slice(5,7)+" "}${d.slice(11,16)}</td><td><b>${esc(h.pedido)}</b></td><td>${esc(h.reg||"—")}</td><td class="n">${f2(Math.round((h.desc||0)*100)/100)}</td></tr>`}).join("")}</table><p style="color:var(--sub);font-size:12px;margin:8px 2px">${lista.length} pedido${lista.length>1?"s":""}${RB.per==="7d"?" (o registro guarda as últimas 300 aprovações)":""}.</p>`:`<div class="ia"><p>Nenhum pedido aprovado pelo robô nesse período.</p></div>`}`;
+  $("#robo .flt").onclick=e=>{const p=e.target.dataset.p;if(p){RB.per=p;robo()}};
 }
 
 (async()=>{
@@ -171,10 +251,11 @@ async function inicio(chave){
   try{chave=await Porteiro.chave()}catch(e){$("#inicio").innerHTML='<div class="neg"><b>Sem conexão com o acesso.</b><p>Tente de novo em instantes.</p></div>';return}
   let u="";try{u=localStorage.getItem("porteiro-usuario")||""}catch(e){}
   if(!ADMINS.includes(u)){$("#side").style.display="none";$("#main").style.marginLeft="0";$("#inicio").innerHTML='<div class="neg"><b>Acesso restrito</b><p>A Gestão Baianão está liberada só para a diretoria por enquanto.</p><button onclick="Porteiro.sair()">Entrar com outro usuário</button></div>';return}
+  CH=chave;
   $("#quem").textContent=u.charAt(0).toUpperCase()+u.slice(1);
   montaMenu();abre(location.hash.slice(1)||"inicio");
   inicio(chave).catch(()=>{});
-  setInterval(()=>{if(atual==="inicio")inicio(chave).catch(()=>{})},5*60e3);
+  setInterval(()=>{if(atual==="inicio")inicio(chave).catch(()=>{});if(atual==="robo")robo().catch(()=>{})},2*60e3);
 })();
 </script>
 </body>
