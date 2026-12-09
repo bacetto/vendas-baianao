@@ -163,7 +163,7 @@ function sair(){try{localStorage.removeItem(LS_REG);localStorage.removeItem("pai
 function pedeSenha(enc,erro){
   $("#app").innerHTML=`<div class="card lock"><img class="marca" src="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030" alt="Baianão"><b style="font-size:17px">Vendas por Categoria</b><p class="sub">Regional: digite a sua senha de acesso.</p>
   <form id="fS"><input type="password" id="iS" placeholder="Senha do regional (r1-…)" autocapitalize="none" autofocus><button>Entrar</button></form><p class="down" style="min-height:18px">${erro||""}</p>
-  <button type="button" id="bP" style="margin-top:6px;background:#fff;color:var(--navy);border:1px solid var(--line)">Gabriel e Ednilson: entrar com o autenticador</button></div>`;
+  <button type="button" id="bP" style="margin-top:6px;background:#fff;color:var(--navy);border:1px solid var(--line)">Gerência: entrar com o autenticador</button></div>`;
   $("#fS").onsubmit=async e=>{e.preventDefault();const s=$("#iS").value;
     if(!ehRegional(s.trim()))return pedeSenha(enc,"Senha incorreta.");
     try{D=await abreRegional(s);try{localStorage.setItem(LS_REG,s.trim().toLowerCase())}catch(x){}render()}catch(x){pedeSenha(enc,"Senha incorreta.")}};
@@ -178,8 +178,9 @@ async function carrega(){
   try{localStorage.removeItem("painel-baianao-s")}catch(x){}
   try{const r=await fetch(URL_DADOS+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const enc=await r.json();
     let s="",t="";try{s=localStorage.getItem(LS_REG)||"";t=localStorage.getItem("porteiro-token")||""}catch(x){}
+    // 09/12: quem tem o Porteiro (gerência) abre COMPLETO mesmo que o aparelho tenha guardado uma senha de regional
+    if(t||window.__PORTEIRO_CHAVE){try{localStorage.removeItem(LS_REG)}catch(x){}return completo(enc)}
     if(s){try{D=await abreRegional(s);render();return}catch(x){}}
-    if(t||window.__PORTEIRO_CHAVE)return completo(enc);
     pedeSenha(enc)}
   catch(e){$("#app").innerHTML=`<div class="card lock"><img class="marca" src="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030" alt="Baianão"><b>Vendas por Categoria</b><p class="sub">A primeira atualização sai de madrugada (depois da 01:00), com os dados até o dia anterior. Volte depois desse horário.</p></div>`}
 }
