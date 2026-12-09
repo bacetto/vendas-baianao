@@ -162,18 +162,14 @@ function agregarPainel(raw) {
     const L = [], usaV = new Set(), usaP = new Set();
     // 09/12 (Gabriel): trocas confirmadas pela loja (painel/trocas-manuais.json, "loja|pedido") contam como troca
     let manuais = {}; try { manuais = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "trocas-manuais.json"), "utf8")); } catch (e) {}
-    const hojeLoc = new Date(Date.parse(raw.agora || new Date().toISOString()) - 3 * 3600e3).toISOString().slice(0, 10);
     for (const l of todas) {
       if (l.tipo !== "DEVOLUCAO") continue;
       const cod = garanteLoja(numDaLoja(l.loja)), k = `${cod}|${l.pedido}`, d = dt(l.data), vp = vendaPed[k];
       const dias = vp ? Math.max(0, difDias(vp.ini, d)) : -1;
-      // pedido refeito: o mesmo cliente abriu um pedido NOVO (que começou depois da venda original) no dia da devolução
-      // ou até 3 dias depois — troca de produto/nota/condição. Pedidos "irmãos" da mesma compra (mesma data) não contam.
-      // 09/12: vale também o pedido novo aberto até 3 dias ANTES da devolução (cliente escolheu o produto novo e a devolução entrou depois)
-      const refeito = !!(manuais[k] || (l.cli && vp && (cliVendas[l.cli] || []).some(([dv, k2]) => k2 !== k && vendaPed[k2].ini > vp.ini && Math.abs(difDias(d, dv)) <= 3)));
-      // 09/12: devolução de até 3 dias atrás sem pedido novo ainda = "aguardando" (pode virar troca); só vira perda depois dos 3 dias
-      const aguarda = !refeito && dias !== 0 && difDias(d, hojeLoc) <= 3;
-      const classe = refeito ? "R" : aguarda ? "P" : dias < 0 ? "N" : dias === 0 ? "0" : dias <= 7 ? "7" : dias <= 30 ? "30" : "M";
+      // 09/12 (Gabriel): troca = o mesmo cliente abriu pedido novo NO MESMO DIA da devolução (ou a loja confirmou a troca).
+      // Não fez pedido no mesmo dia: é venda perdida.
+      const refeito = !!(manuais[k] || (l.cli && vp && (cliVendas[l.cli] || []).some(([dv, k2]) => k2 !== k && vendaPed[k2].ini > vp.ini && dv === d)));
+      const classe = refeito ? "R" : dias < 0 ? "N" : dias === 0 ? "0" : dias <= 7 ? "7" : dias <= 30 ? "30" : "M";
       const parcial = vp && devPed[k] < vp.bruto * 0.9 ? 1 : 0;
       const vi = id("v", l.vendedor), pi = id("p", l.produto); usaV.add(vi); usaP.add(pi);
       L.push([d, cod, vi, pi, id("g", String(l.grupo || "").replace(/^\d+ - /, "")), id("sg", l.subgrupo), id("mc", l.marca), id("ls", l.localSaida),
