@@ -10,7 +10,7 @@ const D = JSON.parse(fs.readFileSync(ARQ_DADOS, "utf8"));
 let RAW = null;
 try { RAW = JSON.parse(fs.readFileSync(ARQ_RAW, "utf8")); } catch (e) {}
 
-const LIDER = { R1: "UARA", R2: "DIEGO", R3: "ALEXANDRE", R4: "MICHEL" };
+const LIDER = { R1: "UARA", R2: "DIEGO", R3: "ALEXANDRE", R4: "ROGERIO" };
 const REGS = ["R1", "R2", "R3", "R4"];
 const r2 = (x) => Math.round((x || 0) * 100) / 100;
 const r4 = (x) => Math.round((x || 0) * 10000) / 10000;

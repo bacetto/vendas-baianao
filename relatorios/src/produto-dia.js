@@ -61,7 +61,7 @@ console.log(`Produtos encontrados: ${achados.join(" | ") || "nenhum ainda"}`);
 // lojas que contam: com meta hoje e regional R1–R4 (fechadas e R0 ficam de fora)
 const APELIDO = { "VALE DAS PEDRINHAS": "VALE PEDRINHAS" };
 const nomeLoja = (cod) => { let n = String(D.lojas[cod]?.nome || cod).toUpperCase().replace(/^LOJA\s*\d+\s*[-–]?\s*/, "").trim(); for (const [a, b] of Object.entries(APELIDO)) n = n.replace(a, b); return n; };
-const REGS = { R1: "UARA", R2: "DIEGO", R3: "ALEXANDRE", R4: "MICHEL" };
+const REGS = { R1: "UARA", R2: "DIEGO", R3: "ALEXANDRE", R4: "ROGERIO" };
 const lojas = (h.resumo?.lojas || []).filter((l) => l.meta > 0 && REGS[D.lojas[l.cod]?.regional]).map((l) => l.cod);
 const qtd = {}; for (const p of itens) qtd[p.loja] = (qtd[p.loja] || 0) + (Number(p.qtd) || 0);
 for (const cod of Object.keys(qtd)) if (!lojas.includes(cod) && REGS[D.lojas[cod]?.regional]) lojas.push(cod); // vendeu sem meta: entra também

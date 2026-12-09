@@ -1,7 +1,7 @@
 // Transforma as respostas cruas da API do Universo Baianão no JSON do painel.
 // Só sai número agregado: nada de CPF, nome de cliente ou pedido individual.
 function agregarPainel(raw) {
-  const LIDER = { R1: "UARA", R2: "DIEGO", R3: "ALEXANDRE", R4: "MICHEL" };
+  const LIDER = { R1: "UARA", R2: "DIEGO", R3: "ALEXANDRE", R4: "ROGERIO" };
   const r2 = (x) => Math.round((x || 0) * 100) / 100;
   const limpa = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
   const dia = (iso) => Number(iso.slice(8, 10));
@@ -236,7 +236,7 @@ function agregarPainel(raw) {
 // ---- 03/12: período personalizado — formatos guardados no histórico (meses antes do mês passado) ----
 const _limpa = (s) => String(s ?? "").replace(/\s+/g, " ").trim(), _r2 = (x) => Math.round((x || 0) * 100) / 100;
 const _numLoja = (txt) => { const t = _limpa(txt); if (/^001\d{4}$/.test(t)) return t; const m = t.match(/(\d+)/); return m ? `001${m[1].padStart(4, "0")}` : t; };
-const _LIDER = { R1: "UARA", R2: "DIEGO", R3: "ALEXANDRE", R4: "MICHEL" };
+const _LIDER = { R1: "UARA", R2: "DIEGO", R3: "ALEXANDRE", R4: "ROGERIO" };
 function resumoSlim(res) {
   if (!res?.geral) return null;
   const ind = (o) => ({ venda: _r2(o.mercantil?.venda), meta: _r2(o.mercantil?.meta), pct: o.mercantil?.percentualAtingimento || 0, lucro: _r2(o.margem?.lucro), margem: o.margem?.percentual || 0,

@@ -2,7 +2,7 @@
 import fs from "node:fs";
 
 export const NOME_LOJA = { 40: "SALVADOR NORTE" };
-const NOMES = { R1: "UARA", R2: "DIEGO", R3: "ALEXANDRE", R4: "MICHEL" };
+const NOMES = { R1: "UARA", R2: "DIEGO", R3: "ALEXANDRE", R4: "ROGERIO" };
 const pct = (s) => parseFloat(String(s).replace(/[^\d,-]/g, "").replace(",", "."));
 const val = (s) => pct(s) || 0;
 const n = (s) => Number(String(s).replace(/\D/g, "")) || 0;

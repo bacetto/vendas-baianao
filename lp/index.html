@@ -90,7 +90,7 @@ const dtBR=s=>s?s.slice(8,10)+"/"+s.slice(5,7)+"/"+s.slice(0,4):"";
 const fimMes=m=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).toISOString().slice(0,10);
 const COR={"05":"#00388a","02":"#e3262b","01":"#2a9d8f","04":"#f08a24","03":"#8e6fc4"};
 const corDe=c=>COR[c]||"#9aa1b3";
-const REGS=[["","Rede toda"],["R1","R1 · Uara"],["R2","R2 · Diego"],["R3","R3 · Alexandre"],["R4","R4 · Michel"]];
+const REGS=[["","Rede toda"],["R1","R1 · Uara"],["R2","R2 · Diego"],["R3","R3 · Alexandre"],["R4","R4 · Rogério"]];
 const LOGO="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030";
 let D=null,S={aba:"prod",mes:"",reg:"",loja:"",cat:"",ord:"lucro",minq:5,aberto:"",lim:30};
 try{const x=JSON.parse(localStorage.getItem("lp-baianao")||"{}");for(const k of ["aba","reg","ord"])if(x[k]!=null)S[k]=x[k]}catch(e){}

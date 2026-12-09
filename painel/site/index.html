@@ -263,7 +263,7 @@ function leadsLojas(l){
   const p=D.periodos[S.per],cont={};for(const x of l.porLoja||[])if(x.num)cont[x.num]=(cont[x.num]||0)+(Number(x.contatos)||0);
   const ls=[];for(const r of p?.resumo?.lojas||[]){const lj=D.lojas?.[r.cod];if(!lj||!/^R[1-4]$/.test(lj.regional||"")||!((r.meta||0)>0))continue;ls.push({n:lj.num,reg:lj.regional,nome:lj.nome||`Loja ${lj.num}`,c:cont[lj.num]||0})}
   if(!ls.length)return"";
-  const z=ls.filter(x=>!x.c).length,b=ls.filter(x=>x.c>0&&x.c<3).length,NOM={R1:"UARA",R2:"DIEGO",R3:"ALEXANDRE",R4:"MICHEL"},regs=[...new Set(ls.map(x=>x.reg))].sort();
+  const z=ls.filter(x=>!x.c).length,b=ls.filter(x=>x.c>0&&x.c<3).length,NOM={R1:"UARA",R2:"DIEGO",R3:"ALEXANDRE",R4: "ROGERIO"},regs=[...new Set(ls.map(x=>x.reg))].sort();
   const tag=x=>!x.c?`<b style="color:var(--bad)">0 · nenhum contato</b>`:x.c<3?`<b style="color:var(--warn)">${num(x.c)}</b>`:`<b>${num(x.c)}</b>`;
   return `<details class="ll" style="margin-top:16px"${window.__ll?" open":""} ontoggle="window.__ll=this.open"><summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="seta" style="display:inline-block;transition:transform .2s;color:var(--navy)">▶</span><b>Contatos com leads por loja (${S.per==="hoje"?"hoje":"mês"})</b>
   <span class="sub">${ls.length} lojas · <b style="color:var(--bad)">${z} sem nenhum contato</b>${b?` · <b style="color:var(--warn)">${b} com 1 ou 2</b>`:""}</span></summary>
@@ -275,7 +275,7 @@ function leadsLojas(l){
 function leadsRegionais(l){
   const m={};for(const x of l.porLoja||[]){const r=x.regional;if(!/^R[1-9]$/.test(r||""))continue;m[r]??={reg:r,lojas:0,contatos:0,convertidos:0,valor:0};const y=m[r];y.lojas++;y.contatos+=x.contatos||0;y.convertidos+=x.convertidos||0;y.valor+=x.valor||0}
   const rs=Object.values(m).sort((a,b)=>a.reg.localeCompare(b.reg));if(!rs.length)return"";
-  const NOM={R1:"UARA",R2:"DIEGO",R3:"ALEXANDRE",R4:"MICHEL"},mx=Math.max(...rs.map(r=>r.contatos?r.convertidos/r.contatos:0),.0001);
+  const NOM={R1:"UARA",R2:"DIEGO",R3:"ALEXANDRE",R4: "ROGERIO"},mx=Math.max(...rs.map(r=>r.contatos?r.convertidos/r.contatos:0),.0001);
   return `<div class="tw" style="margin-top:14px"><table><thead><tr><th class="l">Regional</th><th>Contatos</th><th>Convertidos</th><th>Conversão</th><th>Vendido</th><th>Ticket</th></tr></thead><tbody>
   ${rs.map(r=>{const q=r.contatos?r.convertidos/r.contatos:0;return `<tr><td class="l nome">${r.reg} · ${NOM[r.reg]||""}</td><td>${num(r.contatos)}</td><td>${num(r.convertidos)}</td>
   <td><span class="pb"><i style="width:${q/mx*100}%;background:var(--navy)"></i></span><b>${pct(q)}</b></td><td><b>${brl(r.valor)}</b></td><td>${r.convertidos?brl(r.valor/r.convertidos):"—"}</td></tr>`}).join("")}
