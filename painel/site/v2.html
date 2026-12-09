@@ -471,6 +471,7 @@ function renderUni(){
 /* v2 */
 // ===== Painel v2: Visão geral (projeção, alertas, resumo), ZepSystem e Rede total =====
 const SECS=[["geral","Visão geral"],["regs","Regionais"],["uni","Universo Baianão"],["zep","BaianãoEletro"],["rede","Rede total"],["dev","Devoluções"]];
+try{const q=new URLSearchParams(location.search).get("sec");if(q)S.sec=q}catch(e){} // 09/12: Gestão Baianão abre direto numa seção (?sec=dev)
 if(!SECS.some(s=>s[0]===S.sec))S.sec="geral";
 try{S.reg2=localStorage.getItem("painel-reg2")||"R1"}catch(e){S.reg2="R1"}
 const salva2=()=>{try{localStorage.setItem("painel-baianao",JSON.stringify({per:S.per,aba:S.aba,sec:S.sec,ci:S.ci,cf:S.cf}))}catch(e){}};

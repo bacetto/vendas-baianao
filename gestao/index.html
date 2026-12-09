@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Gestão Baianão</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="../porteiro.js"></script>
+<style>
+:root{--navy:#00388a;--navy2:#002a68;--red:#e3262b;--bg:#f4f5f8;--card:#fff;--txt:#1b2333;--sub:#5b6475;--lin:#e3e7ef;--ok:#1f9d55;--warn:#d98a00;--bad:#d32f2f;--side:248px}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font-family:Poppins,system-ui,sans-serif;background:var(--bg);color:var(--txt);font-size:14px}
+button{font:inherit;cursor:pointer}
+/* barra lateral */
+#side{position:fixed;inset:0 auto 0 0;width:var(--side);background:var(--navy);color:#fff;display:flex;flex-direction:column;z-index:20;transition:transform .2s}
+#side .topo{padding:18px 18px 14px;border-bottom:1px solid rgba(255,255,255,.12)}
+#side .topo .logo{background:#fff;border-radius:10px;padding:8px 10px;display:inline-flex}
+#side .topo img{height:30px;display:block}
+#side .topo b{display:block;font-size:16px;margin-top:10px;letter-spacing:.2px}
+#side .topo small{color:#b9c8e6;font-size:11.5px}
+#side nav{flex:1;overflow-y:auto;padding:10px 10px}
+#side .grp{font-size:10.5px;text-transform:uppercase;letter-spacing:1px;color:#9fb3da;margin:14px 10px 6px}
+#side nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;color:#e8eefb;padding:9px 12px;border-radius:9px;font-size:13.5px;font-weight:500}
+#side nav button .i{width:20px;text-align:center;font-size:15px}
+#side nav button:hover{background:rgba(255,255,255,.08)}
+#side nav button.on{background:#fff;color:var(--navy);font-weight:700}
+#side .pe{padding:12px 18px 16px;border-top:1px solid rgba(255,255,255,.12);font-size:12px;color:#b9c8e6;display:flex;justify-content:space-between;align-items:center}
+#side .pe button{background:none;border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:8px;padding:5px 10px;font-size:12px}
+/* conteúdo */
+#main{margin-left:var(--side);height:100vh;display:flex;flex-direction:column}
+#barra{display:none;align-items:center;gap:10px;background:var(--navy);color:#fff;padding:10px 14px;border-bottom:3px solid var(--red)}
+#barra button{background:none;border:0;color:#fff;font-size:22px;line-height:1;padding:2px 6px}
+#barra b{font-size:15px}
+#area{flex:1;position:relative}
+#area iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
+#area iframe{display:none}#area iframe.vis{display:block}
+#inicio{position:absolute;inset:0;overflow-y:auto;padding:26px 30px 40px}
+#veu{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:15}
+/* início */
+.ola{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.ola h1{margin:0;font-size:22px;color:var(--navy)}.ola p{margin:2px 0 0;color:var(--sub)}
+.ola .hora{color:var(--sub);font-size:12.5px;text-align:right}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.k{background:var(--card);border:1px solid var(--lin);border-radius:14px;padding:14px 16px}
+.k small{color:var(--sub);font-size:12px;display:block}
+.k b{font-size:21px;display:block;margin-top:2px}
+.k .s{font-size:12px;color:var(--sub);margin-top:4px}
+.bar{height:7px;background:#e9edf4;border-radius:9px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;border-radius:9px}
+.ia{background:var(--card);border:1px solid var(--lin);border-left:4px solid var(--navy);border-radius:14px;padding:14px 18px;margin-bottom:14px}
+.ia b{color:var(--navy);font-size:14.5px}.ia p{margin:6px 0 0;color:#38404f;line-height:1.55}
+.st{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.st span{background:var(--card);border:1px solid var(--lin);border-radius:99px;padding:6px 12px;font-size:12.5px}
+.st span i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+h2{font-size:15px;margin:0 0 10px;color:var(--navy)}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.mod{background:var(--card);border:1px solid var(--lin);border-radius:14px;padding:14px 16px;text-align:left;transition:.15s;display:flex;gap:12px;align-items:flex-start}
+.mod:hover{border-color:var(--navy);box-shadow:0 4px 14px rgba(0,56,138,.1)}
+.mod .i{font-size:20px;width:38px;height:38px;border-radius:10px;background:#eaf0fb;display:flex;align-items:center;justify-content:center;flex:none}
+.mod b{display:block;font-size:14px;color:var(--txt)}.mod span{display:block;color:var(--sub);font-size:12.5px;margin-top:2px;line-height:1.4}
+.carr{color:var(--sub);padding:40px;text-align:center}
+.neg{max-width:380px;margin:80px auto;background:#fff;border-radius:16px;padding:26px;text-align:center;box-shadow:0 8px 30px rgba(10,30,70,.1)}
+.neg button{margin-top:12px;padding:9px 16px;border:0;border-radius:9px;background:var(--navy);color:#fff;font-weight:700}
+@media(max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:860px){
+  #side{transform:translateX(-100%)}body.menu #side{transform:none}body.menu #veu{display:block}
+  #main{margin-left:0}#barra{display:flex}#inicio{padding:18px 14px 30px}
+}
+</style>
+</head>
+<body>
+<aside id="side">
+  <div class="topo"><span class="logo"><img src="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030" alt="Baianão"></span><b>Gestão Baianão</b><small>Vendas, metas, margem e automações</small></div>
+  <nav id="nav"></nav>
+  <div class="pe"><span id="quem"></span><button onclick="Porteiro.sair()">Sair</button></div>
+</aside>
+<div id="veu" onclick="document.body.classList.remove('menu')"></div>
+<div id="main">
+  <div id="barra"><button onclick="document.body.classList.add('menu')" aria-label="Menu">☰</button><b id="tit">Gestão Baianão</b></div>
+  <div id="area"><div id="inicio"><div class="carr">Carregando…</div></div></div>
+</div>
+<script>
+// Gestão Baianão (09/12): um endereço só, com cada página/automação numa aba. As páginas entram como estão (iframe),
+// então nada do que já funciona muda. Acesso pelo Porteiro (senha + Google Authenticator); por enquanto só o Gabriel.
+const ADMINS=["gabriel"];
+const ABAS=[
+  ["Visão do dia",[["inicio","🏠","Início","Resumo do dia e atalhos",null]]],
+  ["Vendas",[
+    ["painel","📊","Painel de vendas","Vendas, metas e leads por loja, regional e vendedor","../painel/site/v2.html?sec=geral"],
+    ["devol","↩️","Devoluções","Por regional, loja, vendedor, produto, data e causa","../painel/site/v2.html?sec=dev"],
+    ["analise","🧠","Análise de vendas","Leitura do dia com destaques e pontos de atenção","../analise/"],
+    ["lojas","📉","Lojas com menores vendas","Quem está abaixo e precisa de atenção","../lojas/"]]],
+  ["Produtos e metas",[
+    ["categorias","🛋️","Vendas por categoria","Categorias, top produtos, metas, estoque e ruptura","../categorias/"],
+    ["portes","🏬","Portes das lojas","Mix e porte de cada loja","../portes/"],
+    ["lp","💰","Lucro por produto","Custo real, impostos, lucro e margem","../lp/"]]],
+  ["Automações",[
+    ["central","⚙️","Central de Automações","O que roda sozinho, agenda e regras do robô","../automacoes/"]]]
+];
+const TODAS=ABAS.flatMap(g=>g[1]);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const brl=v=>(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0});
+const mil=v=>{v=v||0;return Math.abs(v)>=1e6?"R$ "+(v/1e6).toLocaleString("pt-BR",{maximumFractionDigits:2})+" mi":Math.abs(v)>=1e3?"R$ "+(v/1e3).toLocaleString("pt-BR",{maximumFractionDigits:1})+" mil":brl(v)};
+const pct=v=>((v||0)*100).toLocaleString("pt-BR",{maximumFractionDigits:1})+"%";
+const cor=p=>p>=1?"var(--ok)":p>=.8?"var(--warn)":"var(--bad)";
+const hm=iso=>{const d=new Date(new Date(iso).getTime()-3*3600e3);return String(d.getUTCHours()).padStart(2,"0")+":"+String(d.getUTCMinutes()).padStart(2,"0")};
+const frames={};let atual="";
+
+function montaMenu(){
+  $("#nav").innerHTML=ABAS.map(([g,itens])=>`<div class="grp">${g}</div>`+itens.map(([id,i,t])=>`<button data-id="${id}" class="${id===atual?"on":""}"><span class="i">${i}</span>${t}</button>`).join("")).join("");
+  $("#nav").onclick=e=>{const b=e.target.closest("button");if(b)location.hash=b.dataset.id};
+}
+function abre(id){
+  const a=TODAS.find(x=>x[0]===id)||TODAS[0];id=a[0];atual=id;
+  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.id===id));
+  $("#tit").textContent=a[2];document.title=(id==="inicio"?"":a[2]+" · ")+"Gestão Baianão";
+  document.body.classList.remove("menu");
+  $("#inicio").style.display=id==="inicio"?"":"none";
+  Object.values(frames).forEach(f=>f.classList.remove("vis"));
+  if(a[4]){ // cada página carrega na primeira vez e fica aberta (trocar de aba é instantâneo)
+    if(!frames[id]){const f=document.createElement("iframe");f.src=a[4];f.title=a[2];$("#area").appendChild(f);frames[id]=f}
+    frames[id].classList.add("vis");
+  }
+}
+window.addEventListener("hashchange",()=>abre(location.hash.slice(1)));
+
+// ---------- início ----------
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function abreDados(enc,senha){
+  const k0=await crypto.subtle.importKey("raw",new TextEncoder().encode(senha),"PBKDF2",false,["deriveKey"]);
+  const k=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(enc.salt),iterations:enc.iter,hash:"SHA-256"},k0,{name:"AES-GCM",length:256},false,["decrypt"]);
+  const zip=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(enc.iv)},k,b64(enc.dados));
+  return JSON.parse(await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+}
+async function pegaDados(chave){
+  let enc=null;
+  try{const c=await fetch("https://api.github.com/repos/bacetto/vendas-baianao/commits/dados",{cache:"no-cache",headers:{Accept:"application/vnd.github+json"}});
+    if(c.ok){const sha=(await c.json()).sha;const r=await fetch(`https://raw.githubusercontent.com/bacetto/vendas-baianao/${sha}/dados.enc`);if(r.ok)enc=await r.json()}}catch(e){}
+  if(!enc){const r=await fetch("../dados.enc?t="+Date.now(),{cache:"no-store"});if(r.ok)enc=await r.json()}
+  return enc?abreDados(enc,chave):null;
+}
+async function pegaStatus(){try{const r=await fetch("https://raw.githubusercontent.com/bacetto/vendas-baianao/status/status.json?t="+Date.now(),{cache:"no-store"});return r.ok?r.json():null}catch(e){return null}}
+function kpi(t,v,meta,extra){const p=meta?v/meta:0;return `<div class="k"><small>${t}</small><b>${mil(v)}</b>${meta?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,p*100))}%;background:${cor(p)}"></i></div><div class="s">${pct(p)} da meta de ${mil(meta)}</div>`:`<div class="s">${extra||""}</div>`}</div>`}
+function situacao(S){
+  if(!S)return `<span><i style="background:#aab"></i>Situação das automações indisponível agora</span>`;
+  const min=iso=>iso?(Date.now()-new Date(iso))/6e4:1e9;
+  const robo=(S.robo_vivo||[]).length>0, dados=min(S.dados), rel=(S.rel||[])[0];
+  const it=[[robo,robo?"Robô de descontos ligado":"Robô de descontos parado"],
+    [dados<30,dados<30?`Dados do portal atualizados às ${hm(S.dados)}`:`Dados do portal sem atualizar desde ${hm(S.dados)}`],
+    [rel&&rel.conclusion==="success",rel?(rel.conclusion==="success"?`Último relatório enviado às ${hm(rel.updatedAt)}`:`Último relatório com falha às ${hm(rel.updatedAt)}`):"Relatórios sem registro hoje"]];
+  return it.map(([ok,t])=>`<span><i style="background:${ok?"var(--ok)":"var(--bad)"}"></i>${esc(t)}</span>`).join("")+`<span style="cursor:pointer;color:var(--navy);font-weight:600" onclick="location.hash='central'">Ver tudo na Central →</span>`;
+}
+async function inicio(chave){
+  const [D,S]=await Promise.all([pegaDados(chave).catch(()=>null),pegaStatus()]);
+  const agora=new Date(Date.now()-3*3600e3),dias=["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
+  const hoje=D?.periodos?.hoje?.resumo?.geral,mes=D?.periodos?.mesAteOntem?.resumo?.geral,ont=D?.periodos?.ontem?.resumo?.geral;
+  const kp=D?`<div class="kpis">${kpi("Vendido hoje",hoje?.venda,hoje?.meta)}${kpi("Vendido ontem",ont?.venda,ont?.meta)}${kpi("Mês até ontem",mes?.venda,mes?.meta)}<div class="k"><small>Margem do mês até ontem</small><b>${mes?pct(mes.margem):"—"}</b><div class="s">lucro de ${mil(mes?.lucro)}</div></div></div>`:`<div class="ia"><b>Não consegui abrir os números agora.</b><p>As abas continuam funcionando normalmente.</p></div>`;
+  const ia=D?.ia?.manchete?`<div class="ia"><b>${esc(D.ia.manchete)}</b><p>${esc(D.ia.resumo||"")}</p></div>`:"";
+  $("#inicio").innerHTML=`<div class="ola"><div><h1></h1><p>${dias[agora.getUTCDay()]}, ${agora.toISOString().slice(8,10)}/${agora.toISOString().slice(5,7)}/${agora.getUTCFullYear()}</p></div>
+    <div class="hora">${D?`Números do portal de ${hm(D.geradoEm)}`:""}</div></div>
+    ${kp}${ia}<div class="st">${situacao(S)}</div>
+    <h2>Tudo o que temos</h2><div class="mods">${TODAS.filter(a=>a[4]).map(([id,i,t,d])=>`<button class="mod" onclick="location.hash='${id}'"><span class="i">${i}</span><span><b>${t}</b><span>${d}</span></span></button>`).join("")}</div>`;
+  $("#inicio .ola h1").textContent=(agora.getUTCHours()<12?"Bom dia":agora.getUTCHours()<18?"Boa tarde":"Boa noite")+", Gabriel";
+}
+
+(async()=>{
+  let chave;
+  try{chave=await Porteiro.chave()}catch(e){$("#inicio").innerHTML='<div class="neg"><b>Sem conexão com o acesso.</b><p>Tente de novo em instantes.</p></div>';return}
+  let u="";try{u=localStorage.getItem("porteiro-usuario")||""}catch(e){}
+  if(!ADMINS.includes(u)){$("#side").style.display="none";$("#main").style.marginLeft="0";$("#inicio").innerHTML='<div class="neg"><b>Acesso restrito</b><p>A Gestão Baianão está liberada só para a diretoria por enquanto.</p><button onclick="Porteiro.sair()">Entrar com outro usuário</button></div>';return}
+  $("#quem").textContent=u.charAt(0).toUpperCase()+u.slice(1);
+  montaMenu();abre(location.hash.slice(1)||"inicio");
+  inicio(chave).catch(()=>{});
+  setInterval(()=>{if(atual==="inicio")inicio(chave).catch(()=>{})},5*60e3);
+})();
+</script>
+</body>
+</html>
