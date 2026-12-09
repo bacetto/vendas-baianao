@@ -89,7 +89,7 @@ h2{font-size:15px;margin:0 0 10px;color:var(--navy)}
 <script>
 // Gestão Baianão (09/12): um endereço só, com cada página/automação numa aba. As páginas entram como estão (iframe),
 // então nada do que já funciona muda. Acesso pelo Porteiro (senha + Google Authenticator); por enquanto só o Gabriel.
-const ADMINS=["gabriel"];
+const ADMINS=["gabriel","michel"];   // 09/12: Michel liberado (assumiu a gerência geral)
 const ABAS=[
   ["Visão do dia",[["inicio","🏠","Início","Resumo do dia e atalhos",null]]],
   ["Vendas",[
@@ -185,11 +185,11 @@ async function inicio(chave){
     <div class="hora">${D?`Números do portal de ${hm(D.geradoEm)}`:""}</div></div>
     ${kp}${ia}<div class="st">${situacao(S)}</div>
     <h2>Tudo o que temos</h2><div class="mods">${CARDS.map(([id,i,t,d])=>(id==="central"?[id,i,"Central de Automações","Situação, agenda, cada automação, regras e o que fazer se travar"]:[id,i,t,d])).map(([id,i,t,d])=>`<button class="mod" onclick="location.hash='${id}'"><span class="i">${i}</span><span><b>${t}</b><span>${d}</span></span></button>`).join("")}</div>`;
-  $("#inicio .ola h1").textContent=(agora.getUTCHours()<12?"Bom dia":agora.getUTCHours()<18?"Boa tarde":"Boa noite")+", Gabriel";
+  $("#inicio .ola h1").textContent=(agora.getUTCHours()<12?"Bom dia":agora.getUTCHours()<18?"Boa tarde":"Boa noite")+", "+NOME;
 }
 
 // ---------- robô de descontos ----------
-let CH=null,RB={per:"hoje"};
+let CH=null,RB={per:"hoje"},NOME="";
 async function pegaEstado(){
   let enc=null;
   try{const c=await fetch("https://api.github.com/repos/bacetto/vendas-baianao/commits/aprovacao",{cache:"no-cache",headers:{Accept:"application/vnd.github+json"}});
@@ -252,7 +252,7 @@ async function robo(){
   let u="";try{u=localStorage.getItem("porteiro-usuario")||""}catch(e){}
   if(!ADMINS.includes(u)){$("#side").style.display="none";$("#main").style.marginLeft="0";$("#inicio").innerHTML='<div class="neg"><b>Acesso restrito</b><p>A Gestão Baianão está liberada só para a diretoria por enquanto.</p><button onclick="Porteiro.sair()">Entrar com outro usuário</button></div>';return}
   CH=chave;
-  $("#quem").textContent=u.charAt(0).toUpperCase()+u.slice(1);
+  NOME=u.charAt(0).toUpperCase()+u.slice(1);$("#quem").textContent=NOME;
   montaMenu();abre(location.hash.slice(1)||"inicio");
   inicio(chave).catch(()=>{});
   setInterval(()=>{if(atual==="inicio")inicio(chave).catch(()=>{});if(atual==="robo")robo().catch(()=>{})},2*60e3);
