@@ -67,6 +67,22 @@ export default {
     const origem = req.headers.get("Origin") || "";
     const okOrigem = ORIGENS.includes(origem) ? origem : ORIGENS[0];
     if (req.method === "OPTIONS") return resp({}, 204, okOrigem);
+    // 09/12 (Gabriel): dados "ao vivo" sem o cache de 5 min do GitHub e sem o limite de 60 consultas/hora da API.
+    // Pega o commit atual do ramo pelo git (info/refs, guardado 15 s) e devolve o arquivo daquele commit. Os arquivos já são cifrados.
+    if (req.method === "GET" && new URL(req.url).pathname === "/ultimo") {
+      const u = new URL(req.url), arq = u.searchParams.get("arq") || "dados.enc", ramo = u.searchParams.get("ramo") || "dados";
+      const PODE = { dados: ["dados.enc", "dias.enc"], status: ["status.json"], aprovacao: ["estado.enc"], "lp-base": ["custos.enc"] };
+      if (!(PODE[ramo] || []).includes(arq)) return new Response("nao", { status: 404, headers: { "Access-Control-Allow-Origin": okOrigem } });
+      try {
+        const refs = await (await fetch("https://github.com/bacetto/vendas-baianao.git/info/refs?service=git-upload-pack", { cf: { cacheTtl: 15, cacheEverything: true } })).text();
+        const sha = (refs.match(new RegExp("([0-9a-f]{40}) refs/heads/" + ramo.replace(/[^a-z-]/g, "") + "\\n")) || [])[1];
+        if (!sha) throw new Error("sem sha");
+        if (u.searchParams.get("sha") === "1") return new Response(JSON.stringify({ sha }), { status: 200, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": okOrigem, "Cache-Control": "no-store", "Vary": "Origin" } });
+        const r = await fetch(`https://raw.githubusercontent.com/bacetto/vendas-baianao/${sha}/${arq}`, { cf: { cacheTtl: 86400, cacheEverything: true } });
+        if (!r.ok) throw new Error("raw " + r.status);
+        return new Response(r.body, { status: 200, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": okOrigem, "Access-Control-Expose-Headers": "X-Sha", "X-Sha": sha, "Cache-Control": "no-store", "Vary": "Origin" } });
+      } catch (e) { return new Response(JSON.stringify({ erro: String(e.message || e) }), { status: 502, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": okOrigem } }); }
+    }
     if (req.method !== "POST") return resp({ ok: true, servico: "porteiro" }, 200, okOrigem);
     if (!ORIGENS.includes(origem)) return resp({ erro: "origem" }, 403, okOrigem);
     let cfg; try { cfg = JSON.parse(env.PORTEIRO); } catch { return resp({ erro: "config" }, 500, okOrigem); }

@@ -160,7 +160,7 @@ async function abreDados(enc,senha){
 }
 async function pegaDados(chave){
   let enc=null;
-  try{const c=await fetch("https://api.github.com/repos/bacetto/vendas-baianao/commits/dados",{cache:"no-cache",headers:{Accept:"application/vnd.github+json"}});
+  try{const c=await fetch("https://porteiro-baianao.gabriel-bacetto.workers.dev/ultimo?sha=1&ramo=dados&arq=dados.enc",{cache:"no-store"});
     if(c.ok){const sha=(await c.json()).sha;const r=await fetch(`https://raw.githubusercontent.com/bacetto/vendas-baianao/${sha}/dados.enc`);if(r.ok)enc=await r.json()}}catch(e){}
   if(!enc){const r=await fetch("../dados.enc?t="+Date.now(),{cache:"no-store"});if(r.ok)enc=await r.json()}
   return enc?abreDados(enc,chave):null;
@@ -193,7 +193,7 @@ async function inicio(chave){
 let CH=null,RB={per:"hoje"},NOME="";
 async function pegaEstado(){
   let enc=null;
-  try{const c=await fetch("https://api.github.com/repos/bacetto/vendas-baianao/commits/aprovacao",{cache:"no-cache",headers:{Accept:"application/vnd.github+json"}});
+  try{const c=await fetch("https://porteiro-baianao.gabriel-bacetto.workers.dev/ultimo?sha=1&ramo=aprovacao&arq=estado.enc",{cache:"no-store"});
     if(c.ok){const sha=(await c.json()).sha;const r=await fetch(`https://raw.githubusercontent.com/bacetto/vendas-baianao/${sha}/estado.enc`);if(r.ok)enc=await r.json()}}catch(e){}
   if(!enc){const r=await fetch("https://raw.githubusercontent.com/bacetto/vendas-baianao/aprovacao/estado.enc?t="+Date.now(),{cache:"no-store"});if(r.ok)enc=await r.json()}
   if(!enc)return null;
