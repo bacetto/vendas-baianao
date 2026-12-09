@@ -112,6 +112,7 @@ try {
     raw.resumo.hoje = l.resumoHoje; raw.resumo.mes = l.resumoMes;
     raw.dados.atual = raw.dados.atual.filter((x) => !String(x.data).startsWith(P.hoje.inicio)).concat(l.linhasHoje);
     if (l.leadsHoje) raw.leads.hoje = l.leadsHoje;
+    if (l.leadsMes) raw.leads.mes = l.leadsMes;
     if (process.env.LEVE === "2") {
       const o = await page.evaluate(coletarRawOntem, P);
       if (o.resumoOntem) raw.resumo.ontem = o.resumoOntem;

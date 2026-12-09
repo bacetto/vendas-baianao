@@ -109,6 +109,8 @@ function agregarPainel(raw) {
         atual: { ...(ra?.geral || {}), pedidos: a.pedidos },
         anterior: { ...(rb?.geral || {}), pedidos: b.pedidos },
         lojasAtual: lojasDe(ra), lojasAnterior: lojasDe(rb),
+        // 09/12 (Gabriel): tudo em tempo real -> mês passado do dia 1 até o MESMO DIA DE HOJE, pra comparar com o mês até agora
+        ...(raw.resumo.mesAntAteHoje ? (() => { const rh = resumo(raw.resumo.mesAntAteHoje); return { ateDiaHoje: Number(p.mesAntAteHoje.fim.slice(8)), anteriorAteHoje: { ...(rh?.geral || {}) }, lojasAnteriorAteHoje: lojasDe(rh) }; })() : {}),
       };
     })() : null,
     diario: { atual: porDia(raw.dados.atual, raw.diasMesAtual), anterior: porDia(raw.dados.anterior, raw.diasMesAnterior) },

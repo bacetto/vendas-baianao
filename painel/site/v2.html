@@ -165,7 +165,7 @@ function cabecalho(){
   $("#vivo").className="vivo"+(min>45?" velho":"");
   $("#vivo").innerHTML=outroDia?`<i></i><b style="color:var(--warn)">dados de ${String(loc.getUTCDate()).padStart(2,"0")}/${String(loc.getUTCMonth()+1).padStart(2,"0")} às ${hh}</b> · a leitura do dia começa às 7h`:`<i></i>${min>45?"última leitura":"ao vivo"} · dados de ${hh}`+(min>45?` (há ${min>=120?Math.round(min/60)+" h":min+" min"})`:"");
   const P=D.periodos;
-  $("#tabsP").innerHTML=["hoje","ontem","mes","mesAnt"].map(k=>`<button data-p="${k}" class="${S.per===k?"on":""}">${k==="mes"?"Mês até ontem":P[k].label}</button>`).join("")+(S.sec==="uni"?`<button data-p="custom" class="${S.per==="custom"?"on":""}">📅 ${S.per==="custom"?(()=>{const [a,b]=faixaCustom();return dBR(a)+" a "+dBR(b)})():"Período"}</button>`:"")+
+  $("#tabsP").innerHTML=["hoje","ontem","mes","mesAnt"].map(k=>`<button data-p="${k}" class="${S.per===k?"on":""}">${k==="mes"?P.mes.label+" (até agora)":P[k].label}</button>`).join("")+(S.sec==="uni"?`<button data-p="custom" class="${S.per==="custom"?"on":""}">📅 ${S.per==="custom"?(()=>{const [a,b]=faixaCustom();return dBR(a)+" a "+dBR(b)})():"Período"}</button>`:"")+
     (D.regionaisComparativo?`<button data-p="regionais" class="${S.per==="regionais"?"on":""}">Regionais</button>`:"");
   $("#tabsP").onclick=e=>{const p=e.target.dataset.p;if(p){S.per=p;S.sort={};salva();render()}};
 }
@@ -272,10 +272,10 @@ function seriesRegionais(){
 }
 function hero(p){
   const g=p.resumo?.geral||{},c=D.comparativos;let comp="";
-  if(S.per==="mes"&&c){comp=`<div class="linha">Até dia ${c.ateDia}: <b>${mil(c.atual.venda)}</b> · ${D.periodos.mesAnt.label} até dia ${c.ateDia}: <b>${mil(c.anterior.venda)}</b> ${delta(c.atual.venda,c.anterior.venda)}</div>
+  if(S.per==="mes"&&c){const aV=D.periodos.mes.resumo?.geral?.venda||0,bV=c.anteriorAteHoje?.venda??c.anterior.venda,dA=c.ateDiaHoje||c.ateDia;comp=`<div class="linha">Até agora (dia ${hoje()}): <b>${mil(aV)}</b> · ${D.periodos.mesAnt.label} até dia ${dA}: <b>${mil(bV)}</b> ${delta(aV,bV)}</div>
     <div class="linha">Pedidos até dia ${c.ateDia}: <b>${num(c.atual.pedidos)}</b> · ${D.periodos.mesAnt.label.slice(0,3)} ${num(c.anterior.pedidos)} ${delta(c.atual.pedidos,c.anterior.pedidos)}</div>`}
   if(S.per==="hoje"){const o=D.periodos.ontem.resumo?.geral;if(o)comp=`<div class="linha">Ontem fechou em <b>${mil(o.venda)}</b> · ${pct(o.pct)} da meta</div>`}
-  const tit={hoje:"Hoje",ontem:"Ontem",mes:`${p.label} até ontem (dia ${Number(p.fim.slice(8))})`,mesAnt:`${p.label} (mês fechado)`,custom:`Período de ${p.label}${p.falta?.length?` · meta/lucro ainda sem ${p.falta.length} dia(s)`:""}${p.semLin?` · pedidos e tabelas ainda sem ${p.semLin} dia(s)`:""}`}[S.per];
+  const tit={hoje:"Hoje",ontem:"Ontem",mes:`${p.label} até agora (dia ${Number(p.fim.slice(8))})`,mesAnt:`${p.label} (mês fechado)`,custom:`Período de ${p.label}${p.falta?.length?` · meta/lucro ainda sem ${p.falta.length} dia(s)`:""}${p.semLin?` · pedidos e tabelas ainda sem ${p.semLin} dia(s)`:""}`}[S.per];
   return `<div class="card"><div class="sub" style="font-weight:700;color:var(--ink)">${tit[0].toUpperCase()+tit.slice(1)}</div>
   <div class="big"><small>R$</small>${num(g.venda)}</div>
   <div class="linha">Meta <b>${mil(g.meta)}</b> · <b style="color:${cor(g.pct)}">${pct(g.pct)}</b> atingido${g.meta>g.venda?` · faltam <b>${mil(g.meta-g.venda)}</b>`:""}</div>
@@ -297,12 +297,12 @@ function categorias(p){
   const cs=p.resumo?.categorias||[];if(!cs.length)return"";
   return `<div class="card" style="margin-top:14px"><b>Por categoria</b><div class="cats" style="margin-top:10px">`+cs.map(c=>{const q=c.meta?c.venda/c.meta:0;return `<div class="cat"><div class="n">${esc(c.nome)}</div><div class="v">${mil(c.venda)}</div><div class="barra"><i style="width:${Math.min(100,q*100)}%;background:${cor(q)}"></i></div><div class="sub">${c.meta?pct(q)+" de "+mil(c.meta):"sem meta"}</div></div>`}).join("")+`</div></div>`;
 }
-const LK_TXT={hoje:"hoje",ontem:"ontem",mes:"mês até ontem",mesAnt:"mês passado"};
+const LK_TXT={hoje:"hoje",ontem:"ontem",mes:"mês até agora",mesAnt:"mês passado"};
 function leads(){
-  // 03/12: leads acompanham a aba escolhida (Hoje, Ontem, Mês até ontem, mês passado)
+  // 03/12: leads acompanham a aba escolhida (Hoje, Ontem, Mês até agora, mês passado)
   const PC=S.per==="custom"?periodoCustom():null;
   if(PC&&!PC.leads)return `<div class="card" style="margin-top:14px"><b>Leads (período)</b><p class="sub">Os leads dia a dia deste período ainda estão sendo carregados do portal (alguns minutos).</p></div>`;
-  const LK={hoje:"hoje",ontem:"ontem",mes:"mesAteOntem",mesAnt:"mesAnt"}[S.per],l=PC?PC.leads:D.leads?.[LK]||(S.per==="mes"?D.leads?.mes:null);
+  const LK={hoje:"hoje",ontem:"ontem",mes:"mes",mesAnt:"mesAnt"}[S.per],l=PC?PC.leads:D.leads?.[LK]||(S.per==="mes"?D.leads?.mes:null);
   if(!l)return S.per in LK_TXT?`<div class="card" style="margin-top:14px"><b>Leads (${LK_TXT[S.per]})</b><p class="sub">Os leads deste período entram na próxima leitura completa do portal.</p></div>`:"";
   return `<div class="card" style="margin-top:14px"><b>Leads (${PC?PC.label+(PC.leads.semLead?` · ainda sem ${PC.leads.semLead} dia(s)`:""):LK_TXT[S.per]||"mês"})</b><div class="mini" style="margin-top:10px">
   <div><span class="sub">Contatos</span><b>${num(l.contatos)}</b></div><div><span class="sub">Leads</span><b>${num(l.leads)}</b></div><div><span class="sub">Convertidos</span><b>${num(l.leadsConvertidos)}</b></div>
@@ -338,7 +338,7 @@ function linhas(p){
   if(S.aba==="loja"){
     const c=S.per==="mes"&&D.comparativos;
     return (p.resumo?.lojas||[]).filter(l=>okLoja(l.cod)&&(l.venda||l.meta)&&bate(nomeLoja(l.cod))).map(l=>{const ped=p.pedidosPorLoja[l.cod]||0;
-      return {...l,nome:nomeLoja(l.cod),reg:regLoja(l.cod),ped,ticket:ped?l.venda/ped:0,ant:c?(c.lojasAnterior[l.cod]||0):0,atu:c?(c.lojasAtual[l.cod]||0):0}});
+      return {...l,nome:nomeLoja(l.cod),reg:regLoja(l.cod),ped,ticket:ped?l.venda/ped:0,ant:c?((c.lojasAnteriorAteHoje||c.lojasAnterior)[l.cod]||0):0,atu:c?(l.venda||0):0}});
   }
   if(S.aba==="vend"){
     const m={};for(const v of p.vendedores){if(!okLoja(v.loja))continue;const k=v.cod;m[k]??={cod:v.cod,nome:v.nome,lojas:new Set(),venda:0,pedidos:0,itens:0,devol:0};const x=m[k];x.lojas.add(v.loja);x.venda+=v.venda;x.pedidos+=v.pedidos;x.itens+=v.itens;x.devol+=v.devol}
@@ -362,7 +362,7 @@ function celula(k,r){const v=r[k];
   if(k==="venda"||k==="valor")return `<td><b>${brl(v)}</b></td>`;
   return `<td>${brl(v)}</td>`}
 function tabela(p){
-  let cols=COLS[S.aba].slice();if(S.aba==="loja"&&S.per==="mes"&&D.comparativos)cols.splice(5,0,["vsAnt",`vs ${D.periodos.mesAnt.label.slice(0,3)} (até dia ${D.comparativos.ateDia})`]);
+  let cols=COLS[S.aba].slice();if(S.aba==="loja"&&S.per==="mes"&&D.comparativos)cols.splice(5,0,["vsAnt",`vs ${D.periodos.mesAnt.label.slice(0,3)} (até dia ${D.comparativos.ateDiaHoje||D.comparativos.ateDia})`]);
   const pad={loja:"venda",vend:"venda",prod:"valor"}[S.aba],st=S.sort[S.aba]||{k:pad,asc:false};
   let ls=linhas(p);const val=r=>st.k==="vsAnt"?(r.ant?r.atu/r.ant:-9):r[st.k];
   ls.sort((a,b)=>{const x=val(a),y=val(b);return (typeof x==="string"?x.localeCompare(y,"pt-BR"):x-y)*(st.asc?1:-1)});
@@ -398,7 +398,7 @@ function regionaisView(){
     <b>Venda por regional · ${mA} x ${mB} x meta</b><span class="leg"><span>R$ mil</span>${leg}</span></div>
     <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;margin-top:8px">${grade}${barras}</svg>
     <div class="nota">${mA[0].toUpperCase()+mA.slice(1)} até agora, ${mB} do dia 1 ao dia ${R.diaAnterior} e meta do dia 1 ao dia ${R.ateDia}.</div></div>
-  <div class="card sec"><div class="tw"><table><thead><tr><th class="l">Regional</th><th>Venda ${mA3}</th><th>Meta até ontem</th><th>% meta</th><th>${mB3} até dia ${R.diaAnterior}</th><th>vs ${mB3}</th><th>Meta do mês</th><th>% do mês</th><th>Falta pro mês</th><th>${mB3} fechado</th></tr></thead>
+  <div class="card sec"><div class="tw"><table><thead><tr><th class="l">Regional</th><th>Venda ${mA3}</th><th>Meta até hoje</th><th>% meta</th><th>${mB3} até dia ${R.diaAnterior}</th><th>vs ${mB3}</th><th>Meta do mês</th><th>% do mês</th><th>Falta pro mês</th><th>${mB3} fechado</th></tr></thead>
   <tbody>${R.regionais.map(r=>linha(r)).join("")}${linha(R.rede,true)}</tbody></table></div></div>
   ${seriesRegionais().map(z=>`<div class="card sec">${graficoCard(z)}</div>`).join("")}`;
 }
@@ -539,9 +539,9 @@ function alertas(){
   // 3) lojas fora do ritmo no mês
   const lj=(m.resumo?.lojas||[]).filter(l=>l.meta>0);
   const piores=lj.filter(l=>l.pct<.75).sort((a,b)=>a.pct-b.pct);
-  if(piores.length)A.push({nivel:"alto",t:`${piores.length} loja${piores.length>1?"s":""} abaixo de 75% da meta no mês (até ontem)`,d:piores.slice(0,6).map(l=>`${esc(nomeLoja(l.cod))} <b style="color:var(--bad)">${fmtPct(l.pct)}</b>`).join(" · ")});
+  if(piores.length)A.push({nivel:"alto",t:`${piores.length} loja${piores.length>1?"s":""} abaixo de 75% da meta no mês (até agora)`,d:piores.slice(0,6).map(l=>`${esc(nomeLoja(l.cod))} <b style="color:var(--bad)">${fmtPct(l.pct)}</b>`).join(" · ")});
   const melhores=lj.filter(l=>l.pct>=1).sort((a,b)=>b.pct-a.pct);
-  if(melhores.length)A.push({nivel:"bom",t:`${melhores.length} loja${melhores.length>1?"s":""} acima da meta no mês (até ontem)`,d:melhores.slice(0,6).map(l=>`${esc(nomeLoja(l.cod))} <b style="color:var(--ok)">${fmtPct(l.pct)}</b>`).join(" · ")});
+  if(melhores.length)A.push({nivel:"bom",t:`${melhores.length} loja${melhores.length>1?"s":""} acima da meta no mês (até agora)`,d:melhores.slice(0,6).map(l=>`${esc(nomeLoja(l.cod))} <b style="color:var(--ok)">${fmtPct(l.pct)}</b>`).join(" · ")});
   // 4) margem fora da curva
   const mg=m.resumo?.geral?.margem;if(mg){const baixa=lj.filter(l=>l.venda>50000&&l.margem<mg-.06).sort((a,b)=>a.margem-b.margem);
     if(baixa.length)A.push({nivel:"medio",t:`Margem baixa em ${baixa.length} loja${baixa.length>1?"s":""} (rede: ${pct(mg)})`,d:baixa.slice(0,5).map(l=>`${esc(nomeLoja(l.cod))} ${pct(l.margem)}`).join(" · ")})}
@@ -566,43 +566,32 @@ function resumoTexto(){
   const f=[];
   if(h)f.push(`Hoje a rede vendeu <b>${mil(h.venda+(z?.hoje?.vendido||0))}</b>${z?.hoje?.vendido?` (Universo ${mil(h.venda)} + BaianãoEletro ${mil(z.hoje.vendido)})`:""}, <b>${fmtPct(h.pct)}</b> da meta do dia no Universo.`);
   if(o)f.push(`Ontem fechou em ${mil(o.venda)} (${fmtPct(o.pct)} da meta).`);
-  if(m&&pr)f.push(`No mês até ontem (${ateOntemTxt()}) são <b>${mil(m.venda)}</b>, ${fmtPct(m.pct)} da meta do período${P.mesF.ant.geral?`, ${cresc(m.venda,P.mesF.ant.geral)} vs ${P.mesF.ant.label}`:""}. Mantido o ritmo dos últimos 7 dias, o mês fecha em <b>${mil(pr.proj)}</b> (${fmtPct(pr.pctProj)} da meta de ${mil(pr.metaMes)}).`);
-  const regs=(P.mesF.resumo?.regionais||[]).slice().sort((a,b)=>b.pct-a.pct);if(regs.length>1)f.push(`Melhor regional no mês (até ontem): <b>${regs[0].reg} · ${esc(regs[0].lider)}</b> (${fmtPct(regs[0].pct)}); a mais atrás: <b>${regs.at(-1).reg} · ${esc(regs.at(-1).lider)}</b> (${fmtPct(regs.at(-1).pct)}).`);
+  if(m&&pr)f.push(`No mês até agora (${ateOntemTxt()}) são <b>${mil(m.venda)}</b>, ${fmtPct(m.pct)} da meta do período${P.mesF.ant.geral?`, ${cresc(m.venda,P.mesF.ant.geral)} vs ${P.mesF.ant.label}`:""}. Mantido o ritmo dos últimos 7 dias, o mês fecha em <b>${mil(pr.proj)}</b> (${fmtPct(pr.pctProj)} da meta de ${mil(pr.metaMes)}).`);
+  const regs=(P.mesF.resumo?.regionais||[]).slice().sort((a,b)=>b.pct-a.pct);if(regs.length>1)f.push(`Melhor regional no mês (até agora): <b>${regs[0].reg} · ${esc(regs[0].lider)}</b> (${fmtPct(regs[0].pct)}); a mais atrás: <b>${regs.at(-1).reg} · ${esc(regs.at(-1).lider)}</b> (${fmtPct(regs.at(-1).pct)}).`);
   const lh=(P.hoje.resumo?.lojas||[]).filter(l=>l.venda>0).sort((a,b)=>b.venda-a.venda)[0];if(lh)f.push(`Loja que mais vendeu hoje: ${esc(nomeLoja(lh.cod))} (${mil(lh.venda)}).`);
   const vh=(P.hoje.vendedores||[])[0];if(vh)f.push(`Vendedor destaque hoje: ${esc(vh.nome)} (${mil(vh.venda)}).`);
-  if(z?.mesF?.vendido)f.push(`BaianãoEletro no mês até ontem: ${mil(z.mesF.vendido)} em ${num(z.mesF.pedidos)} pedidos.`);
+  if(z?.mesF?.vendido)f.push(`BaianãoEletro no mês até agora: ${mil(z.mesF.vendido)} em ${num(z.mesF.pedidos)} pedidos.`);
   return f.join(" ");
 }
 
-// ---------- MÊS ATÉ ONTEM: nas análises do mês o dia de hoje (ainda em andamento) não entra ----------
-// mesF = mês até ontem (dias fechados); ant = mês passado no mesmo período (dia 1 até o mesmo dia de ontem)
+// ---------- MÊS (09/12, Gabriel: tudo em tempo real, igual ao Universo) ----------
+// mesF = mês do dia 1 ATÉ AGORA (com o dia de hoje); ant = mês passado do dia 1 até o mesmo dia de hoje
 function prepararMesF(){
-  if(!D||D.__mf===D.geradoEm)return;D.__mf=D.geradoEm;const P=D.periodos,d=hoje();
-  const zm=D.zep?.periodos?.mes,zh=D.zep?.periodos?.hoje;
-  if(d<=1||!P.mesAnt){P.mesF={...P.mes,ateDia:d,ant:{geral:0,lojas:{},reg:{},label:""}};if(zm)D.zep.periodos.mesF=zm;return}
-  const sub=(a,b)=>{const v=(a?.venda||0)-(b?.venda||0),m=(a?.meta||0)-(b?.meta||0),lu=(a?.lucro||0)-(b?.lucro||0);return {...a,venda:v,meta:m,lucro:lu,pct:m?v/m:0,margem:(v-lu)>0?lu/(v-lu):0}};
-  const hL={};for(const l of P.hoje.resumo?.lojas||[])hL[l.cod]=l;const hR={};for(const r of P.hoje.resumo?.regionais||[])hR[r.reg]=r;
-  const hC={};for(const c of P.hoje.resumo?.categorias||[])hC[c.nome]=c;const hV={};for(const v of P.hoje.vendedores||[])hV[v.cod+"|"+v.loja]=v;
-  const ant=D.comparativos?.lojasAnterior||{},antReg={};for(const [c,v] of Object.entries(ant)){const g=regLoja(c);antReg[g]=(antReg[g]||0)+v}
-  const mF={...P.mes,...(P.mesAteOntem||{}),label:P.mes.label,inicio:P.mes.inicio,fim:P.ontem.fim,ateDia:d-1,
-    resumo:{geral:sub(P.mes.resumo?.geral,P.hoje.resumo?.geral),
-      regionais:(P.mes.resumo?.regionais||[]).map(r=>({...sub(r,hR[r.reg]),reg:r.reg,lider:r.lider})),
-      lojas:(P.mes.resumo?.lojas||[]).map(l=>({...sub(l,hL[l.cod]),cod:l.cod})),
-      categorias:(P.mes.resumo?.categorias||[]).map(c=>{const v=c.venda-(hC[c.nome]?.venda||0),m=(c.meta||0)-(hC[c.nome]?.meta||0);return {...c,venda:v,meta:m,pct:m?v/m:0}})},
-    vendedores:(P.mes.vendedores||[]).map(v=>{const h=hV[v.cod+"|"+v.loja];return h?{...v,venda:v.venda-h.venda,pedidos:(v.pedidos||0)-(h.pedidos||0),devol:(v.devol||0)-(h.devol||0)}:v}).filter(v=>v.venda||v.devol).sort((a,b)=>b.venda-a.venda),
-    pedidos:(P.mes.pedidos||0)-(P.hoje.pedidos||0),devolucoes:(P.mes.devolucoes||0)-(P.hoje.devolucoes||0),
-    ant:{geral:D.comparativos?.anterior?.venda||0,lojas:ant,reg:antReg,label:`${P.mesAnt.label} do dia 1 ao ${D.comparativos?.ateDia||d-1}`}};
-  mF.ticket=P.mesAteOntem?.ticket||(mF.pedidos?mF.resumo.geral.venda/mF.pedidos:0);P.mesF=mF;
-  // aba "Universo › Regionais": mesmo critério (até ontem x mês passado até o mesmo dia)
-  const RC=D.regionaisComparativo;if(RC){RC.ateDia=d-1;RC.diaAnterior=D.comparativos?.ateDia||d-1;
-    for(const r of RC.regionais){const x=mF.resumo.regionais.find(y=>y.reg===r.reg)||{};r.venda=x.venda||0;r.metaAteHoje=x.meta||0;r.anteriorMesmoPeriodo=antReg[r.reg]||0}
-    RC.rede.venda=mF.resumo.geral.venda;RC.rede.metaAteHoje=mF.resumo.geral.meta;RC.rede.anteriorMesmoPeriodo=D.comparativos?.anterior?.venda||0}
-  const zs=D.zep?.periodos?.mesF;if(zs&&zs.porDia?.length===d-1&&!zs.aprox){}else if(zm){const zl={};for(const l of zh?.lojas||[])zl[l.cod]=l.venda;const zv={};for(const v of zh?.vendedores||[])zv[v.nome]=v.venda;
-    D.zep.periodos.mesF={...zm,label:mF.label,vendido:zm.vendido-(zh?.vendido||0),pedidos:zm.pedidos-(zh?.pedidos||0),vendaSemLoja:(zm.vendaSemLoja||0)-(zh?.vendaSemLoja||0),
-      lojas:(zm.lojas||[]).map(l=>({...l,venda:l.venda-(zl[l.cod]||0)})).filter(l=>l.venda),vendedores:(zm.vendedores||[]).map(v=>({...v,venda:v.venda-(zv[v.nome]||0)})),aprox:true}}
+  if(!D||D.__mf===D.geradoEm)return;D.__mf=D.geradoEm;const P=D.periodos,d=hoje(),C=D.comparativos||{};
+  const zm=D.zep?.periodos?.mes;
+  const antL=C.lojasAnteriorAteHoje||C.lojasAnterior||{},antReg={};for(const [c,v] of Object.entries(antL)){const g=regLoja(c);antReg[g]=(antReg[g]||0)+v}
+  const antG=C.anteriorAteHoje?.venda??C.anterior?.venda??0,diaA=C.ateDiaHoje||C.ateDia||d;
+  const mF={...P.mes,label:P.mes.label,inicio:P.mes.inicio,fim:P.hoje.fim,ateDia:d,
+    ant:{geral:P.mesAnt?antG:0,lojas:P.mesAnt?antL:{},reg:P.mesAnt?antReg:{},label:P.mesAnt?`${P.mesAnt.label} do dia 1 ao ${diaA}`:""}};
+  mF.ticket=P.mes.ticket||(mF.pedidos?mF.resumo.geral.venda/mF.pedidos:0);P.mesF=mF;
+  // aba "Universo › Regionais": mês até agora x mês passado até o mesmo dia
+  const RC=D.regionaisComparativo;if(RC){RC.ateDia=d;RC.diaAnterior=diaA;
+    for(const r of RC.regionais){const x=(mF.resumo?.regionais||[]).find(y=>y.reg===r.reg)||{};r.venda=x.venda||0;r.metaAteHoje=x.meta||0;r.anteriorMesmoPeriodo=antReg[r.reg]||0}
+    RC.rede.venda=mF.resumo?.geral?.venda||0;RC.rede.metaAteHoje=mF.resumo?.geral?.meta||0;RC.rede.anteriorMesmoPeriodo=antG}
+  if(zm)D.zep.periodos.mesF=zm;
 }
 const cresc=(a,b)=>b?delta(a,b):"—";
-const ateOntemTxt=()=>`1 a ${D.periodos.mesF.ateDia}/${D.periodos.hoje.inicio.slice(5,7)}`;
+const ateOntemTxt=()=>`1 a ${D.periodos.mesF.ateDia}/${D.periodos.hoje.inicio.slice(5,7)}, até agora`;
 
 // ---------- componentes ----------
 function kpi(t,v,sub){return `<div class="card kpi"><div class="sub">${t}</div><div class="kv">${v}</div>${sub?`<div class="sub">${sub}</div>`:""}</div>`}
@@ -634,7 +623,7 @@ function secGeral(){
   return `${cardIA()}
   <div class="grid g4" style="margin-top:14px">
     ${kpi("Hoje · rede (Universo + BaianãoEletro)",mil((h.venda||0)+(z?.hoje?.vendido||0)),`Universo ${mil(h.venda)} · ${fmtPct(h.pct)} da meta`)}
-    ${kpi(`Mês até ontem (${ateOntemTxt()}) · Universo + BaianãoEletro`,mil((m.venda||0)+(z?.mesF?.vendido||0)),`Universo <b style="color:${cor(m.pct)}">${fmtPct(m.pct)}</b> da meta do período${F.ant.geral?` · ${cresc(m.venda,F.ant.geral)} vs ${P.mesAnt.label}`:""}`)}
+    ${kpi(`Mês até agora (${ateOntemTxt()}) · Universo + BaianãoEletro`,mil((m.venda||0)+(z?.mesF?.vendido||0)),`Universo <b style="color:${cor(m.pct)}">${fmtPct(m.pct)}</b> da meta do período${F.ant.geral?` · ${cresc(m.venda,F.ant.geral)} vs ${P.mesAnt.label}`:""}`)}
     ${kpi("Projeção de fechamento",pr?.proj?mil(pr.proj):"—",pr?.pctProj?`<b style="color:${cor(pr.pctProj)}">${fmtPct(pr.pctProj)}</b> da meta de ${mil(pr.metaMes)}${pr.projAnt?` · no ritmo de ${D.periodos.mesAnt.label}: ${mil(pr.projAnt)}`:""}`:"")}
     ${kpi("Precisa vender por dia",pr?mil(pr.porDia):"—",pr?`nos ${pr.diasRest} dias que faltam, pra bater a meta`:"")}
   </div>
@@ -645,8 +634,8 @@ function secGeral(){
       <div class="nota">Projeção = vendido até ontem + meta dos dias que faltam × eficiência dos últimos 7 dias (respeita sábados, domingos e datas fortes como a Black Friday, que já estão na meta diária). Se as datas fortes renderem menos que a meta prevê, o fechamento tende a ficar mais perto do ritmo do mês passado (${D.regionaisComparativo?.rede?.anteriorMesmoPeriodo?mil(projecao()?.projAnt||0):"—"}).</div>
     </div>
   </div>
-  <div class="card sec"><b>Ritmo das lojas no mês</b> <span class="sub">· até ontem (${ateOntemTxt()}), sem o dia em andamento. Crescimento = mesmo período do mês passado.</span>
-    ${tabelaSimples([{t:"#",f:(r,i)=>i+1},{t:"Loja",l:1,n:1,f:r=>esc(nomeLoja(r.cod))},{t:"Regional",f:r=>esc(regLoja(r.cod))},{t:"Vendido até ontem",f:r=>mil(r.venda)},{t:"Meta até ontem",f:r=>mil(r.meta)},{t:"% meta",f:r=>pbar(r.pct)},{t:`vs ${P.mesAnt.label.slice(0,3)} (mesmo período)`,f:r=>cresc(r.venda,F.ant.lojas[r.cod])},{t:"Margem",f:r=>pct(r.margem)},{t:"+ BaianãoEletro",f:r=>{const x=z?.mesF?.lojas?.find(l=>l.cod===r.cod);return x?mil(x.venda):"—"}}],
+  <div class="card sec"><b>Ritmo das lojas no mês</b> <span class="sub">· até agora (${ateOntemTxt()}), com o dia de hoje. Crescimento = mesmo período do mês passado.</span>
+    ${tabelaSimples([{t:"#",f:(r,i)=>i+1},{t:"Loja",l:1,n:1,f:r=>esc(nomeLoja(r.cod))},{t:"Regional",f:r=>esc(regLoja(r.cod))},{t:"Vendido no mês",f:r=>mil(r.venda)},{t:"Meta até hoje",f:r=>mil(r.meta)},{t:"% meta",f:r=>pbar(r.pct)},{t:`vs ${P.mesAnt.label.slice(0,3)} (mesmo período)`,f:r=>cresc(r.venda,F.ant.lojas[r.cod])},{t:"Margem",f:r=>pct(r.margem)},{t:"+ BaianãoEletro",f:r=>{const x=z?.mesF?.lojas?.find(l=>l.cod===r.cod);return x?mil(x.venda):"—"}}],
       (F.resumo?.lojas||[]).filter(l=>l.meta>0).sort((a,b)=>b.pct-a.pct),{max:60})}
   </div>`;
 }
@@ -706,12 +695,12 @@ function secRede(){
   const zr=regZep(kk),rc=k==="mes"?D.regionaisComparativo:null;
   const regs=(u.resumo?.regionais||[]).map(r=>{const c=rc?.regionais?.find(x=>x.reg===r.reg)||{};return {reg:r.reg,lider:r.lider,uni:r.venda,zep:zr[r.reg]||0,tot:r.venda+(zr[r.reg]||0),meta:r.meta,metaMes:c.metaMes||0,ant:k==="mes"?(AR[r.reg]||0):0}});
   const tR={reg:"Total R1 a R4",lider:"",uni:regs.reduce((s,r)=>s+r.uni,0),zep:regs.reduce((s,r)=>s+r.zep,0),meta:regs.reduce((s,r)=>s+r.meta,0),metaMes:rc?.rede?.metaMes||0,ant:regs.reduce((s,r)=>s+r.ant,0)};tR.tot=tR.uni+tR.zep;
-  const cols=[{t:"Regional",l:1,f:r=>`<b>${esc(r.reg)}</b>${r.lider?" · "+esc(r.lider):""}`},{t:"Universo",f:r=>mil(r.uni)},{t:"BaianãoEletro",f:r=>r.zep?mil(r.zep):"—"},{t:"Total",f:r=>`<b>${mil(r.tot)}</b>`},{t:k==="mes"?"Meta até ontem":"Meta",f:r=>mil(r.meta)},{t:"% meta (total)",f:r=>r.meta?pbar(r.tot/r.meta):"—"}];
+  const cols=[{t:"Regional",l:1,f:r=>`<b>${esc(r.reg)}</b>${r.lider?" · "+esc(r.lider):""}`},{t:"Universo",f:r=>mil(r.uni)},{t:"BaianãoEletro",f:r=>r.zep?mil(r.zep):"—"},{t:"Total",f:r=>`<b>${mil(r.tot)}</b>`},{t:k==="mes"?"Meta até hoje":"Meta",f:r=>mil(r.meta)},{t:"% meta (total)",f:r=>r.meta?pbar(r.tot/r.meta):"—"}];
   if(k==="mes")cols.push({t:`${D.periodos.mesAnt.label.slice(0,3)} até dia ${D.periodos.mesF.ateDia}`,f:r=>mil(r.ant)},{t:"Crescimento (Universo)",f:r=>cresc(r.uni,r.ant)},{t:"Meta do mês",f:r=>mil(r.metaMes)},{t:"% do mês",f:r=>r.metaMes?fmtPct(r.tot/r.metaMes):"—"},{t:"Falta (de hoje ao fim do mês)",f:r=>r.metaMes?mil(Math.max(0,r.metaMes-r.tot)):"—"});
   return `<div class="grid g4">${kpi("Total da rede",mil(tu+tz),meta?`<b style="color:${cor((tu+tz)/meta)}">${fmtPct((tu+tz)/meta)}</b> da meta`:"")}${kpi("Universo Baianão",mil(tu),fmtPct(tu+tz?tu/(tu+tz):0)+" do total")}${kpi("BaianãoEletro (ZepSystem)",mil(tz),fmtPct(tu+tz?tz/(tu+tz):0)+" do total")}${kpi("BaianãoEletro sem loja identificada",mil(z?.vendaSemLoja||0),"vendedor do Zep sem cadastro no Universo")}</div>
-  <div class="card sec"><b>Venda por regional · Universo + BaianãoEletro x meta</b> <span class="sub">(${k==="mes"?`mês até ontem, ${ateOntemTxt()}`:u.label})</span>${barrasReg(regs)}</div>
+  <div class="card sec"><b>Venda por regional · Universo + BaianãoEletro x meta</b> <span class="sub">(${k==="mes"?`mês até agora, ${ateOntemTxt()}`:u.label})</span>${barrasReg(regs)}</div>
   <div class="card sec"><b>Regionais</b>${tabelaSimples(cols,[...regs,tR])}
-  <div class="nota">A meta é a do Universo Baianão; a venda do BaianãoEletro entra somada em cada regional pela loja do vendedor.${k==="mes"?" No mês entram só os dias fechados (até ontem); o dia de hoje está na aba Hoje. O crescimento compara o Universo com o Universo do mês passado no mesmo período (o BaianãoEletro não existia no mês passado: começou em "+(D.zep?.inicioPlataforma||"").split("-").reverse().join("/")+").":""}</div></div>
+  <div class="nota">A meta é a do Universo Baianão; a venda do BaianãoEletro entra somada em cada regional pela loja do vendedor.${k==="mes"?" No mês entra até agora, com o dia de hoje, igual ao Universo. O crescimento compara o Universo com o Universo do mês passado no mesmo período (o BaianãoEletro não existia no mês passado: começou em "+(D.zep?.inicioPlataforma||"").split("-").reverse().join("/")+").":""}</div></div>
   <div class="card sec"><b>Por loja</b>${tabelaSimples([{t:"#",f:(r,i)=>i+1},{t:"Loja",l:1,n:1,f:r=>esc(nomeLoja(r.cod))},{t:"Regional",f:r=>esc(regLoja(r.cod))},{t:"Universo",f:r=>mil(r.uni)},{t:"BaianãoEletro",f:r=>r.zep?mil(r.zep):"—"},{t:"Total",f:r=>`<b>${mil(r.tot)}</b>`},{t:"% meta",f:r=>r.meta?pbar(r.p):"—"},{t:"Peso BaianãoEletro",f:r=>r.tot?fmtPct(r.zep/r.tot):"—"}],rows,{max:80})}</div>`;
 }
 // ---------- verificador de números (mesmo código de painel/verificador.js) ----------
@@ -861,10 +850,10 @@ function contextoChat(){
   const zl={};for(const l of z?.mesF?.lojas||[])zl[l.cod]=l.venda;
   const vend=(k,n)=>(P[k].vendedores||[]).slice(0,n).map(v=>({nome:v.nome,loja:nomeLoja(v.loja),v:fR(v.venda),ped:v.pedidos}));
   return {dadosDe:`${String(loc.getUTCHours()).padStart(2,"0")}:${String(loc.getUTCMinutes()).padStart(2,"0")} de ${P.hoje.inicio.split("-").reverse().join("/")}`,
-    legenda:"v=venda, m=meta, p=% da meta, mg=margem. 'mes' = mês ATÉ ONTEM (só dias fechados; o dia de hoje está em 'hoje' e ainda está acontecendo): venda e meta até ontem. cresc = crescimento vs o mês passado no mesmo período. metaMesInteiro é a do mês todo. Ao falar do mês, diga 'até ontem'.",
+    legenda:"v=venda, m=meta, p=% da meta, mg=margem. 'mes' = mês ATÉ AGORA (com o dia de hoje, igual ao Universo): venda e meta até hoje. cresc = crescimento vs o mês passado no mesmo período. metaMesInteiro é a do mês todo. Ao falar do mês, diga 'até agora'.",
     hoje:{rede:g(P.hoje.resumo?.geral),pedidos:P.hoje.pedidos,regionais:(P.hoje.resumo?.regionais||[]).map(r=>({reg:r.reg,lider:r.lider,...g(r)}))},
     ontem:{rede:g(P.ontem.resumo?.geral),regionais:(P.ontem.resumo?.regionais||[]).map(r=>({reg:r.reg,...g(r)}))},
-    mes:{periodo:`${F.label}, dia 1 até ${F.ateDia} (até ontem)`,rede:{...g(F.resumo?.geral),mesPassadoMesmoPeriodo:fR(F.ant.geral),cresc:F.ant.geral?fP(F.resumo.geral.venda/F.ant.geral-1):null},pedidos:F.pedidos,ticket:fR(F.ticket),devolucoes:fR(F.devolucoes),
+    mes:{periodo:`${F.label}, dia 1 até ${F.ateDia} (até agora, com hoje)`,rede:{...g(F.resumo?.geral),mesPassadoMesmoPeriodo:fR(F.ant.geral),cresc:F.ant.geral?fP(F.resumo.geral.venda/F.ant.geral-1):null},pedidos:F.pedidos,ticket:fR(F.ticket),devolucoes:fR(F.devolucoes),
       projecao:pr?{fechamento:fR(pr.proj),pctMetaMesInteiro:fP(pr.pctProj),metaMesInteiro:fR(pr.metaMes),precisaPorDia:fR(pr.porDia),diasRestantes:pr.diasRest,noRitmoDoMesPassado:pr.projAnt?fR(pr.projAnt):null}:null,
       regionais:(F.resumo?.regionais||[]).map(r=>{const p=projecao(r.reg),c=D.regionaisComparativo?.regionais?.find(x=>x.reg===r.reg)||{},a=F.ant.reg[r.reg]||0;return {reg:r.reg,lider:r.lider,...g(r),mesPassadoMesmoPeriodo:fR(a),cresc:a?fP(r.venda/a-1):null,metaMesInteiro:fR(c.metaMes),projecao:p?fR(p.proj):null}}),
       categorias:(F.resumo?.categorias||[]).map(c=>({nome:c.nome,v:fR(c.venda),p:c.meta?fP(c.venda/c.meta):"sem meta"})),
@@ -935,8 +924,8 @@ function alertasReg(reg){
   if(h&&h.meta&&fx&&fx>.05&&mm>=10*60&&mm<=21*60){const r=h.venda/(h.meta*fx);A.push({nivel:r<.85?"alto":r<1?"medio":"bom",t:`Hoje a ${reg} está em <b>${fmtPct(r)}</b> do que costuma ter vendido até ${fmtH(mm)}`,d:`Vendido ${mil(h.venda)}; esperado pra este horário ${mil(h.meta*fx)}.`})}
   const pr=projecao(reg);if(pr&&pr.pctProj!=null)A.push({nivel:pr.pctProj<.95?"alto":pr.pctProj<1?"medio":"bom",t:`Projeção do mês: <b>${mil(pr.proj)}</b> (${fmtPct(pr.pctProj)} da meta de ${mil(pr.metaMes)})`,d:`Precisa de <b>${mil(pr.porDia)}/dia</b> nos ${pr.diasRest} dias que faltam. Últimos 7 dias: ${fmtPct(pr.efic)} da meta diária.`});
   const lj=lojasDaReg(reg,"mesF").filter(l=>l.meta>0);
-  const piores=lj.filter(l=>l.pct<.75).sort((a,b)=>a.pct-b.pct);if(piores.length)A.push({nivel:"alto",t:`${piores.length} loja${piores.length>1?"s":""} abaixo de 75% da meta no mês (até ontem)`,d:piores.map(l=>`${esc(nomeLoja(l.cod))} <b style="color:var(--bad)">${fmtPct(l.pct)}</b>`).join(" · ")});
-  const boas=lj.filter(l=>l.pct>=.95).sort((a,b)=>b.pct-a.pct);if(boas.length)A.push({nivel:"bom",t:`${boas.length} loja${boas.length>1?"s":""} no ritmo da meta até ontem (95% ou mais)`,d:boas.map(l=>`${esc(nomeLoja(l.cod))} <b style="color:var(--ok)">${fmtPct(l.pct)}</b>`).join(" · ")});
+  const piores=lj.filter(l=>l.pct<.75).sort((a,b)=>a.pct-b.pct);if(piores.length)A.push({nivel:"alto",t:`${piores.length} loja${piores.length>1?"s":""} abaixo de 75% da meta no mês (até agora)`,d:piores.map(l=>`${esc(nomeLoja(l.cod))} <b style="color:var(--bad)">${fmtPct(l.pct)}</b>`).join(" · ")});
+  const boas=lj.filter(l=>l.pct>=.95).sort((a,b)=>b.pct-a.pct);if(boas.length)A.push({nivel:"bom",t:`${boas.length} loja${boas.length>1?"s":""} no ritmo da meta no mês (95% ou mais)`,d:boas.map(l=>`${esc(nomeLoja(l.cod))} <b style="color:var(--ok)">${fmtPct(l.pct)}</b>`).join(" · ")});
   const hj=lojasDaReg(reg,"hoje").filter(l=>l.meta>0&&mm>=12*60),fr=fracaoDoDia(mm);
   if(fr){const fracas=hj.filter(l=>l.venda/(l.meta*fr)<.5).sort((a,b)=>a.venda/a.meta-b.venda/b.meta);if(fracas.length)A.push({nivel:"medio",t:`${fracas.length} loja${fracas.length>1?"s":""} com o dia fraco até agora`,d:fracas.map(l=>`${esc(nomeLoja(l.cod))} ${mil(l.venda)} (${fmtPct(l.pct)} da meta do dia)`).join(" · ")})}
   const mg=P.mesF.resumo?.geral?.margem;if(mg){const b=lj.filter(l=>l.venda>50000&&l.margem<mg-.06);if(b.length)A.push({nivel:"medio",t:`Margem baixa (rede: ${pct(mg)})`,d:b.map(l=>`${esc(nomeLoja(l.cod))} ${pct(l.margem)}`).join(" · ")})}
@@ -948,15 +937,15 @@ function resumoReg(i){
   const f=[],lj=lojasDaReg(i.reg,"mesF").filter(l=>l.meta>0).sort((a,b)=>b.pct-a.pct),lh=lojasDaReg(i.reg,"hoje").filter(l=>l.venda>0).sort((a,b)=>b.venda-a.venda);
   if(i.hoje.meta)f.push(`Hoje a <b>${i.reg} · ${esc(i.lider)}</b> vendeu <b>${mil((i.hoje.venda||0)+i.zH)}</b>${i.zH?` (Universo ${mil(i.hoje.venda)} + BaianãoEletro ${mil(i.zH)})`:""}, ${fmtPct(i.hoje.pct)} da meta do dia no Universo.`);
   if(i.ontem.meta)f.push(`Ontem fechou em ${mil(i.ontem.venda)} (${fmtPct(i.ontem.pct)}).`);
-  if(i.mes.meta)f.push(`No mês até ontem (${ateOntemTxt()}): <b>${mil((i.mes.venda||0)+i.zM)}</b>, ${fmtPct(i.mes.pct)} da meta do período no Universo${i.ant?` (${cresc(i.mes.venda,i.ant)} vs ${D.periodos.mesF.ant.label})`:""}.`);
+  if(i.mes.meta)f.push(`No mês até agora (${ateOntemTxt()}): <b>${mil((i.mes.venda||0)+i.zM)}</b>, ${fmtPct(i.mes.pct)} da meta do período no Universo${i.ant?` (${cresc(i.mes.venda,i.ant)} vs ${D.periodos.mesF.ant.label})`:""}.`);
   if(i.pr?.proj)f.push(`Projeção de fechamento: <b>${mil(i.pr.proj)}</b>, ${fmtPct(i.pr.pctProj)} da meta de ${mil(i.pr.metaMes)}.`);
-  if(lj.length>1)f.push(`Melhor loja no mês (até ontem): ${esc(nomeLoja(lj[0].cod))} (${fmtPct(lj[0].pct)}); mais atrás: ${esc(nomeLoja(lj.at(-1).cod))} (${fmtPct(lj.at(-1).pct)}).`);
+  if(lj.length>1)f.push(`Melhor loja no mês (até agora): ${esc(nomeLoja(lj[0].cod))} (${fmtPct(lj[0].pct)}); mais atrás: ${esc(nomeLoja(lj.at(-1).cod))} (${fmtPct(lj.at(-1).pct)}).`);
   if(lh[0])f.push(`Loja que mais vendeu hoje: ${esc(nomeLoja(lh[0].cod))} (${mil(lh[0].venda)}).`);
   return f.join(" ");
 }
 function secRegs(){
   const regs=REGS();if(!regs.includes(S.reg2))S.reg2=regs[0];const i=regInfo(S.reg2),P=D.periodos;
-  const chips=regs.map(r=>{const x=regInfo(r);return `<div class="card reg ${r===S.reg2?"on":""}" data-r2="${r}"><h3>${r} · ${esc(x.lider)}</h3><div class="v">${mil((x.mes.venda||0)+x.zM)}</div><div class="barra"><i style="width:${Math.min(100,(x.mes.pct||0)*100)}%;background:${cor(x.mes.pct)}"></i></div><div class="sub"><b style="color:${cor(x.mes.pct)}">${fmtPct(x.mes.pct)}</b> da meta até ontem${x.ant?` · ${cresc(x.mes.venda,x.ant)} vs ${D.periodos.mesAnt.label.slice(0,3)}`:""} · hoje ${mil((x.hoje.venda||0)+x.zH)}</div></div>`}).join("");
+  const chips=regs.map(r=>{const x=regInfo(r);return `<div class="card reg ${r===S.reg2?"on":""}" data-r2="${r}"><h3>${r} · ${esc(x.lider)}</h3><div class="v">${mil((x.mes.venda||0)+x.zM)}</div><div class="barra"><i style="width:${Math.min(100,(x.mes.pct||0)*100)}%;background:${cor(x.mes.pct)}"></i></div><div class="sub"><b style="color:${cor(x.mes.pct)}">${fmtPct(x.mes.pct)}</b> da meta no mês${x.ant?` · ${cresc(x.mes.venda,x.ant)} vs ${D.periodos.mesAnt.label.slice(0,3)}`:""} · hoje ${mil((x.hoje.venda||0)+x.zH)}</div></div>`}).join("");
   const zl=zepLoja("mesF"),zh=zepLoja("hoje"),ant=P.mesF.ant.lojas;
   const lojas=lojasDaReg(i.reg,"mesF").filter(l=>l.venda||l.meta).map(l=>{const h=(P.hoje.resumo?.lojas||[]).find(x=>x.cod===l.cod)||{};return {...l,h,z:zl[l.cod]||0,zh:zh[l.cod]||0}}).sort((a,b)=>b.pct-a.pct);
   const cods=new Set(lojas.map(l=>l.cod)),zv={};for(const v of D.zep?.periodos?.mesF?.vendedores||[])if(cods.has(v.loja))zv[v.nome.toUpperCase()]=v.venda;
@@ -966,7 +955,7 @@ function secRegs(){
   <div class="card ia sec" id="iaReg"><div class="iat">✨ ${i.reg} · ${esc(i.lider)} <span class="sub">· resumo automático</span> <button id="btIaReg" class="btia" ${IAREG[i.reg]?.on?"disabled":""}>${IAREG[i.reg]?.on?"Analisando…":IAREG[i.reg]?.html?"Analisar com IA de novo":"Analisar com IA agora"}</button></div><p>${resumoReg(i)}</p><div id="iaRegOut">${IAREG[i.reg]?.html||""}</div></div>
   <div class="grid g4" style="margin-top:14px">
     ${kpi("Hoje · Universo + BaianãoEletro",mil((i.hoje.venda||0)+i.zH),`Universo ${mil(i.hoje.venda)} · ${fmtPct(i.hoje.pct)} da meta de ${mil(i.hoje.meta)}`)}
-    ${kpi(`Mês até ontem (${ateOntemTxt()}) · Universo + BaianãoEletro`,mil((i.mes.venda||0)+i.zM),`Universo <b style="color:${cor(i.mes.pct)}">${fmtPct(i.mes.pct)}</b> da meta do período (${mil(i.mes.meta)})${i.ant?` · ${cresc(i.mes.venda,i.ant)} vs ${P.mesAnt.label}`:""}`)}
+    ${kpi(`Mês até agora (${ateOntemTxt()}) · Universo + BaianãoEletro`,mil((i.mes.venda||0)+i.zM),`Universo <b style="color:${cor(i.mes.pct)}">${fmtPct(i.mes.pct)}</b> da meta do período (${mil(i.mes.meta)})${i.ant?` · ${cresc(i.mes.venda,i.ant)} vs ${P.mesAnt.label}`:""}`)}
     ${kpi("Projeção de fechamento",i.pr?.proj?mil(i.pr.proj):"—",i.pr?.pctProj?`<b style="color:${cor(i.pr.pctProj)}">${fmtPct(i.pr.pctProj)}</b> da meta de ${mil(i.pr.metaMes)}`:"")}
     ${kpi("Precisa vender por dia",i.pr?mil(i.pr.porDia):"—",i.pr?`nos ${i.pr.diasRest} dias que faltam`:"")}
   </div>
@@ -974,9 +963,9 @@ function secRegs(){
     <div class="card"><b>Alertas da ${i.reg}</b><div class="alertas">${A.map(a=>`<div class="al ${a.nivel}"><div>${ico[a.nivel]} ${a.t}</div><div class="sub">${a.d}</div></div>`).join("")||'<div class="sub">Nada fora do normal agora.</div>'}</div></div>
     <div class="card"><b>Vendedores da ${i.reg} · hoje</b>${tabelaSimples([{t:"#",f:(r,x)=>x+1},{t:"Vendedor",l:1,n:1,f:r=>esc(r.nome)},{t:"Loja",l:1,f:r=>esc(nomeLoja(r.loja))},{t:"Venda",f:r=>mil(r.venda)},{t:"Pedidos",f:r=>num(r.pedidos)}],vend("hoje"),{max:12})}</div>
   </div>
-  <div class="card sec"><b>Lojas da ${i.reg}</b> <span class="sub">· mês até ontem (${ateOntemTxt()}), ordenadas pelo % da meta; hoje separado; margem do mês até agora, igual ao Universo</span>${tabelaSimples([{t:"Loja",l:1,n:1,f:r=>esc(nomeLoja(r.cod))},{t:"Hoje",f:r=>mil(r.h.venda||0)},{t:"% meta hoje",f:r=>r.h.meta?pbar(r.h.pct):"—"},{t:"Mês até ontem",f:r=>mil(r.venda)},{t:"Meta até ontem",f:r=>mil(r.meta)},{t:"% meta",f:r=>r.meta?pbar(r.pct):"—"},{t:`vs ${P.mesAnt.label.slice(0,3)} (mesmo período)`,f:r=>cresc(r.venda,ant[r.cod])},{t:"Margem do mês (até agora)",f:r=>{const m=(P.mes.resumo?.lojas||[]).find(x=>x.cod===r.cod);return pct(m?m.margem:r.margem)}},{t:"BaianãoEletro até ontem",f:r=>r.z?mil(r.z):"—"}],lojas,{max:30})}
-  <div class="nota">O mês conta só os dias fechados (até ontem): o dia de hoje ainda está acontecendo. O crescimento compara com ${esc(P.mesF.ant.label)}.</div></div>
-  <div class="card sec"><b>Vendedores da ${i.reg} · mês até ontem</b>${tabelaSimples([{t:"#",f:(r,x)=>x+1},{t:"Vendedor",l:1,n:1,f:r=>esc(r.nome)},{t:"Loja",l:1,f:r=>esc(nomeLoja(r.loja))},{t:"Universo",f:r=>mil(r.venda)},{t:"BaianãoEletro",f:r=>zv[r.nome.toUpperCase()]?mil(zv[r.nome.toUpperCase()]):"—"},{t:"Pedidos",f:r=>num(r.pedidos)},{t:"Ticket",f:r=>r.pedidos?brl(r.venda/r.pedidos):"—"},{t:"Devolução",f:r=>r.devol?mil(r.devol):"—"}],vend("mesF"),{max:60})}</div>`;
+  <div class="card sec"><b>Lojas da ${i.reg}</b> <span class="sub">· mês até agora (${ateOntemTxt()}), ordenadas pelo % da meta; hoje também separado</span>${tabelaSimples([{t:"Loja",l:1,n:1,f:r=>esc(nomeLoja(r.cod))},{t:"Hoje",f:r=>mil(r.h.venda||0)},{t:"% meta hoje",f:r=>r.h.meta?pbar(r.h.pct):"—"},{t:"Mês até agora",f:r=>mil(r.venda)},{t:"Meta até hoje",f:r=>mil(r.meta)},{t:"% meta",f:r=>r.meta?pbar(r.pct):"—"},{t:`vs ${P.mesAnt.label.slice(0,3)} (mesmo período)`,f:r=>cresc(r.venda,ant[r.cod])},{t:"Margem",f:r=>pct(r.margem)},{t:"BaianãoEletro no mês",f:r=>r.z?mil(r.z):"—"}],lojas,{max:30})}
+  <div class="nota">O mês conta até agora, com o dia de hoje, igual ao Universo. O crescimento compara com ${esc(P.mesF.ant.label)}.</div></div>
+  <div class="card sec"><b>Vendedores da ${i.reg} · mês até agora</b>${tabelaSimples([{t:"#",f:(r,x)=>x+1},{t:"Vendedor",l:1,n:1,f:r=>esc(r.nome)},{t:"Loja",l:1,f:r=>esc(nomeLoja(r.loja))},{t:"Universo",f:r=>mil(r.venda)},{t:"BaianãoEletro",f:r=>zv[r.nome.toUpperCase()]?mil(zv[r.nome.toUpperCase()]):"—"},{t:"Pedidos",f:r=>num(r.pedidos)},{t:"Ticket",f:r=>r.pedidos?brl(r.venda/r.pedidos):"—"},{t:"Devolução",f:r=>r.devol?mil(r.devol):"—"}],vend("mesF"),{max:60})}</div>`;
 }
 // contexto SÓ da regional (lojas e vendedores dela): a IA não tem como misturar com outra regional
 function contextoRegional(reg){
@@ -988,7 +977,7 @@ function contextoRegional(reg){
     regional:{reg,lider:i.lider,
       hoje:{universo:g(i.hoje),baianaoEletro:fR(i.zH),total:fR((i.hoje.venda||0)+i.zH)},
       ontem:{universo:g(i.ontem)},
-      mes:{periodo:`${F.label}, dia 1 até ${F.ateDia} (até ontem: só dias fechados, sem hoje)`,universo:g(i.mes),baianaoEletro:fR(i.zM),total:fR((i.mes.venda||0)+i.zM),
+      mes:{periodo:`${F.label}, dia 1 até ${F.ateDia} (até agora, com hoje)`,universo:g(i.mes),baianaoEletro:fR(i.zM),total:fR((i.mes.venda||0)+i.zM),
         mesPassadoMesmoPeriodo:i.ant?fR(i.ant):null,crescimentoUniverso:i.ant?fP(i.mes.venda/i.ant-1):null,
         projecao:i.pr?{fechamento:fR(i.pr.proj),projecaoEmPctDaMetaDoMesInteiro:fP(i.pr.pctProj),metaDoMesInteiro:fR(i.pr.metaMes),precisaPorDia:fR(i.pr.porDia),diasRestantes:i.pr.diasRest,eficiencia7dias:fP(i.pr.efic)}:null}},
     lojasDaRegional:lojasM.filter(l=>l.venda||l.meta).map(l=>{const h=(P.hoje.resumo?.lojas||[]).find(x=>x.cod===l.cod)||{};return {loja:nomeLoja(l.cod),
@@ -1154,7 +1143,7 @@ function render(){
 }
 
 // versão nova do painel publicada? recarrega sozinho (o navegador guarda a página antiga em cache por alguns minutos)
-const VERSAO="2026-12-09g";
+const VERSAO="2026-12-09h";
 async function confereVersao(){try{const h=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=h.match(/const VERSAO="([^"]+)"/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}}
 setInterval(confereVersao,3*60*1000);setTimeout(confereVersao,5000);
 carrega();setInterval(carrega,15*1000); // sem dado novo o GitHub responde 304 (não conta no limite)setInterval(()=>D&&cabecalho(),60*1000);

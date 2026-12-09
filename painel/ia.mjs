@@ -37,22 +37,13 @@ function projecao(D, reg) {
 }
 
 // resumo compacto e só agregado pro modelo
-// mês ATÉ ONTEM (só dias fechados): mês − hoje. O dia de hoje ainda está acontecendo, então não entra no mês.
+// 09/12 (Gabriel: tudo em tempo real, igual ao Universo): mês do dia 1 ATÉ AGORA, com o dia de hoje;
+// comparação com o mês passado do dia 1 até o mesmo dia de hoje.
 function mesAteOntem(D) {
-  const P = D.periodos, d = Number(P.hoje.fim.slice(8));
-  if (d <= 1) return { resumo: P.mes.resumo, vendedores: P.mes.vendedores || [], ateDia: d, antGeral: 0, antReg: {}, antLojas: {} };
-  const sub = (a, b) => { const v = (a?.venda || 0) - (b?.venda || 0), m = (a?.meta || 0) - (b?.meta || 0), lu = (a?.lucro || 0) - (b?.lucro || 0); return { ...a, venda: v, meta: m, lucro: lu, pct: m ? v / m : 0, margem: (v - lu) > 0 ? lu / (v - lu) : 0 }; };
-  const h = P.hoje.resumo || {}, by = (arr, k) => Object.fromEntries((arr || []).map((x) => [x[k], x]));
-  const hR = by(h.regionais, "reg"), hL = by(h.lojas, "cod"), hC = by(h.categorias, "nome"), hV = Object.fromEntries((P.hoje.vendedores || []).map((v) => [v.cod + "|" + v.loja, v]));
-  const antLojas = D.comparativos?.lojasAnterior || {}, antReg = {};
+  const P = D.periodos, d = Number(P.hoje.fim.slice(8)), C = D.comparativos || {};
+  const antLojas = C.lojasAnteriorAteHoje || C.lojasAnterior || {}, antReg = {};
   for (const [c, v] of Object.entries(antLojas)) { const g = D.lojas[c]?.regional; if (g) antReg[g] = (antReg[g] || 0) + v; }
-  return {
-    ateDia: d - 1, antGeral: D.comparativos?.anterior?.venda || 0, antReg, antLojas,
-    resumo: { geral: sub(P.mes.resumo?.geral, h.geral), regionais: (P.mes.resumo?.regionais || []).map((r) => ({ ...sub(r, hR[r.reg]), reg: r.reg, lider: r.lider })),
-      lojas: (P.mes.resumo?.lojas || []).map((l) => ({ ...sub(l, hL[l.cod]), cod: l.cod })),
-      categorias: (P.mes.resumo?.categorias || []).map((c) => { const v = c.venda - (hC[c.nome]?.venda || 0), m = (c.meta || 0) - (hC[c.nome]?.meta || 0); return { ...c, venda: v, meta: m, pct: m ? v / m : 0 }; }) },
-    vendedores: (P.mes.vendedores || []).map((v) => { const x = hV[v.cod + "|" + v.loja]; return x ? { ...v, venda: v.venda - x.venda } : v; }).sort((a, b) => b.venda - a.venda),
-  };
+  return { ateDia: d, antGeral: C.anteriorAteHoje?.venda ?? C.anterior?.venda ?? 0, antReg, antLojas, resumo: P.mes.resumo || {}, vendedores: (P.mes.vendedores || []).slice().sort((a, b) => b.venda - a.venda) };
 }
 
 function contexto(D) {
@@ -67,10 +58,10 @@ function contexto(D) {
   return {
     agora: `${String(g7.getUTCHours()).padStart(2, "0")}:${String(g7.getUTCMinutes()).padStart(2, "0")} de ${P.hoje.inicio.split("-").reverse().join("/")}`,
     universo: {
-      hoje: g(P.hoje.resumo?.geral), ontem: g(P.ontem.resumo?.geral), mesAteOntem: { periodo: `dia 1 até dia ${F.ateDia} (só dias fechados)`, ...g(F.resumo.geral), mesPassadoMesmoPeriodo: r0(F.antGeral), crescimento: cr(F.resumo.geral.venda, F.antGeral) },
+      hoje: g(P.hoje.resumo?.geral), ontem: g(P.ontem.resumo?.geral), mesAteAgora: { periodo: `dia 1 até agora (dia ${F.ateDia}, com hoje)`, ...g(F.resumo.geral), mesPassadoMesmoPeriodo: r0(F.antGeral), crescimento: cr(F.resumo.geral.venda, F.antGeral) },
       mesPassadoFechado: D.regionaisComparativo ? r0(D.regionaisComparativo.rede.anteriorFechado) : null,
       projecaoMes: projecao(D),
-      regionais: (F.resumo.regionais || []).map((r) => ({ reg: r.reg, lider: r.lider, mesAteOntem: { ...g(r), crescimento: cr(r.venda, F.antReg[r.reg]) }, hoje: g(P.hoje.resumo?.regionais?.find((x) => x.reg === r.reg)), projecao: projecao(D, r.reg) })),
+      regionais: (F.resumo.regionais || []).map((r) => ({ reg: r.reg, lider: r.lider, mesAteAgora: { ...g(r), crescimento: cr(r.venda, F.antReg[r.reg]) }, hoje: g(P.hoje.resumo?.regionais?.find((x) => x.reg === r.reg)), projecao: projecao(D, r.reg) })),
       categoriasMesAteOntem: (F.resumo.categorias || []).map((c) => ({ nome: c.nome, venda: r0(c.venda), pctMeta: c.meta ? p1(c.venda / c.meta) : "sem meta" })),
       lojasMesAteOntem: { melhores: lm.slice(0, 6), piores: lm.slice(-8).reverse() },
       lojasHoje: { melhores: lh.slice(0, 5), piores: lh.slice(-5).reverse() },
@@ -87,7 +78,7 @@ function contexto(D) {
 const INSTRUCOES = `Você é o analista de vendas sênior da rede Baianão Móveis e Eletro (cerca de 40 lojas na Bahia, divididas nas regionais R1 a R4, cada uma com um líder).
 As vendas acontecem em duas plataformas: Universo Baianão (principal, com metas) e ZepSystem (outra plataforma, mesmas lojas e vendedores, sem meta própria).
 Você recebe os números do momento em JSON. Os valores JÁ VÊM FORMATADOS (ex.: "R$ 586,2 mil", "R$ 6,7 mi", "65,4%"): copie exatamente como estão, NUNCA converta, some ou recalcule valores. Escreva para o dono da rede e os gestores: português do Brasil, direto, profissional, sem enrolação.
-Os blocos hoje, ontem, mesAteOntem e mesPassado são períodos diferentes: nunca misture números de um com outro e sempre diga o período. "hoje" é o dia em andamento (parcial até o horário em "agora", NÃO julgue a meta do mês por ele); "mesAteOntem" é o acumulado do mês SÓ COM DIAS FECHADOS (do dia 1 até ontem), com meta até ontem e crescimento vs o mesmo período do mês passado: ao falar do mês diga "até ontem"; "projecaoMes" é a estimativa de fechamento.
+Os blocos hoje, ontem, mesAteAgora e mesPassado são períodos diferentes: nunca misture números de um com outro e sempre diga o período. "hoje" é o dia em andamento (parcial até o horário em "agora", NÃO julgue a meta do mês por ele); "mesAteAgora" é o acumulado do mês do dia 1 até agora, COM o dia de hoje (igual ao Universo), com meta até hoje e crescimento vs o mesmo período do mês passado: ao falar do mês diga "até agora"; "projecaoMes" é a estimativa de fechamento.
 "categoriasMesAteOntem" e "servicosMes" são da REDE inteira (não de uma loja); cada número pertence só ao item onde aparece no JSON: nunca atribua um número da rede a uma loja ou regional.
 Regras: use SOMENTE os números do JSON, não invente nada; cite lojas, regionais e vendedores pelo nome quando ajudar; não repita o mesmo número em vários lugares; se algo for incerto, diga.
 Responda APENAS um JSON válido neste formato:

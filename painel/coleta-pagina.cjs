@@ -70,11 +70,13 @@ async function coletarRawLeve(P) {
   const [rH, rM] = await Promise.all([resumo(P.hoje), resumo(P.mes)]);
   const linhas = await get(`/analise-dinamica-produto/dados?${q({ dataInicio: P.hoje.inicio, dataFim: P.hoje.fim })}`).then((r) => r.linhas || []);
   const lH = await get(`/vendas-leads?${q({ dataInicio: P.hoje.inicio, dataFim: P.hoje.fim, janelaDias: 15 })}`).catch(() => null);
+  // 09/12 (Gabriel: tudo em tempo real): leads do mês (até agora) relidos a cada 5 min, sem pesar o portal a cada minuto
+  const lM = new Date().getMinutes() % 5 === 0 ? await get(`/vendas-leads?${q({ dataInicio: P.mes.inicio, dataFim: P.mes.fim, janelaDias: 15 })}`).catch(() => null) : null;
   // 03/12: cliente vira um código embaralhado com chave secreta (só pra saber se o MESMO cliente refez o pedido; o CPF não sai daqui)
   const hc = (c) => { c = String(c || "").replace(/\D/g, ""); if (!c) return ""; const t = (P.sal || "") + c; let a = 0x811c9dc5, b = 0x9747b28c;
     for (let i = 0; i < t.length; i++) { const x = t.charCodeAt(i); a = Math.imul(a ^ x, 16777619); b = Math.imul(b ^ x, 0x5bd1e995); b ^= b >>> 13; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
   const enxuga = (ls) => ls.map((l) => ({ grupo: l.grupo, subgrupo: l.subgrupo, produto: l.produto, loja: l.loja, data: l.data, vendedor: l.vendedor, pedido: l.pedido, tipo: l.tipo, marca: l.marca, quantidade: l.quantidade, valorTotal: l.valorTotal, localSaida: l.localSaida, cli: hc(l.cpfCliente) }));
-  return { agora: new Date().toISOString(), resumoHoje: rH, resumoMes: rM, linhasHoje: enxuga(linhas), leadsHoje: lH };
+  return { agora: new Date().toISOString(), resumoHoje: rH, resumoMes: rM, linhasHoje: enxuga(linhas), leadsHoje: lH, leadsMes: lM };
 }
 // 27/11: reconferência de ONTEM (3x ao dia): resumo de ontem, mês até ontem e as linhas de ontem (pega cancelamentos/ajustes)
 async function coletarRawOntem(P) {

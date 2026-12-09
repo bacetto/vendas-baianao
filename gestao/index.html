@@ -179,8 +179,8 @@ function situacao(S){
 async function inicio(chave){
   const [D,S]=await Promise.all([pegaDados(chave).catch(()=>null),pegaStatus()]);
   const agora=new Date(Date.now()-3*3600e3),dias=["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
-  const hoje=D?.periodos?.hoje?.resumo?.geral,mes=D?.periodos?.mesAteOntem?.resumo?.geral,ont=D?.periodos?.ontem?.resumo?.geral;
-  const kp=D?`<div class="kpis">${kpi("Vendido hoje (líquido)",hoje?.venda,hoje?.meta).replace('</div></div>',`</div>${D.periodos.hoje.devolucoes?`<div class="s">vendeu ${mil(D.periodos.hoje.bruto)} · devolveu ${mil(-D.periodos.hoje.devolucoes)}</div>`:""}</div>`)}${kpi("Vendido ontem",ont?.venda,ont?.meta)}${kpi("Mês até ontem",mes?.venda,mes?.meta)}<div class="k"><small>Margem do mês até ontem</small><b>${mes?pct(mes.margem):"—"}</b><div class="s">lucro de ${mil(mes?.lucro)}</div></div></div>`:`<div class="ia"><b>Não consegui abrir os números agora.</b><p>As abas continuam funcionando normalmente.</p></div>`;
+  const hoje=D?.periodos?.hoje?.resumo?.geral,mes=D?.periodos?.mes?.resumo?.geral,ont=D?.periodos?.ontem?.resumo?.geral;
+  const kp=D?`<div class="kpis">${kpi("Vendido hoje (líquido)",hoje?.venda,hoje?.meta).replace('</div></div>',`</div>${D.periodos.hoje.devolucoes?`<div class="s">vendeu ${mil(D.periodos.hoje.bruto)} · devolveu ${mil(-D.periodos.hoje.devolucoes)}</div>`:""}</div>`)}${kpi("Vendido ontem",ont?.venda,ont?.meta)}${kpi("Mês até agora",mes?.venda,mes?.meta)}<div class="k"><small>Margem do mês</small><b>${mes?pct(mes.margem):"—"}</b><div class="s">lucro de ${mil(mes?.lucro)}</div></div></div>`:`<div class="ia"><b>Não consegui abrir os números agora.</b><p>As abas continuam funcionando normalmente.</p></div>`;
   const ia=D?.ia?.manchete?`<div class="ia"><b>${esc(D.ia.manchete)}</b><p>${esc(D.ia.resumo||"")}</p></div>`:"";
   $("#inicio").innerHTML=`<div class="ola"><div><h1></h1><p>${dias[agora.getUTCDay()]}, ${agora.toISOString().slice(8,10)}/${agora.toISOString().slice(5,7)}/${agora.getUTCFullYear()}</p></div>
     <div class="hora">${D?`Números do portal de ${hm(D.geradoEm)}`:""}</div></div>
