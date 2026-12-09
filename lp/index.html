@@ -218,10 +218,10 @@ function itensDe(ms,filtroCat=true){
   return Object.values(por).map(x=>x.semc?(x.cus.length?{...x,custo:x.custo,parcial:true}:{...x,custo:null}):x);
 }
 function somaPara(itens){const o={v:0,q:0,vc:0,cu:0,dp:0,vi:0,ci:0,semimp:0};for(const x of itens){o.v+=x.v;o.q+=x.q;if(x.custo!=null){const vc=x.parcial?x.v-(x.vsem||0):x.v;o.vc+=vc;o.cu+=x.custo;o.dp+=x.dp||0;o.vi+=x.vi||0;o.ci+=x.ci||0;o.semimp+=x.semimp||0}}
-  o.lu=o.vc-o.cu;o.mg=o.vc>0?o.lu/o.vc:null;o.sem=o.v-o.vc;
-  // após impostos: lucro = venda − custo do produto − impostos e despesas. 09/12 (Gabriel): margem = lucro ÷ vendido (fácil de entender);
-  // a régua do Universo (lucro ÷ custo total) fica só no card do topo, pra comparar com o resumo do Universo
-  o.la=o.vi-o.ci-o.dp;o.ma=o.vi>0?o.la/o.vi:null;o.mu=(o.ci+o.dp)>0?o.la/(o.ci+o.dp):null;return o}
+  o.lu=o.vc-o.cu;o.mg=o.cu>0?o.lu/o.cu:null;o.mv=o.vc>0?o.lu/o.vc:null;o.sem=o.v-o.vc;
+  // após impostos: lucro = venda − custo do produto − impostos e despesas. 09/12 (Gabriel): margem IGUAL ao Universo = lucro ÷ custo total;
+  // lucro ÷ vendido fica pequeno no card do topo
+  o.la=o.vi-o.ci-o.dp;o.ma=(o.ci+o.dp)>0?o.la/(o.ci+o.dp):null;o.mu=o.vi>0?o.la/o.vi:null;return o}
 
 /* ---------- impostos e despesas: custo da venda do Universo (resumo por loja) − custo dos produtos, em % da venda ----------
    Por loja e mês: e = custoVenda ÷ venda (Universo) − custo dos produtos ÷ venda com custo (nossa conta).
@@ -287,10 +287,10 @@ function telaProd(){
   h+=avisoCusto(ms)+caixaAlertas(grupos,ms);
   h+=`<div class="grid">
     <div class="kpi"><span class="sub">Lucro bruto</span><b>${mi(tot.lu)}</b><span class="sub">venda ${mi(tot.vc)} − custo dos produtos ${mi(tot.cu)}</span></div>
-    <div class="kpi"><span class="sub">Margem</span><b>${pc(tot.mg)}</b><span class="sub">lucro ÷ venda</span></div>
+    <div class="kpi"><span class="sub">Margem (régua do Universo)</span><b>${pc(tot.mg)}</b><span class="sub">lucro ÷ custo · lucro ÷ venda: ${pc(tot.mv)}</span></div>
     <div class="kpi"><span class="sub">Produto que mais deu lucro</span><b style="font-size:15px">${n1?esc(n1.n):"—"}</b><span class="sub">${n1?mi(n1.lu)+" · margem "+pc(n1.mg):""}</span></div>
     <div class="kpi"><span class="sub">Os 10 que mais deram lucro somam</span><b>${pc(tot.lu?top10/tot.lu:0)}</b><span class="sub">do lucro${tot.sem>0.005?` · venda sem custo no Universo: ${mi(tot.sem)} (${pc(tot.v?tot.sem/tot.v:0)})`:""}</span></div></div>`;
-  h+=`<div class="card"><h2>Ranking dos produtos</h2><p class="sub" style="margin:0">Lucro = vendido − custo do produto no Universo × quantidade (devoluções já descontadas dos dois lados). Margem = lucro ÷ vendido. Cores do mesmo produto somadas. Clique num produto para ver por loja, o custo usado e o mês a mês.</p>
+  h+=`<div class="card"><h2>Ranking dos produtos</h2><p class="sub" style="margin:0">Lucro = vendido − custo do produto no Universo × quantidade (devoluções já descontadas dos dois lados). Margem = lucro ÷ custo, a mesma régua do Universo. Cores do mesmo produto somadas. Clique num produto para ver por loja, o custo usado e o mês a mês.</p>
   <div class="ords"><span class="sub">Ordenar por:</span><button data-o="lucro" class="${S.ord==="lucro"?"on":""}">Lucro em R$</button><button data-o="margem" class="${S.ord==="margem"?"on":""}">Margem %</button>${S.ord==="margem"?`<span class="sub">só produtos com ${S.minq}+ unidades vendidas</span>`:""}</div>
   <div class="tw"><table><thead><tr><th>#</th><th>Produto</th><th class="n">Qtd</th><th class="n">Vendido</th><th class="n">Custo</th><th class="n">Lucro</th><th class="n">Margem</th><th style="width:14%" class="n">Margem (barra cheia = 100%)</th></tr></thead><tbody>`;
   const maxLu=Math.max(1,...lista.map(g=>g.lu));
@@ -321,10 +321,10 @@ function telaImp(){
   if(semRes.length)h+=`<div class="aviso">Sem o resumo do Universo para ${semRes.map(nomeMes).join(", ")}: nesses meses os impostos e despesas ficam de fora.</div>`;
   h+=`<div class="grid">
     <div class="kpi"><span class="sub">Lucro após impostos e despesas</span><b>${mi(tot.la)}</b><span class="sub">venda ${mi(tot.vi)} − produtos ${mi(tot.ci)} − impostos e despesas ${mi(tot.dp)}</span></div>
-    <div class="kpi"><span class="sub">Margem</span><b>${pc(tot.ma)}</b><span class="sub">de cada R$ 100 vendidos, sobram R$ ${(Math.max(0,tot.ma||0)*100).toLocaleString("pt-BR",{maximumFractionDigits:0})} de lucro<br>na régua do Universo (lucro ÷ custo): ${pc(tot.mu)}${uni!=null?` · resumo do Universo: ${pc(uni)}`:""}</span></div>
+    <div class="kpi"><span class="sub">Margem (régua do Universo)</span><b>${pc(tot.ma)}</b><span class="sub">lucro ÷ custo total${uni!=null?` · resumo do Universo: <b>${pc(uni)}</b>`:""}<br>lucro ÷ venda: ${pc(tot.mu)}</span></div>
     <div class="kpi"><span class="sub">Impostos e despesas</span><b>${pc(tot.vi?tot.dp/tot.vi:null)}</b><span class="sub">da venda (${mi(tot.dp)})${(tot.sem>0.005||tot.semimp>0.005)?`<br><span class="down">Fora da conta:${tot.sem>0.005?` ${mi(tot.sem)} de produtos sem custo no Universo`:""}${tot.sem>0.005&&tot.semimp>0.005?" e":""}${tot.semimp>0.005?` ${mi(tot.semimp)} do e-commerce, que não tem resumo no Universo`:""}</span>`:""}</span></div>
     <div class="kpi"><span class="sub">Produto que mais deu lucro</span><b style="font-size:15px">${n1?esc(n1.n):"—"}</b><span class="sub">${n1?mi(n1.la)+" · margem "+pc(n1.ma):""}</span></div></div>`;
-  h+=`<div class="card"><h2>Ranking após impostos e despesas</h2><p class="sub" style="margin:0">Impostos e despesas de cada loja = custo da venda do resumo do Universo − custo dos produtos, no mês. Cada produto leva a parte dele pelo valor que vendeu na loja. Lucro = vendido − custo do produto − impostos e despesas. <b>Margem = lucro ÷ vendido</b> (quanto sobra de cada R$ 100 vendidos). Somando a loja, bate com o resumo do Universo; por produto é uma divisão proporcional (o Universo não dá o imposto de cada item).</p>
+  h+=`<div class="card"><h2>Ranking após impostos e despesas</h2><p class="sub" style="margin:0">Impostos e despesas de cada loja = custo da venda do resumo do Universo − custo dos produtos, no mês. Cada produto leva a parte dele pelo valor que vendeu na loja. Lucro = vendido − custo do produto − impostos e despesas. <b>Margem = lucro ÷ custo total</b>, a mesma régua do Universo. Somando a loja, bate com o resumo do Universo; por produto é uma divisão proporcional (o Universo não dá o imposto de cada item).</p>
   <div class="ords"><span class="sub">Ordenar por:</span><button data-o="lucro" class="${S.ord==="lucro"?"on":""}">Lucro em R$</button><button data-o="margem" class="${S.ord==="margem"?"on":""}">Margem %</button>${S.ord==="margem"?`<span class="sub">só produtos com ${S.minq}+ unidades vendidas</span>`:""}</div>
   <div class="tw"><table><thead><tr><th>#</th><th>Produto</th><th class="n">Qtd</th><th class="n">Vendido</th><th class="n">Custo produto</th><th class="n">Impostos e desp.</th><th class="n">Lucro</th><th class="n">Margem</th><th style="width:12%" class="n">Margem (barra cheia = 100%)</th></tr></thead><tbody>`;
   const maxLu=Math.max(1,...lista.map(g=>g.la));
@@ -364,7 +364,7 @@ function detalhe(g){
   h+=`</tbody></table>`;
   // por loja
   const pl={};for(const x of g.itens)for(const [lj,[v,q,vc,cu]] of Object.entries(x.l)){const y=(pl[lj]||=[0,0,0,0]);y[0]+=v;y[1]+=q;y[2]+=vc;y[3]+=cu}
-  const ls=Object.entries(pl).filter(([,y])=>y[0]||y[1]).map(([lj,[v,q,vc,cu]])=>({lj,v,q,lu:vc-cu,mg:vc>0?(vc-cu)/vc:null})).sort((a,b)=>b.lu-a.lu);
+  const ls=Object.entries(pl).filter(([,y])=>y[0]||y[1]).map(([lj,[v,q,vc,cu]])=>({lj,v,q,lu:vc-cu,mg:cu>0?(vc-cu)/cu:null})).sort((a,b)=>b.lu-a.lu);
   if(!S.loja&&ls.length){h+=`<div class="sub" style="margin:12px 0 6px"><b>Por loja</b> (${ls.length} loja${ls.length>1?"s":""}):</div><div class="tw"><table class="mini"><thead><tr><th>Loja</th><th>Regional</th><th class="n">Qtd</th><th class="n">Vendido</th><th class="n">Lucro</th><th class="n">Margem</th></tr></thead><tbody>${ls.map(y=>`<tr><td>${esc(D.lojas[y.lj]?.nome||y.lj)}</td><td>${esc(D.lojas[y.lj]?.regional||"")}</td><td class="n">${int(y.q)}</td><td class="n">${brl(y.v)}</td><td class="n">${brl(y.lu)}</td><td class="n">${pc(y.mg)}</td></tr>`).join("")}</tbody></table></div>`}
   // mês a mês (mesmo recorte de lojas)
   const cods=new Set(g.itens.map(x=>x.c)),mm=[];
@@ -377,7 +377,7 @@ function telaCat(){
   const porCat={};for(const x of itens)(porCat[x.g]||=[]).push(x);
   const cats=Object.entries(porCat).map(([g,its])=>({g,...somaPara(its)})).sort((a,b)=>b.lu-a.lu);
   let h=controles(false)+`<p class="lead">${alvoTxt()}</p></div>`+avisoCusto(ms);
-  h+=`<div class="grid"><div class="kpi"><span class="sub">Lucro bruto</span><b>${mi(tot.lu)}</b><span class="sub">venda ${mi(tot.vc)} − custo ${mi(tot.cu)}</span></div><div class="kpi"><span class="sub">Margem</span><b>${pc(tot.mg)}</b><span class="sub">lucro ÷ venda</span></div><div class="kpi"><span class="sub">Venda sem custo no Universo</span><b>${mi(tot.sem)}</b><span class="sub">${pc(tot.v?tot.sem/tot.v:0)} da venda · fica fora do lucro</span></div></div>`;
+  h+=`<div class="grid"><div class="kpi"><span class="sub">Lucro bruto</span><b>${mi(tot.lu)}</b><span class="sub">venda ${mi(tot.vc)} − custo ${mi(tot.cu)}</span></div><div class="kpi"><span class="sub">Margem (régua do Universo)</span><b>${pc(tot.mg)}</b><span class="sub">lucro ÷ custo · lucro ÷ venda: ${pc(tot.mv)}</span></div><div class="kpi"><span class="sub">Venda sem custo no Universo</span><b>${mi(tot.sem)}</b><span class="sub">${pc(tot.v?tot.sem/tot.v:0)} da venda · fica fora do lucro</span></div></div>`;
   const tabela=(tit,linhas,nome)=>`<div class="card"><h2>${tit}</h2><div class="tw"><table><thead><tr><th>${nome}</th><th class="n">Vendido</th><th class="n">Custo</th><th class="n">Lucro</th><th class="n">Margem</th><th class="n">% do lucro</th><th style="width:16%"></th></tr></thead><tbody>
     ${linhas.map(l=>`<tr><td>${l.rot}</td><td class="n">${brl(l.v)}</td><td class="n">${brl(l.cu)}</td><td class="n"><b>${brl(l.lu)}</b></td><td class="n"><b>${pc(l.mg)}</b></td><td class="n">${pc(tot.lu?l.lu/tot.lu:0)}</td><td><div class="bar"><div style="width:${Math.max(1,(tot.lu?l.lu/tot.lu:0)*100)}%;background:${l.cor||"var(--navy)"}"></div></div></td></tr>`).join("")}
     <tr class="tot"><td>Total</td><td class="n">${brl(tot.v)}</td><td class="n">${brl(tot.cu)}</td><td class="n">${brl(tot.lu)}</td><td class="n">${pc(tot.mg)}</td><td class="n">100%</td><td></td></tr></tbody></table></div></div>`;
@@ -385,7 +385,7 @@ function telaCat(){
   if(!S.loja){
     // por loja (e por regional, na rede toda)
     const pl={};for(const x of itens)for(const [lj,[v,q,vc,cu]] of Object.entries(x.l)){const y=(pl[lj]||={v:0,q:0,vc:0,cu:0});y.v+=v;y.q+=q;y.vc+=vc;y.cu+=cu}
-    const fin=o=>{o.lu=o.vc-o.cu;o.mg=o.vc>0?o.lu/o.vc:null;return o};
+    const fin=o=>{o.lu=o.vc-o.cu;o.mg=o.cu>0?o.lu/o.cu:null;return o};
     if(!S.reg){const pr={};for(const [lj,o] of Object.entries(pl)){const r=D.lojas[lj]?.regional||"Sem regional",y=(pr[r]||={v:0,q:0,vc:0,cu:0});for(const k of ["v","q","vc","cu"])y[k]+=o[k]}
       h+=tabela("Por regional",Object.entries(pr).map(([r,o])=>({...fin(o),rot:esc(REGS.find(x=>x[0]===r)?.[1]||r)})).sort((a,b)=>b.lu-a.lu),"Regional")}
     h+=tabela("Por loja",Object.entries(pl).map(([lj,o])=>({...fin(o),rot:esc(D.lojas[lj]?.nome||lj)+`<div class="cod">${esc(D.lojas[lj]?.regional||"")}</div>`})).filter(l=>l.v>0).sort((a,b)=>b.lu-a.lu),"Loja");

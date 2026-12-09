@@ -41,7 +41,7 @@ function projecao(D, reg) {
 function mesAteOntem(D) {
   const P = D.periodos, d = Number(P.hoje.fim.slice(8));
   if (d <= 1) return { resumo: P.mes.resumo, vendedores: P.mes.vendedores || [], ateDia: d, antGeral: 0, antReg: {}, antLojas: {} };
-  const sub = (a, b) => { const v = (a?.venda || 0) - (b?.venda || 0), m = (a?.meta || 0) - (b?.meta || 0), lu = (a?.lucro || 0) - (b?.lucro || 0); return { ...a, venda: v, meta: m, lucro: lu, pct: m ? v / m : 0, margem: v ? lu / v : 0 }; };
+  const sub = (a, b) => { const v = (a?.venda || 0) - (b?.venda || 0), m = (a?.meta || 0) - (b?.meta || 0), lu = (a?.lucro || 0) - (b?.lucro || 0); return { ...a, venda: v, meta: m, lucro: lu, pct: m ? v / m : 0, margem: (v - lu) > 0 ? lu / (v - lu) : 0 }; };
   const h = P.hoje.resumo || {}, by = (arr, k) => Object.fromEntries((arr || []).map((x) => [x[k], x]));
   const hR = by(h.regionais, "reg"), hL = by(h.lojas, "cod"), hC = by(h.categorias, "nome"), hV = Object.fromEntries((P.hoje.vendedores || []).map((v) => [v.cod + "|" + v.loja, v]));
   const antLojas = D.comparativos?.lojasAnterior || {}, antReg = {};

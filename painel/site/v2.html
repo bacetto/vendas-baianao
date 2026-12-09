@@ -414,7 +414,7 @@ function faixaCustom(){
 }
 function periodoCustom(){
   const X=DIASX.d;if(!X)return null;const [ini,fim]=faixaCustom(),ck=ini+fim+DIASX.sha;if(DIASX.cache?.k===ck)return DIASX.cache.p;
-  const IND=["venda","meta","lucro","sorteQtd","sorteValor","garantia","pacote"],soma=(a,b)=>{for(const k of IND)a[k]=(a[k]||0)+(b?.[k]||0);return a},fecha=x=>({...x,pct:x.meta?x.venda/x.meta:0,margem:x.venda?x.lucro/x.venda:0});
+  const IND=["venda","meta","lucro","sorteQtd","sorteValor","garantia","pacote"],soma=(a,b)=>{for(const k of IND)a[k]=(a[k]||0)+(b?.[k]||0);return a},fecha=x=>({...x,pct:x.meta?x.venda/x.meta:0,margem:(x.venda-x.lucro)>0?x.lucro/(x.venda-x.lucro):0});
   let semLin=0;const g={},R={},Lj={},C={},falta=[],vend={},prod={},pedLoja={};let bruto=0,devol=0;
   for(let t=Date.parse(ini+"T12:00:00Z");t<=Date.parse(fim+"T12:00:00Z");t+=864e5){const d=new Date(t).toISOString().slice(0,10);
     const r=X.r[d];if(r){soma(g,r.geral);for(const x of r.regionais||[])soma(R[x.reg]??={reg:x.reg,lider:x.lider},x);for(const x of r.lojas||[])soma(Lj[x.cod]??={cod:x.cod},x);for(const c of r.categorias||[]){const y=(C[c.nome]??={nome:c.nome,venda:0,meta:0});y.venda+=c.venda;y.meta+=c.meta}}else if(X.d[d])falta.push(d);
@@ -577,7 +577,7 @@ function prepararMesF(){
   if(!D||D.__mf===D.geradoEm)return;D.__mf=D.geradoEm;const P=D.periodos,d=hoje();
   const zm=D.zep?.periodos?.mes,zh=D.zep?.periodos?.hoje;
   if(d<=1||!P.mesAnt){P.mesF={...P.mes,ateDia:d,ant:{geral:0,lojas:{},reg:{},label:""}};if(zm)D.zep.periodos.mesF=zm;return}
-  const sub=(a,b)=>{const v=(a?.venda||0)-(b?.venda||0),m=(a?.meta||0)-(b?.meta||0),lu=(a?.lucro||0)-(b?.lucro||0);return {...a,venda:v,meta:m,lucro:lu,pct:m?v/m:0,margem:v?lu/v:0}};
+  const sub=(a,b)=>{const v=(a?.venda||0)-(b?.venda||0),m=(a?.meta||0)-(b?.meta||0),lu=(a?.lucro||0)-(b?.lucro||0);return {...a,venda:v,meta:m,lucro:lu,pct:m?v/m:0,margem:(v-lu)>0?lu/(v-lu):0}};
   const hL={};for(const l of P.hoje.resumo?.lojas||[])hL[l.cod]=l;const hR={};for(const r of P.hoje.resumo?.regionais||[])hR[r.reg]=r;
   const hC={};for(const c of P.hoje.resumo?.categorias||[])hC[c.nome]=c;const hV={};for(const v of P.hoje.vendedores||[])hV[v.cod+"|"+v.loja]=v;
   const ant=D.comparativos?.lojasAnterior||{},antReg={};for(const [c,v] of Object.entries(ant)){const g=regLoja(c);antReg[g]=(antReg[g]||0)+v}
@@ -1151,7 +1151,7 @@ function render(){
 }
 
 // versão nova do painel publicada? recarrega sozinho (o navegador guarda a página antiga em cache por alguns minutos)
-const VERSAO="2026-12-09d";
+const VERSAO="2026-12-09e";
 async function confereVersao(){try{const h=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=h.match(/const VERSAO="([^"]+)"/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}}
 setInterval(confereVersao,3*60*1000);setTimeout(confereVersao,5000);
 carrega();setInterval(carrega,20*1000); // sem dado novo o GitHub responde 304 (não conta no limite)setInterval(()=>D&&cabecalho(),60*1000);
