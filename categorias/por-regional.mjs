@@ -5,8 +5,11 @@
 // Uso: RAW_SENHA=... node categorias/por-regional.mjs saida/categorias.json saida/produtos.json pub
 import fs from "node:fs"; import crypto from "node:crypto"; import zlib from "node:zlib"; import { pathToFileURL } from "node:url";
 export const REGS = ["R1", "R2", "R3", "R4"];
+// 09/12 (Gabriel): R4 passou pro Rogério -> senha nova só pro R4 (a do Michel deixa de abrir). Pra trocar a de outro regional, ponha aqui.
+export const TROCA = { R4: "rogerio" };
+export const LOGIN = { R1: "uara", R2: "diego", R3: "alexandre", R4: "rogerio" };
 export function senhaRegional(chave, r) {
-  const h = crypto.createHmac("sha256", chave).update(`categorias-regional-${r}`).digest();
+  const h = crypto.createHmac("sha256", chave).update(`categorias-regional-${r}${TROCA[r] ? "-" + TROCA[r] : ""}`).digest();
   const a = "abcdefghjkmnpqrstuvwxyz23456789"; let s = "";
   for (let i = 0; i < 8; i++) s += a[h[i] % a.length];
   return `${r.toLowerCase()}-${s}`;

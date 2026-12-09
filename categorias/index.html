@@ -162,10 +162,12 @@ async function abreRegional(s){
 function sair(){try{localStorage.removeItem(LS_REG);localStorage.removeItem("painel-baianao-s")}catch(x){}D=null;if(!REG_FIXO&&window.Porteiro)Porteiro.sair();else location.reload()}
 function pedeSenha(enc,erro){
   $("#app").innerHTML=`<div class="card lock"><img class="marca" src="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030" alt="Baianão"><b style="font-size:17px">Vendas por Categoria</b><p class="sub">Regional: digite a sua senha de acesso.</p>
-  <form id="fS"><input type="password" id="iS" placeholder="Senha do regional (r1-…)" autocapitalize="none" autofocus><button>Entrar</button></form><p class="down" style="min-height:18px">${erro||""}</p>
+  <form id="fS"><input id="iU" placeholder="Usuário (ex.: rogerio)" autocapitalize="none" autocomplete="username" style="margin-bottom:8px"><input type="password" id="iS" autocomplete="current-password" placeholder="Senha" autocapitalize="none" autofocus><button>Entrar</button></form><p class="down" style="min-height:18px">${erro||""}</p>
   <button type="button" id="bP" style="margin-top:6px;background:#fff;color:var(--navy);border:1px solid var(--line)">Gerência: entrar com o autenticador</button></div>`;
   $("#fS").onsubmit=async e=>{e.preventDefault();const s=$("#iS").value;
     if(!ehRegional(s.trim()))return pedeSenha(enc,"Senha incorreta.");
+    // 09/12: login de cada regional (opcional por enquanto); se preencher, tem que ser o do regional da senha
+    {const LG={uara:"1",diego:"2",alexandre:"3",rogerio:"4"},u=($("#iU").value||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");if(u&&LG[u]!==s.trim()[1])return pedeSenha(enc,"Usuário ou senha incorretos.")}
     try{D=await abreRegional(s);try{localStorage.setItem(LS_REG,s.trim().toLowerCase())}catch(x){}render()}catch(x){pedeSenha(enc,"Senha incorreta.")}};
   $("#bP").onclick=()=>completo(enc);
 }
