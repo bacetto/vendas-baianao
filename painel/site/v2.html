@@ -93,6 +93,7 @@ table.dvlist td,table.dvlist th{white-space:nowrap}
 .btia{margin-left:10px;border:0;border-radius:16px;padding:5px 12px;font:inherit;font-size:12.5px;font-weight:700;color:#fff;background:linear-gradient(135deg,#14246b,#4f46e5);cursor:pointer}.btia:disabled{opacity:.6;cursor:wait}
 .al.alto{border-left-color:var(--bad)}.al.medio{border-left-color:var(--warn)}.al.bom{border-left-color:var(--ok)}.al .sub{margin-top:3px}
 @media(max-width:900px){.hero{grid-template-columns:1fr}.g4{grid-template-columns:repeat(2,1fr)}.big{font-size:40px}}
+table tfoot tr.tot td{background:#f3f5fa;font-weight:700;border-top:2px solid #d5dbe8}table tfoot tr.tot+tr.tot td{border-top:1px solid #e3e7ef;font-weight:600;color:#4b5563}
 </style>
 <script src="/vendas-baianao/porteiro.js"></script>
 </head>
@@ -361,6 +362,20 @@ function celula(k,r){const v=r[k];
   if(["ped","pedidos","itens","qtd","sorteQtd","nl"].includes(k))return `<td>${num(v)}</td>`;
   if(k==="venda"||k==="valor")return `<td><b>${brl(v)}</b></td>`;
   return `<td>${brl(v)}</td>`}
+// 09/12 (Gabriel): total e média embaixo da tabela (Por loja / vendedor / produto)
+function rodapeTabela(ls,cols){
+  if(ls.length<2)return "";
+  const SOMA=["venda","meta","lucro","ped","pedidos","itens","devol","sorteQtd","garantia","valor","qtd","ant","atu"],n=ls.length,t={};
+  for(const k of SOMA)t[k]=ls.reduce((a,r)=>a+(Number(r[k])||0),0);
+  const fecha=(o,div)=>{const x={};for(const k of SOMA)x[k]=o[k]/div;x.pct=t.meta?t.venda/t.meta:0;x.margem=(t.venda-t.lucro)>0?t.lucro/(t.venda-t.lucro):0;
+    x.ticket=S.aba==="vend"?(t.pedidos?(t.venda-t.devol)/t.pedidos:0):(t.ped?t.venda/t.ped:0);x.pm=t.qtd?t.valor/t.qtd:0;x.nl=null;return x};
+  const nomes={loja:"lojas",vend:"vendedores",prod:"produtos"}[S.aba],linha=(rot,x,media)=>`<tr class="tot"><td class="rk"></td>${cols.map(c=>{const k=c[0];
+    if(k==="nome")return `<td class="l"><b>${rot}</b></td>`;if(["reg","lojaTxt","grupo","marca","nl"].includes(k))return "<td></td>";
+    if(k==="vsAnt")return media?"<td></td>":`<td>${x.ant?delta(x.atu,x.ant):"—"}</td>`;
+    if(["ped","pedidos","itens","qtd","sorteQtd"].includes(k))return `<td>${media?x[k].toLocaleString("pt-BR",{maximumFractionDigits:1}):num(x[k])}</td>`;
+    return celula(k,x)}).join("")}</tr>`;
+  return `<tfoot>${linha(`Total (${n} ${nomes})`,fecha(t,1),false)}${linha({loja:"Média por loja",vend:"Média por vendedor",prod:"Média por produto"}[S.aba],fecha(t,n),true)}</tfoot>`;
+}
 function tabela(p){
   let cols=COLS[S.aba].slice();if(S.aba==="loja"&&S.per==="mes"&&D.comparativos)cols.splice(5,0,["vsAnt",`vs ${D.periodos.mesAnt.label.slice(0,3)} (até dia ${D.comparativos.ateDiaHoje||D.comparativos.ateDia})`]);
   const pad={loja:"venda",vend:"venda",prod:"valor"}[S.aba],st=S.sort[S.aba]||{k:pad,asc:false};
@@ -368,7 +383,7 @@ function tabela(p){
   ls.sort((a,b)=>{const x=val(a),y=val(b);return (typeof x==="string"?x.localeCompare(y,"pt-BR"):x-y)*(st.asc?1:-1)});
   const tot=ls.reduce((s,r)=>s+(r[pad]||0),0),LIM=300,mostra=ls.slice(0,LIM);
   return `<div class="tw"><table><thead><tr><th class="rk">#</th>${cols.map(c=>`<th data-k="${c[0]}" class="${c[2]||""} ${st.k===c[0]?"s"+(st.asc?" asc":""):""}">${c[1]}</th>`).join("")}</tr></thead><tbody>
-  ${mostra.map((r,i)=>`<tr><td class="rk">${i+1}</td>${cols.map(c=>celula(c[0],r)).join("")}</tr>`).join("")||`<tr><td colspan="${cols.length+1}" class="l">Nada por aqui neste período.</td></tr>`}</tbody></table></div>
+  ${mostra.map((r,i)=>`<tr><td class="rk">${i+1}</td>${cols.map(c=>celula(c[0],r)).join("")}</tr>`).join("")||`<tr><td colspan="${cols.length+1}" class="l">Nada por aqui neste período.</td></tr>`}</tbody>${rodapeTabela(ls,cols)}</table></div>
   <div class="nota">${num(ls.length)} ${{loja:"lojas",vend:"vendedores",prod:"produtos"}[S.aba]} · total ${brl(tot)}${ls.length>LIM?` · mostrando os ${LIM} primeiros (use a busca)`:""}${S.aba!=="loja"?" · valores já descontam devoluções":""}</div>`;
 }
 function regionaisView(){
@@ -1143,7 +1158,7 @@ function render(){
 }
 
 // versão nova do painel publicada? recarrega sozinho (o navegador guarda a página antiga em cache por alguns minutos)
-const VERSAO="2026-12-09h";
+const VERSAO="2026-12-09i";
 async function confereVersao(){try{const h=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=h.match(/const VERSAO="([^"]+)"/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}}
 setInterval(confereVersao,3*60*1000);setTimeout(confereVersao,5000);
 carrega();setInterval(carrega,15*1000); // sem dado novo o GitHub responde 304 (não conta no limite)setInterval(()=>D&&cabecalho(),60*1000);
