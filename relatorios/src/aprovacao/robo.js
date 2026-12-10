@@ -366,7 +366,9 @@ while (!SO_RESUMO) {
   // 02/12: WhatsApp "conectado" mas sem entregar no grupo (criptografia fora de sincronia) → encerra o turno e o próximo repara sozinho
   {
     const sd = wa.saude();
-    if (sd.bad10 >= 80 || (sd.semEntrega >= 2 && sd.bad10 >= 10)) {
+    // 10/12: "Bad MAC" sozinho (erro ao LER mensagem de outro no grupo) não impede o robô de entregar — reiniciar por isso
+    // virou um ciclo (apagar as sessões gera mais Bad MAC → novo reparo a cada 3 min). Só repara se tiver mensagem SEM ENTREGA.
+    if (sd.semEntrega >= 2 && sd.bad10 >= 10) {
       console.log(`❌ REPARAR_WHATSAPP: ${sd.bad10} erros de criptografia em 10 min, ${sd.semEntrega} mensagem(ns) sem entrega — encerrando o turno pra reparar`);
       if (!SIMULAR) { est.reenviar = [...(est.reenviar || []), ...sd.naoEntregues].slice(-30); sujo = true; }
       break;
