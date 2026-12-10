@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lojas com menores vendas · Baianão</title>
+<title>5 lojas mais longe da meta · Baianão</title>
 <link rel="icon" href="https://baianao.com.br/cdn/shop/files/logo_d4a14027-c809-4795-88f1-a011c0050bb3.png?v=1746454030">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -57,12 +57,19 @@ ol.ach{margin:0;padding-left:20px}ol.ach li{margin:0 0 10px}
 <body>
 <div id="app"><div class="card lock">Carregando…</div></div>
 <script>
+// 10/12 (Gabriel): página viva — as 5 lojas com menor % da meta no MÊS ATÉ ONTEM (dias fechados), calculada na hora
+// com os dados da coleta do painel (mesmos números do Universo). Antes era um relatório fixo de 24/11.
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const brl=v=>"R$ "+Math.round(v||0).toLocaleString("pt-BR");
+const mil=v=>Math.abs(v)>=1e6?"R$ "+(v/1e6).toLocaleString("pt-BR",{maximumFractionDigits:1})+" mi":"R$ "+Math.round(v/1e3).toLocaleString("pt-BR")+" mil";
 const pc=(v,d=1)=>((v||0)*100).toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d})+"%";
-const cr=c=>`<span class="${c>=0?"up":"down"}">${c>=0?"▲ +":"▼ "}${pc(c)}</span>`;
-let A=null,aba="resumo";
+const cr=c=>c==null?'<span class="sub">—</span>':`<span class="${c>=0?"up":"down"}">${c>=0?"▲ +":"▼ "}${pc(c)}</span>`;
+const dtBR=d=>d?d.slice(8,10)+"/"+d.slice(5,7):"";
+const MESES=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const tit=s=>String(s||"").toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase()).replace(/\b(Ii|Iii|Iv)\b/g,x=>x.toUpperCase());
+let A=null,aba="resumo",SHA="",CHAVE="";
+const WK="https://porteiro-baianao.gabriel-bacetto.workers.dev";
 
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function abre(enc,senha){
@@ -71,14 +78,78 @@ async function abre(enc,senha){
   const zip=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(enc.iv)},k,b64(enc.dados));
   return JSON.parse(await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
 }
-function pedeSenha(enc,erro){
-  // 02/12: acesso agora é pelo Porteiro (senha + Google Authenticator). Se a chave não abriu os dados, eles ainda estão sendo re-criptografados.
-  $("#app").innerHTML=`<div class="card" style="max-width:400px;margin:60px auto;text-align:center"><b style="font-size:16px">Dados sendo atualizados pro novo acesso</b><p class="sub">Tente de novo em alguns minutos.</p><button onclick="Porteiro.sair()" style="margin-top:8px;padding:8px 14px;border:0;border-radius:8px;background:var(--navy,#0b2a5b);color:#fff;font:inherit;font-weight:700;cursor:pointer">Sair e entrar de novo</button></div>`;
-}
 async function carrega(){
-  try{const r=await fetch("dados.enc?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const enc=await r.json();const s=await Porteiro.chave();
-    if(s){try{A=await abre(enc,s);render();return}catch(x){}}pedeSenha(enc)}
-  catch(e){$("#app").innerHTML='<div class="card lock">Não foi possível carregar. Atualize a página.</div>'}
+  try{
+    if(!CHAVE)CHAVE=await Porteiro.chave();if(!CHAVE)return;
+    const u=await fetch(`${WK}/ultimo?sha=1&ramo=dados&arq=dados.enc`,{cache:"no-store"}).then(r=>r.ok?r.json():null);
+    const sha=u&&u.sha;if(!sha){if(!A)throw 0;return}if(sha===SHA)return;
+    const r=await fetch(`https://raw.githubusercontent.com/bacetto/vendas-baianao/${sha}/dados.enc`);if(!r.ok)throw 0;
+    const D=await abre(await r.json(),CHAVE);SHA=sha;A=monta(D);render();
+  }catch(e){if(!A)$("#app").innerHTML='<div class="card lock">Não foi possível carregar. Atualize a página.</div>'}
+}
+setInterval(()=>{if(!document.hidden)carrega()},5*60e3);
+
+/* ---------- contas (tudo do mês até ontem) ---------- */
+function monta(D){
+  let P=D.periodos.mesAteOntem,C=D.comparativos||{},LE=D.leads?.mesAteOntem,ant=C.lojasAnterior,cRede=C.anterior?.venda?C.atual.venda/C.anterior.venda-1:null;
+  if(!P?.resumo){P=D.periodos.mesAnt;LE=D.leads?.mesAnt;ant=null;cRede=null}   // dia 1: ainda não tem dia fechado no mês → mês passado inteiro
+  const R=P.resumo,lider=Object.fromEntries((R.regionais||[]).map(r=>[r.reg,r.lider]));
+  const vend={};for(const v of P.vendedores||[]){const o=(vend[v.loja]||={n:0,venda:0,itens:0,devol:0,top:0,topNome:""});if(v.venda>0){o.n++;if(v.venda>o.top){o.top=v.venda;o.topNome=v.nome}}o.venda+=Math.max(0,v.venda||0);o.itens+=v.itens||0;o.devol+=Math.abs(v.devol||0)}
+  const leadsN={};for(const l of LE?.porLoja||[])leadsN[l.num]=l;
+  const lojas=[];
+  for(const l of R.lojas||[]){
+    const inf=D.lojas[l.cod];if(!inf||!/^R[1-4]$/.test(inf.regional)||!(l.meta>0))continue;
+    const pe=P.pedidosPorLoja?.[l.cod]||0,v=vend[l.cod]||{n:0,venda:0,itens:0,devol:0,top:0},le=leadsN[inf.num]||{contatos:0,convertidos:0};
+    const cats=Object.entries(l.cat||{}).filter(([,[vv,m]])=>m>0).map(([n,[vv,m]])=>({n:tit(n),v:vv,m,p:vv/m})).sort((a,b)=>a.p-b.p);
+    const a=ant?.[l.cod];
+    lojas.push({cod:l.cod,num:String(inf.num).padStart(2,"0"),nome:inf.nome,regC:inf.regional,reg:`${inf.regional} · ${lider[inf.regional]||""}`,lider:tit(lider[inf.regional]||""),
+      venda:l.venda,meta:l.meta,pct:l.pct||l.venda/l.meta,margem:l.margem,cresc:a>0?l.venda/a-1:null,pedidos:pe,ticket:pe?l.venda/pe:0,pa:pe?v.itens/pe:0,
+      serv:l.venda?((l.garantia||0)+(l.pacote||0))/l.venda:0,devol:v.venda+v.devol?v.devol/(v.venda+v.devol):0,
+      leads:le.contatos||0,conv:le.contatos?(le.convertidos||0)/le.contatos:0,convN:le.convertidos||0,
+      vend:v.n,topShare:v.venda?v.top/v.venda:0,topNome:tit(String(v.topNome||"").split(" ")[0]),cats,pior:cats[0]||null,melhor:cats[cats.length-1]||null});
+  }
+  lojas.sort((a,b)=>a.pct-b.pct);
+  const G=R.geral,sL=lojas.reduce((s,l)=>({c:s.c+l.leads,v:s.v+l.convN,i:s.i+l.pa*l.pedidos,p:s.p+l.pedidos,dv:s.dv+l.devol*(l.venda||0)}),{c:0,v:0,i:0,p:0,dv:0});
+  const rede={pct:G.pct||G.venda/G.meta,cresc:cRede,ticket:P.ticket||0,conv:sL.c?sL.v/sL.c:0,leads:sL.c,pa:sL.p?sL.i/sL.p:0,margem:G.margem,
+    serv:G.venda?((G.garantia||0)+(G.pacote||0))/G.venda:0,devol:P.bruto?Math.abs(P.devolucoes||0)/P.bruto:0,
+    ticketTop:lojas.slice(-5).map(l=>l.ticket).filter(Boolean)};
+  const fim=P.fim,ano=+fim.slice(0,4),mes=+fim.slice(5,7),diasMes=new Date(Date.UTC(ano,mes,0)).getUTCDate(),hoje=D.periodos.hoje?.inicio||fim;
+  const resta=Math.max(0,diasMes-(+hoje.slice(8,10))+1),mesNome=MESES[mes-1],mesAnt=MESES[(mes+10)%12];
+  const cinco=lojas.slice(0,5);
+  for(const l of cinco)Object.assign(l,diagnostico(l,rede));
+  return{titulo:`As 5 lojas mais longe da meta — ${mesNome}/${ano}`,base:`Mês até ontem: 01 a ${dtBR(fim)}/${ano} (dias fechados) · % da meta até ontem · dados do portal Universo Baianão · atualizado às ${new Date(D.geradoEm).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Bahia"})}`,
+    fim,mesNome,mesAnt,resta,rede,cinco,todas:lojas,plano:plano5(cinco,rede,hoje)};
+}
+// pontos fracos de uma loja comparada com a rede (só o que os números mostram)
+function diagnostico(l,R){
+  const f=[];
+  if(l.ticket&&R.ticket&&l.ticket<R.ticket*.9)f.push({k:"ticket",peso:(R.ticket-l.ticket)/R.ticket,txt:`Ticket de ${brl(l.ticket)} por pedido, contra ${brl(R.ticket)} da rede: com o ticket da rede, os mesmos ${l.pedidos} pedidos dariam ${brl(l.pedidos*R.ticket)}.`});
+  if(l.leads>=30&&l.conv<R.conv*.8)f.push({k:"leads",peso:(R.conv-l.conv)/(R.conv||1)*.8,txt:`Recebeu ${l.leads.toLocaleString("pt-BR")} contatos de leads e fechou ${l.convN} vendas (${pc(l.conv)}); na taxa da rede (${pc(R.conv)}) seriam umas ${Math.round(l.leads*R.conv)}.`});
+  if(l.pior&&l.pior.p<l.pct*.75)f.push({k:"cat",peso:1-l.pior.p/(l.pct||1),txt:`${l.pior.n} está em ${pc(l.pior.p,0)} da meta até ontem (a loja toda está em ${pc(l.pct,0)}), faltando ${brl(l.pior.m-l.pior.v)} só nela.`});
+  if(l.vend&&(l.vend<=3||l.topShare>=.5))f.push({k:"equipe",peso:.3+l.topShare*.3,txt:`${l.vend} vendedor${l.vend>1?"es":""} com venda no mês${l.topShare>=.4?` e ${l.topNome||"um deles"} faz ${pc(l.topShare,0)} da venda`:""}.`});
+  if(l.serv<R.serv*.7)f.push({k:"serv",peso:.25,txt:`Serviços (garantia + pacote) em ${pc(l.serv)} da venda, contra ${pc(R.serv)} da rede.`});
+  if(l.devol>R.devol*1.5&&l.devol>.05)f.push({k:"devol",peso:.25,txt:`Devolução em ${pc(l.devol)} da venda, contra ${pc(R.devol)} da rede.`});
+  f.sort((a,b)=>b.peso-a.peso);
+  const queda=l.cresc!=null&&l.cresc<0?` Está vendendo ${pc(-l.cresc)} menos que no mesmo período do mês passado.`:"";
+  const problema=f.length?f[0].txt+queda:`Os indicadores estão perto da rede (ticket, leads, categorias); a diferença está no volume de pedidos.${queda}`;
+  const conf=[];
+  for(const x of f){if(x.k==="cat")conf.push(`estoque, exposição e preço de ${l.pior.n}`);if(x.k==="ticket")conf.push("se a equipe oferece o produto maior/conjunto e o upgrade");if(x.k==="leads")conf.push("quem atende os leads e em quanto tempo responde");if(x.k==="equipe")conf.push("escala e quantos vendedores estão de fato na loja");if(x.k==="serv")conf.push("se garantia e pacote são oferecidos em toda venda");if(x.k==="devol")conf.push("motivo das devoluções (entrega, avaria, desistência)")}
+  conf.push("fluxo de clientes na loja e concorrência perto");
+  return{falhas:f,problema,sinais:f.slice(1).map(x=>x.txt).join(" ")||"Nenhum outro indicador muito abaixo da rede.",confirmar:conf.join("; ")+"."};
+}
+function plano5(cinco,R,hoje){
+  const prazo=(()=>{const d=new Date(hoje+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+7);return dtBR(d.toISOString().slice(0,10))})();
+  const com=k=>cinco.filter(l=>l.falhas.some(f=>f.k===k));
+  const nomes=ls=>ls.map(l=>`${l.num} ${tit(l.nome)}`).join(", "),resp=ls=>[...new Set(ls.map(l=>l.lider).filter(Boolean))].join(", ");
+  const P=[];
+  let x=com("ticket");if(x.length)P.push({acao:"Venda do produto maior: em todo atendimento, apresentar o conjunto/versão superior e o upgrade antes de fechar; líder acompanha 2 atendimentos por dia",lojas:nomes(x),resp:resp(x),prazo:`até ${prazo}`,medir:`ticket médio da loja chegando perto de ${brl(R.ticket)} (painel › Lojas)`});
+  x=com("leads");if(x.length)P.push({acao:"Leads: responder todo contato no mesmo dia, com um responsável por turno e lista diária dos que não responderam",lojas:nomes(x),resp:resp(x),prazo:"começar amanhã",medir:`conversão de leads da loja chegando a ${pc(R.conv)} (painel › Leads)`});
+  for(const l of com("cat"))P.push({acao:`${l.pior.n}: conferir estoque, exposição e preço (comparar com a loja que mais vende ${l.pior.n} no regional)`,lojas:nomes([l]),resp:l.lider,prazo:"na próxima visita",medir:`% da meta de ${l.pior.n} (Vendas por Categoria)`});
+  x=com("equipe");if(x.length)P.push({acao:"Equipe: conferir escala e dividir os atendimentos, pra venda não depender de uma pessoa",lojas:nomes(x),resp:resp(x),prazo:`até ${prazo}`,medir:"venda por vendedor (painel › Vendedores)"});
+  x=com("serv");if(x.length)P.push({acao:"Serviços: oferecer garantia e pacote em toda venda",lojas:nomes(x),resp:resp(x),prazo:"começar amanhã",medir:`serviços chegando a ${pc(R.serv)} da venda`});
+  x=com("devol");if(x.length)P.push({acao:"Devoluções: levantar o motivo de cada uma no mês e corrigir a causa (entrega, avaria, desistência)",lojas:nomes(x),resp:resp(x),prazo:`até ${prazo}`,medir:"devolução % da venda (painel › Devoluções)"});
+  P.push({acao:"Visita do líder com estes números na mão: confirmar o que os números não mostram (fluxo, ruptura, equipe, concorrência)",lojas:nomes(cinco),resp:resp(cinco),prazo:`até ${prazo}`,medir:"% da meta até ontem nesta página"});
+  return P;
 }
 
 const ABAS=[["resumo","Resumo"],["lojas","As 5 lojas"],["comparativo","Comparativo"],["plano","Plano de ação"],["todas","Todas as lojas"]];
@@ -88,59 +159,69 @@ function render(){
   document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{aba=b.dataset.a;render();scrollTo(0,0)});
   $("#m").innerHTML=({resumo,lojas,comparativo,plano,todas})[aba]();
 }
-
 function resumo(){
-  const R=A.rede;
-  return `<div class="tip">A rede está vendendo <b>${pc(R.cresc)} a mais</b> que no mesmo período de outubro. Essas 5 lojas estão vendendo menos — o problema é da loja, não do mercado.</div>
-  <div class="card"><h2>O que está derrubando as 5 lojas</h2><ol class="ach">
-  <li><b>Ticket baixo.</b> Quatro delas vendem entre R$ 660 e R$ 770 por pedido. A rede faz ${brl(R.ticket)} e as lojas que batem meta, de R$ 1.040 a R$ 1.600. O número de pedidos não é o problema: elas vendem item barato e não fecham produto grande.</li>
-  <li><b>Leads sem retorno.</b> Boca do Rio recebeu 958 contatos e fechou cerca de 7 vendas; Campinas, 508 contatos e cerca de 3. Na média da rede (${pc(R.conv)}) seriam umas 25 e 13 vendas.</li>
-  <li><b>Uma categoria quase parada em cada loja.</b> O pior caso é Eletro em Camaçari: 8% da meta, faltando R$ 84 mil só nela. Queda assim costuma ser estoque, exposição ou preço.</li>
-  <li><b>Equipe pequena ou dependente de uma pessoa.</b> Campinas tem 3 vendedores e um deles faz 70% da venda.</li>
-  </ol><p class="sub">Os números não mostram fluxo de clientes, ruptura de estoque, falta de funcionário nem concorrência perto da loja — isso os líderes confirmam na visita. Com 6 dias pro fim do mês, a meta cheia dessas lojas não fecha mais: o foco é recuperar a tendência pra dezembro.</p></div>
+  const R=A.rede,C=A.cinco,quedas=C.filter(l=>l.cresc!=null&&l.cresc<0).length;
+  const tip=R.cresc==null?`Ainda não há dia fechado neste mês: a página mostra o mês passado inteiro.`:
+    `A rede está vendendo <b>${pc(Math.abs(R.cresc))} ${R.cresc>=0?"a mais":"a menos"}</b> que no mesmo período de ${A.mesAnt} e está em <b>${pc(R.pct)}</b> da meta até ontem. ${quedas?`${quedas} dessas 5 lojas vendem menos que no mesmo período${R.cresc>=0?" — o problema é da loja, não do mercado":""}.`:""}`;
+  const it=[];
+  const tk=C.filter(l=>l.falhas.some(f=>f.k==="ticket"));
+  if(tk.length){const ts=tk.map(l=>l.ticket),top=R.ticketTop;it.push(`<b>Ticket baixo.</b> ${tk.length===1?`${tit(tk[0].nome)} vende ${brl(ts[0])}`:`${tk.length===5?"As 5":tk.length+" delas"} vendem entre ${brl(Math.min(...ts))} e ${brl(Math.max(...ts))}`} por pedido. A rede faz ${brl(R.ticket)}${top.length?` e as 5 lojas mais perto da meta, de ${brl(Math.min(...top))} a ${brl(Math.max(...top))}`:""}.`)}
+  const ld=C.filter(l=>l.falhas.some(f=>f.k==="leads")).sort((a,b)=>b.leads-a.leads).slice(0,2);
+  if(ld.length)it.push(`<b>Leads sem retorno.</b> ${ld.map(l=>`${tit(l.nome)} recebeu ${l.leads.toLocaleString("pt-BR")} contatos e fechou ${l.convN} vendas`).join("; ")}. Na taxa da rede (${pc(R.conv)}) seriam ${ld.map(l=>Math.round(l.leads*R.conv)).join(" e ")}.`);
+  const ct=C.filter(l=>l.falhas.some(f=>f.k==="cat")).sort((a,b)=>(b.pior.m-b.pior.v)-(a.pior.m-a.pior.v));
+  if(ct.length){const l=ct[0];it.push(`<b>Categoria travada.</b> O pior caso é ${l.pior.n} em ${tit(l.nome)}: ${pc(l.pior.p,0)} da meta até ontem, faltando ${brl(l.pior.m-l.pior.v)} só nela${ct.length>1?`. Também: ${ct.slice(1).map(x=>`${x.pior.n} em ${tit(x.nome)} (${pc(x.pior.p,0)})`).join(", ")}`:""}.`)}
+  const eq=C.filter(l=>l.falhas.some(f=>f.k==="equipe"));
+  if(eq.length)it.push(`<b>Equipe pequena ou dependente de uma pessoa.</b> ${eq.map(l=>`${tit(l.nome)}: ${l.vend} vendedor${l.vend>1?"es":""}${l.topShare>=.4?`, ${l.topNome||"um deles"} faz ${pc(l.topShare,0)} da venda`:""}`).join("; ")}.`);
+  const sv=C.filter(l=>l.falhas.some(f=>f.k==="serv"));
+  if(sv.length)it.push(`<b>Serviços abaixo da rede.</b> ${sv.map(l=>`${tit(l.nome)} ${pc(l.serv)}`).join(", ")} da venda em garantia e pacote, contra ${pc(R.serv)} da rede.`);
+  if(!it.length)it.push("Nenhum indicador muito abaixo da rede: a diferença está no número de pedidos (fluxo ou conversão no salão).");
+  return `<div class="tip">${tip}</div>
+  <div class="card"><h2>O que está derrubando as 5 lojas</h2><ol class="ach">${it.map(x=>`<li>${x}</li>`).join("")}</ol>
+  <p class="sub">Tudo comparado com a rede no mesmo período (mês até ontem). Os números não mostram fluxo de clientes, ruptura de estoque, falta de funcionário nem concorrência perto da loja — isso os líderes confirmam na visita. Faltam ${A.resta} dia${A.resta===1?"":"s"} pro fim de ${A.mesNome}, contando hoje.</p></div>
   <div class="card"><h2>As 5 lojas num relance</h2><div class="tw">${tabela5()}</div></div>`;
 }
 function tabela5(){
   const R=A.rede;
-  return `<table><tr><th>Loja</th><th>Regional</th><th class="n">% da meta</th><th class="n">Vs. mês passado</th><th class="n">Ticket</th><th class="n">Conversão de leads</th><th>Categoria mais fraca</th></tr>
-  ${A.cinco.map(l=>`<tr><td><b>${l.num} · ${esc(l.nome)}</b></td><td>${esc(l.reg)}</td><td class="n down">${pc(l.venda/l.meta)}</td><td class="n">${cr(l.cresc)}</td><td class="n">${brl(l.ticket)}</td><td class="n ${l.conv>=R.conv?"good":"down"}">${pc(l.conv)}</td><td>${esc(l.catPior)}</td></tr>`).join("")}
+  return `<table><tr><th>Loja</th><th>Regional</th><th class="n">% da meta até ontem</th><th class="n">Vs. mês passado</th><th class="n">Ticket</th><th class="n">Conversão de leads</th><th>Categoria mais fraca</th></tr>
+  ${A.cinco.map(l=>`<tr><td><b>${l.num} · ${esc(l.nome)}</b></td><td>${esc(l.reg)}</td><td class="n down">${pc(l.pct)}</td><td class="n">${cr(l.cresc)}</td><td class="n">${brl(l.ticket)}</td><td class="n ${l.conv>=R.conv?"good":"down"}">${pc(l.conv)}</td><td>${l.pior?`${esc(l.pior.n)} (${pc(l.pior.p,0)})`:""}</td></tr>`).join("")}
   <tr class="rede"><td>REDE</td><td></td><td class="n">${pc(R.pct)}</td><td class="n">${cr(R.cresc)}</td><td class="n">${brl(R.ticket)}</td><td class="n">${pc(R.conv)}</td><td></td></tr></table>`;
 }
 function lojas(){
   const R=A.rede;
-  return A.cinco.map(l=>`<div class="card loja"><div class="hd"><div><h3>${l.num} · ${esc(l.nome)}</h3><div class="sub">${esc(l.reg)}</div></div><div style="text-align:right"><div class="big">${pc(l.venda/l.meta)}</div><div class="sub">da meta · ${brl(l.venda)} de ${brl(l.meta)}</div></div></div>
+  return A.cinco.map(l=>`<div class="card loja"><div class="hd"><div><h3>${l.num} · ${esc(l.nome)}</h3><div class="sub">${esc(l.reg)}</div></div><div style="text-align:right"><div class="big">${pc(l.pct)}</div><div class="sub">da meta até ontem · ${brl(l.venda)} de ${brl(l.meta)}</div></div></div>
   <div class="prob">${esc(l.problema)}</div>
   <div class="mini">
    <div class="kpi"><span class="sub">Vs. mês passado</span><b>${cr(l.cresc)}</b></div>
    <div class="kpi"><span class="sub">Ticket (rede ${brl(R.ticket)})</span><b>${brl(l.ticket)}</b></div>
    <div class="kpi"><span class="sub">Com ticket da rede venderia</span><b>${brl(l.pedidos*R.ticket)}</b></div>
-   <div class="kpi"><span class="sub">Leads → vendas</span><b>${Math.round(l.leads)} → ${Math.round(l.leads*l.conv)}</b></div>
+   <div class="kpi"><span class="sub">Leads → vendas</span><b>${l.leads.toLocaleString("pt-BR")} → ${l.convN}</b></div>
    <div class="kpi"><span class="sub">Na taxa da rede seriam</span><b>${Math.round(l.leads*R.conv)} vendas</b></div>
    <div class="kpi"><span class="sub">Serviços (rede ${pc(R.serv)})</span><b>${pc(l.serv)}</b></div>
    <div class="kpi"><span class="sub">Devolução (rede ${pc(R.devol)})</span><b>${pc(l.devol)}</b></div>
    <div class="kpi"><span class="sub">Vendedores</span><b>${l.vend}</b></div>
   </div>
+  <div class="lbl">Categorias (% da meta até ontem)</div><div>${l.cats.map(c=>`${esc(c.n)} <b class="${c.p<l.pct*.75?"down":""}">${pc(c.p,0)}</b>`).join(" · ")}</div>
   <div class="lbl">Outros sinais</div><div>${esc(l.sinais)}</div>
   <div class="lbl">O que confirmar na visita</div><div>${esc(l.confirmar)}</div></div>`).join("");
 }
 function comparativo(){
   const R=A.rede;
-  return `<div class="card"><h2>5 lojas x rede</h2><p class="sub">As colunas em verde mostram quanto cada loja venderia com o ticket médio da rede e quantas vendas faria convertendo os leads na taxa da rede.</p><div class="tw"><table>
-  <tr><th>Loja</th><th class="n">Venda</th><th class="n">Meta até 24/11</th><th class="n">% meta</th><th class="n">Vs. mês passado</th><th class="n">Ticket</th><th class="n">Pedidos</th><th class="n" style="color:var(--ok)">Venda c/ ticket da rede</th><th class="n">Leads</th><th class="n">Conversão</th><th class="n">Vendas de leads</th><th class="n" style="color:var(--ok)">Na taxa da rede</th><th class="n">PA</th><th class="n">Margem</th><th class="n">Serviços</th><th class="n">Devolução</th><th class="n">Vendedores</th></tr>
-  ${A.cinco.map(l=>`<tr><td><b>${l.num} · ${esc(l.nome)}</b><div class="sub">${esc(l.reg)}</div></td><td class="n">${brl(l.venda)}</td><td class="n">${brl(l.meta)}</td><td class="n down">${pc(l.venda/l.meta)}</td><td class="n">${cr(l.cresc)}</td><td class="n">${brl(l.ticket)}</td><td class="n">${l.pedidos}</td><td class="n good">${brl(l.pedidos*R.ticket)}</td><td class="n">${Math.round(l.leads)}</td><td class="n">${pc(l.conv)}</td><td class="n">${Math.round(l.leads*l.conv)}</td><td class="n good">${Math.round(l.leads*R.conv)}</td><td class="n">${l.pa.toLocaleString("pt-BR")}</td><td class="n">${pc(l.margem)}</td><td class="n">${pc(l.serv)}</td><td class="n">${pc(l.devol)}</td><td class="n">${l.vend}</td></tr>`).join("")}
-  <tr class="rede"><td>REDE</td><td></td><td></td><td class="n">${pc(R.pct)}</td><td class="n">${cr(R.cresc)}</td><td class="n">${brl(R.ticket)}</td><td></td><td></td><td class="n">${R.leads.toLocaleString("pt-BR")}</td><td class="n">${pc(R.conv)}</td><td></td><td></td><td class="n">${R.pa.toLocaleString("pt-BR")}</td><td class="n">${pc(R.margem)}</td><td class="n">${pc(R.serv)}</td><td class="n">${pc(R.devol)}</td><td></td></tr>
+  return `<div class="card"><h2>5 lojas x rede</h2><p class="sub">Mês até ontem (01 a ${dtBR(A.fim)}). As colunas em verde mostram quanto cada loja venderia com o ticket médio da rede e quantas vendas faria convertendo os leads na taxa da rede.</p><div class="tw"><table>
+  <tr><th>Loja</th><th class="n">Venda</th><th class="n">Meta até ${dtBR(A.fim)}</th><th class="n">% meta</th><th class="n">Vs. mês passado</th><th class="n">Ticket</th><th class="n">Pedidos</th><th class="n" style="color:var(--ok)">Venda c/ ticket da rede</th><th class="n">Leads</th><th class="n">Conversão</th><th class="n">Vendas de leads</th><th class="n" style="color:var(--ok)">Na taxa da rede</th><th class="n">PA</th><th class="n">Margem</th><th class="n">Serviços</th><th class="n">Devolução</th><th class="n">Vendedores</th></tr>
+  ${A.cinco.map(l=>`<tr><td><b>${l.num} · ${esc(l.nome)}</b><div class="sub">${esc(l.reg)}</div></td><td class="n">${brl(l.venda)}</td><td class="n">${brl(l.meta)}</td><td class="n down">${pc(l.pct)}</td><td class="n">${cr(l.cresc)}</td><td class="n">${brl(l.ticket)}</td><td class="n">${l.pedidos}</td><td class="n good">${brl(l.pedidos*R.ticket)}</td><td class="n">${l.leads.toLocaleString("pt-BR")}</td><td class="n">${pc(l.conv)}</td><td class="n">${l.convN}</td><td class="n good">${Math.round(l.leads*R.conv)}</td><td class="n">${l.pa.toLocaleString("pt-BR",{maximumFractionDigits:2})}</td><td class="n">${pc(l.margem)}</td><td class="n">${pc(l.serv)}</td><td class="n">${pc(l.devol)}</td><td class="n">${l.vend}</td></tr>`).join("")}
+  <tr class="rede"><td>REDE</td><td></td><td></td><td class="n">${pc(R.pct)}</td><td class="n">${cr(R.cresc)}</td><td class="n">${brl(R.ticket)}</td><td></td><td></td><td class="n">${R.leads.toLocaleString("pt-BR")}</td><td class="n">${pc(R.conv)}</td><td></td><td></td><td class="n">${R.pa.toLocaleString("pt-BR",{maximumFractionDigits:2})}</td><td class="n">${pc(R.margem)}</td><td class="n">${pc(R.serv)}</td><td class="n">${pc(R.devol)}</td><td></td></tr>
   </table></div></div>`;
 }
 function plano(){
-  return `<div class="card"><h2>O que fazer já</h2><div class="tw"><table><tr><th>#</th><th>Ação</th><th>Lojas</th><th>Responsável</th><th>Prazo</th><th>Como medir</th></tr>
+  return `<div class="card"><h2>O que fazer já</h2><p class="sub">Montado a partir dos pontos fracos de cada loja. Muda sozinho quando os números mudam.</p><div class="tw"><table><tr><th>#</th><th>Ação</th><th>Lojas</th><th>Responsável</th><th>Prazo</th><th>Como medir</th></tr>
   ${A.plano.map((p,i)=>`<tr><td><b>${i+1}</b></td><td>${esc(p.acao)}</td><td>${esc(p.lojas)}</td><td>${esc(p.resp)}</td><td>${esc(p.prazo)}</td><td>${esc(p.medir)}</td></tr>`).join("")}
   </table></div></div>`;
 }
 function todas(){
-  const cinco=new Set(A.cinco.map(l=>l.num));
-  return `<div class="card"><h2>Todas as lojas — da menor para a maior % da meta</h2><p class="sub">As 5 analisadas estão destacadas.</p><div class="tw"><table>
+  const cinco=new Set(A.cinco.map(l=>l.cod));
+  return `<div class="card"><h2>Todas as lojas — da menor para a maior % da meta até ontem</h2><p class="sub">As 5 piores estão destacadas.</p><div class="tw"><table>
   <tr><th>Loja</th><th>Regional</th><th class="n">% meta</th><th class="n">Venda</th><th class="n">Vs. mês passado</th><th class="n">Ticket</th><th class="n">PA</th><th class="n">Serviços</th><th class="n">Devolução</th><th class="n">Leads</th><th class="n">Conversão</th><th class="n">Vendedores</th><th>Categoria mais fraca</th><th>Categoria mais forte</th></tr>
-  ${A.todas.map(l=>`<tr class="${cinco.has(l.num)?"top5":""}"><td><b>${l.num} · ${esc(l.nome)}</b></td><td>${esc(l.reg)}</td><td class="n">${pc(l.venda/l.meta)}</td><td class="n">${brl(l.venda)}</td><td class="n">${cr(l.cresc)}</td><td class="n">${brl(l.ticket)}</td><td class="n">${l.pa.toLocaleString("pt-BR")}</td><td class="n">${pc(l.serv)}</td><td class="n">${pc(l.devol)}</td><td class="n">${Math.round(l.leads)}</td><td class="n">${pc(l.conv)}</td><td class="n">${l.vend}</td><td>${esc(l.catPior)}</td><td>${esc(l.catMelhor)}</td></tr>`).join("")}
+  ${A.todas.map(l=>`<tr class="${cinco.has(l.cod)?"top5":""}"><td><b>${l.num} · ${esc(l.nome)}</b></td><td>${esc(l.reg)}</td><td class="n">${pc(l.pct)}</td><td class="n">${brl(l.venda)}</td><td class="n">${cr(l.cresc)}</td><td class="n">${brl(l.ticket)}</td><td class="n">${l.pa.toLocaleString("pt-BR",{maximumFractionDigits:2})}</td><td class="n">${pc(l.serv)}</td><td class="n">${pc(l.devol)}</td><td class="n">${l.leads.toLocaleString("pt-BR")}</td><td class="n">${pc(l.conv)}</td><td class="n">${l.vend}</td><td>${l.pior?`${esc(l.pior.n)} (${pc(l.pior.p,0)})`:""}</td><td>${l.melhor?`${esc(l.melhor.n)} (${pc(l.melhor.p,0)})`:""}</td></tr>`).join("")}
   </table></div></div>`;
 }
 carrega();

@@ -42,7 +42,9 @@ function agregarPainel(raw) {
       geral: ind(res.geral),
       regionais: (res.porRegional || []).filter((r) => /^R[1-9]$/.test(r.regional))
         .map((r) => ({ reg: r.regional, lider: LIDER[r.regional] || "", ...ind(r) })),
-      lojas: (res.porLoja || []).map((l) => ({ cod: garanteLoja(l.filial || l.loja, limpa(l.regional)), ...ind(l) })),
+      // 10/12: venda e meta de cada categoria por loja (página "Lojas com menores vendas": categoria mais fraca/forte)
+      lojas: (res.porLoja || []).map((l) => ({ cod: garanteLoja(l.filial || l.loja, limpa(l.regional)), ...ind(l),
+        cat: Object.fromEntries((l.porCategoria || []).filter((c) => c.venda || c.meta).map((c) => [cats[c.codigo] || c.codigo, [r2(c.venda), r2(c.meta)]])) })),
       categorias: Object.values(porCat).map((c) => ({ ...c, venda: r2(c.venda), meta: r2(c.meta) })).filter((c) => c.venda || c.meta).sort((a, b) => b.venda - a.venda),
     };
   };
