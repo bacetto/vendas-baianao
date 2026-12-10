@@ -115,6 +115,7 @@ try {
     raw = base;
     raw.agora = l.agora;
     raw.resumo.hoje = l.resumoHoje; raw.resumo.mes = l.resumoMes;
+    if (l.resumoQuinz) raw.resumo.quinz = l.resumoQuinz;
     raw.dados.atual = raw.dados.atual.filter((x) => !String(x.data).startsWith(P.hoje.inicio)).concat(l.linhasHoje);
     if (l.leadsHoje) raw.leads.hoje = l.leadsHoje;
     if (l.leadsMes) raw.leads.mes = l.leadsMes;
@@ -131,6 +132,7 @@ try {
   } else {
     raw = await page.evaluate(coletarRawPainel, P);
     raw.versao = 3;
+    if (base?.resumo?.quinz && base.resumo.quinz.fim === P.hoje.inicio) raw.resumo.quinz = base.resumo.quinz;   // 10/12: guarda a quinzena entre leituras completas
     if (Array.isArray(raw.metasDia) && !raw.metasDia.includes(null)) fs.writeFileSync(CACHE, JSON.stringify({ dia: P.hoje.inicio, metas: raw.metasDia }));
   }
   // 03/12: período personalizado — resumo e leads do portal dia a dia (do 1º de janeiro até ontem) e, pros meses antes do mês

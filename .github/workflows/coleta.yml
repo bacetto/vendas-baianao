@@ -43,6 +43,7 @@ jobs:
             rm -rf pub && mkdir pub && node painel/cifrar.js saida/dados.json pub/dados.enc || return 1
             [ -s saida/dias.json ] && node painel/cifrar.js saida/dias.json pub/dias.enc   # 03/12: período personalizado
             [ -s saida/estoque.json ] && node categorias/estoque-vivo.mjs saida/estoque.json saida/dados.json pub   # 10/12: estoque quase ao vivo
+            [ -s saida/raw.json ] && node categorias/vendas-vivo.mjs saida/raw.json pub   # 10/12: Vendas por Categoria ao vivo
             (cd pub && git init -q -b dados && git config user.name "bacetto" && git config user.email "bacetto@users.noreply.github.com" \
               && git add -A && git commit -qm "dados $(date -u +%FT%TZ)" \
               && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}" dados)
