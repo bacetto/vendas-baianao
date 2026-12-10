@@ -105,10 +105,13 @@ else console.log("✅ Grupo de liberação encontrado");
 for (const [t, i] of cedo.splice(0)) mensagem(t, i);
 for (const [d, t] of antes.splice(0)) wa.enviar(d, t);
 // 02/12: mensagens que não chegaram no grupo no turno anterior (WhatsApp com criptografia quebrada) → reenviadas agora
+const REENVIO = "🔁 _reenvio (não tinha chegado)_";
 if (!SIMULAR && est.reenviar?.length) {
-  const rs = est.reenviar.splice(0); sujo = true;
+  // 10/12: tira o cabeçalho de reenvio que já tiver (empilhava "reenvio" a cada turno), não repete texto e reenvia uma vez só
+  const vistos = new Set(), rs = est.reenviar.splice(0).map((r) => ({ ...r, texto: String(r.texto).split("\n").filter((l) => !l.includes("reenvio (não tinha chegado)")).join("\n") }))
+    .filter((r) => r.texto.trim() && !vistos.has(r.texto) && vistos.add(r.texto)).slice(-5); sujo = true;
   console.log(`🔁 reenviando ${rs.length} mensagem(ns) que não chegaram no grupo`);
-  for (const r of rs) wa.enviar(avisosId || r.para, `🔁 _reenvio (não tinha chegado)_\n${r.texto}`);
+  for (const r of rs) wa.enviar(avisosId || r.para, `${REENVIO}\n${r.texto}`);
 }
 
 if (!SIMULAR && est.dia !== hoje()) {
@@ -368,9 +371,11 @@ while (!SO_RESUMO) {
     const sd = wa.saude();
     // 10/12: "Bad MAC" sozinho (erro ao LER mensagem de outro no grupo) não impede o robô de entregar — reiniciar por isso
     // virou um ciclo (apagar as sessões gera mais Bad MAC → novo reparo a cada 3 min). Só repara se tiver mensagem SEM ENTREGA.
-    if (sd.semEntrega >= 2 && sd.bad10 >= 10) {
+    // 10/12 14h: o recibo de entrega às vezes não vem mesmo com a mensagem chegando (Gabriel viu tudo no grupo, repetido).
+    // Só repara se NENHUMA mensagem teve entrega confirmada nos últimos 15 min (aí sim o grupo parou de receber).
+    if (sd.semEntrega >= 2 && sd.bad10 >= 10 && Date.now() - (sd.entregaEm || 0) > 15 * 60e3) {
       console.log(`❌ REPARAR_WHATSAPP: ${sd.bad10} erros de criptografia em 10 min, ${sd.semEntrega} mensagem(ns) sem entrega — encerrando o turno pra reparar`);
-      if (!SIMULAR) { est.reenviar = [...(est.reenviar || []), ...sd.naoEntregues].slice(-30); sujo = true; }
+      if (!SIMULAR) { est.reenviar = [...(est.reenviar || []), ...sd.naoEntregues.filter((r) => !String(r.texto).startsWith(REENVIO))].slice(-10); sujo = true; }   // 10/12: reenvio só uma vez
       break;
     }
     if (sd.semEntrega >= 3 && Date.now() - (est.zapAlertaEm || 0) > 3600e3) {
