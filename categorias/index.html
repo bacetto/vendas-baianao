@@ -322,8 +322,27 @@ async function produtos(){
       catch(e){$("#m").innerHTML='<div class="card"><h2>Produtos mais vendidos</h2><p class="sub">Os produtos ainda estão sendo gerados (a leitura do portal sai junto com a atualização da 01:00). Volte em alguns minutos.</p></div>';return}
     }
   }
+  estoqueVivo();
   if(S.aba==="rup"||S.aba==="rsub")telaRuptura();else if(S.aba==="meta"||S.aba==="msub")telaMetas();else telaProdutos();
 }
+// 10/12 (Gabriel): estoque quase ao vivo — a coleta relê a tela de Estoque por Loja do Universo a cada ~5 min.
+// Troca o estoque do arquivo diário pelo mais novo e redesenha a aba aberta. Se falhar, fica o do arquivo diário.
+const WK="https://porteiro-baianao.gabriel-bacetto.workers.dev";let EST_SHA="",EST_T=0;
+async function estoqueVivo(){
+  if(window.__PROD__||!P||Date.now()-EST_T<20e3)return;EST_T=Date.now();
+  try{
+    const arq=REG_FIXO?`estoque-${REG_FIXO}.enc`:"estoque.enc";
+    const u=await fetch(`${WK}/ultimo?sha=1&ramo=dados&arq=${arq}`,{cache:"no-store"}).then(r=>r.ok?r.json():null);
+    const sha=u&&(u.sha||u.ref);if(!sha||sha===EST_SHA)return;
+    const r=await fetch(`https://raw.githubusercontent.com/bacetto/vendas-baianao/${sha}/${arq}`);if(!r.ok)return;
+    const e=await abre(await r.json(),REG_FIXO?SEN.toLowerCase():SEN);
+    if(!e||!e.d||!e.em||(P.estoque&&P.estoque.em>e.em))return;
+    EST_SHA=sha;P.estoque=e;
+    if(S.aba==="rup"||S.aba==="rsub")telaRuptura();else if(S.aba==="meta"||S.aba==="msub")telaMetas();
+  }catch(x){}
+}
+setInterval(()=>{if(P&&["rup","rsub","meta","msub"].includes(S.aba)&&!document.hidden)estoqueVivo()},120e3);
+const hEst=E=>{const d=new Date(E.em);return d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",timeZone:"America/Bahia"})+" às "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Bahia"})};
 const nomeLoja=lj=>{const l=P.lojas[lj];return l?`${String(l.num).padStart(2,"0")} · ${l.nome}`:lj};
 const regLoja=lj=>(P.lojas[lj]||{}).regional||"Sem regional";
 function telaProdutos(){
@@ -552,7 +571,7 @@ function telaMetas(){
       return `<td class="n">${qt(es)}</td><td class="n">${qt(cd)}</td><td class="n">${mostN(x,lojas)} de ${lojas.length} lojas</td>`})()}</tr>`}).join("")}
     ${(()=>{let q=0,m=0,o=0,v=0,f=0,es=0,cd=0;top.forEach((x,i)=>{const mr=metaRede(x),vm=Math.max(0,soma(vMes[i],lojas));q+=S.reg?lojas.reduce((a,lj)=>a+(x.l[lj]?.[1]||0),0):x.q;m+=mr;o+=Math.max(0,soma(vOnt[i],lojas));v+=vm;f+=Math.max(0,mr-vm);if(E){es+=eLs(x,lojas);cd+=eCD(x)}});
       return `<tr class="tot"><td></td><td>Total dos ${top.length} produtos</td><td class="n">${qt(q)} un</td><td class="n">${vis(m)} un</td><td class="n">${qt(o)}</td><td class="n">${qt(v)}</td><td class="n">${qt(f)}</td><td class="n">${pc(m?v/m:0,0)}</td>${E?`<td class="n">${qt(es)}</td><td class="n">${qt(cd)}</td><td class="n">—</td>`:'<td class="n">—</td>'.repeat(3)}</tr>`})()}
-    </tbody></table></div><p class="sub" style="margin:8px 0 0">Meta = soma das metas das lojas${S.reg?" do regional":""}. ${E?`<b>Estoque</b> = disponível hoje no portal (BI › Estoque por Loja, lido em ${dtBR(E.em.slice(0,10))}); não conta pedido de compra em aberto nem encomenda ao fornecedor. `:""}Os ${top.length} produtos são os mais vendidos da <b>rede toda</b>${MSUB?" em "+esc(S.msub):""} e somam ${pc(totCat?top.reduce((s,x)=>s+x.v,0)/totCat:0)} da venda de ${esc(nomeCat)} da rede em ${esc(perTxt)}.</p></div>`;
+    </tbody></table></div><p class="sub" style="margin:8px 0 0">Meta = soma das metas das lojas${S.reg?" do regional":""}. ${E?`<b>Estoque</b> = disponível hoje no portal (BI › Estoque por Loja, lido em ${hEst(E)}); não conta pedido de compra em aberto nem encomenda ao fornecedor. `:""}Os ${top.length} produtos são os mais vendidos da <b>rede toda</b>${MSUB?" em "+esc(S.msub):""} e somam ${pc(totCat?top.reduce((s,x)=>s+x.v,0)/totCat:0)} da venda de ${esc(nomeCat)} da rede em ${esc(perTxt)}.</p></div>`;
     const MC=["ont","est","most"].includes(S.mcel)&&(E||S.mcel==="ont")?S.mcel:"meta",OPC=[["meta",`Meta ${SEM?"por semana":"do mês"}`],["ont",`Vendido ontem (${ontTxt})`]].concat(E?[["est","Estoque"],["most","Mostruário"]]:[]);
     const val=(i,ls)=>{const mt=ls.reduce((s,lj)=>s+metaLoja(top[i],lj),0),vm=Math.max(0,soma(vMes[i],ls));
       return MC==="meta"?mt:MC==="ont"?Math.max(0,soma(vOnt[i],ls)):MC==="est"?eLs(top[i],ls):MC==="most"?(ls.length===1?eL(top[i],ls[0],"m"):mostN(top[i],ls)):MC==="mes"?vm:Math.max(0,mt-vm)};
@@ -568,7 +587,7 @@ function telaMetas(){
     const linha=(rot,ls,tot)=>`<tr class="${tot?"tot":""}"><td style="white-space:nowrap">${rot}</td><td class="n">${pc(ls.reduce((s,lj)=>s+part(lj),0))}</td>${top.map((x,i)=>`<td class="n" style="${fundo(i,ls)}"><b>${MC==="most"?(ls.length===1?(val(i,ls)>0?"✓ "+qt(val(i,ls)):"✗"):qt(val(i,ls))+"/"+ls.length):MC==="est"?qt(val(i,ls)):fmt(val(i,ls))}</b>${MC==="est"?`<div class="vf">falta ${qt(faltaM(i,ls))}</div>`:sub(i,ls)}</td>`).join("")}${MC==="most"?'<td class="n">—</td>':MC==="est"?`<td class="n"><b>${qt(top.reduce((s,x,i)=>s+val(i,ls),0))}</b><div class="vf">falta ${qt(top.reduce((s,x,i)=>s+faltaM(i,ls),0))}</div></td>`:`<td class="n" style="${MC!=="ont"&&MC!=="falta"&&top.reduce((s,x,i)=>s+Math.max(0,soma(vMes[i],ls)),0)>=top.reduce((s,x)=>s+ls.reduce((a,lj)=>a+metaLoja(x,lj),0),0)?"background:#1e9e52;color:#fff":""}"><b>${fmt(top.reduce((s,x,i)=>s+val(i,ls),0))}</b>${subTot(ls)}</td>`}</tr>`;
     const regs=[...new Set(lojas.map(regLoja))].sort();
     h+=`<div class="card"><h2>Por loja</h2><div class="ctrl" style="margin:4px 0 8px"><label>Mostrar</label><span class="vis">${OPC.map(([v,t])=>`<button data-mc="${v}" class="${MC===v?"on":""}">${t}</button>`).join("")}</span></div>
-    <p class="sub" style="margin:0 0 8px">${MC==="est"?`Estoque disponível em cada loja (lido do portal em ${E?dtBR(E.em.slice(0,10)):""}). Embaixo: quanto ainda falta vender pra meta do mês. <span style="background:#e6f6ec;padding:1px 6px;border-radius:4px">Verde</span> = tem estoque na loja. A maior parte da venda sai do CD — a última linha mostra o estoque do CD de cada produto, e a tabela de cima diz se o estoque da rede cobre a meta.`:MC==="most"?`Produto no mostruário da loja: ✓ e a quantidade exposta, ✗ não está exposto. Nos totais: em quantas lojas está exposto.`:MC==="meta"?`Meta da loja para cada produto ${SEM?"(média por semana)":"no mês"}, proporcional à fatia dela no faturamento. Embaixo, pequeno: <b>vendido em ${mesTxt} até ${ontTxt}</b> - <b style="color:#c0392b">quanto falta</b> (atualiza todo dia à 01:00). <span style="background:#1e9e52;color:#fff;padding:1px 6px;border-radius:4px">Verde</span> = já bateu a meta do mês. <span style="background:#fff4e5;padding:1px 6px;border-radius:4px">Laranja</span> = ficou no mínimo de 2.`:MC==="ont"?`Unidades vendidas em ${ontTxt}.`:MC==="mes"?`Unidades vendidas em ${mesTxt} até ${ontTxt}. <span style="background:#e6f6ec;padding:1px 6px;border-radius:4px">Verde</span> = já bateu a meta do mês.`:`Quanto ainda falta vender no mês para bater a meta.`} No fim, o total de cada regional e da rede.</p>
+    <p class="sub" style="margin:0 0 8px">${MC==="est"?`Estoque disponível em cada loja (lido do portal em ${E?hEst(E):""}, atualiza a cada ~5 min). Embaixo: quanto ainda falta vender pra meta do mês. <span style="background:#e6f6ec;padding:1px 6px;border-radius:4px">Verde</span> = tem estoque na loja. A maior parte da venda sai do CD — a última linha mostra o estoque do CD de cada produto, e a tabela de cima diz se o estoque da rede cobre a meta.`:MC==="most"?`Produto no mostruário da loja: ✓ e a quantidade exposta, ✗ não está exposto. Nos totais: em quantas lojas está exposto.`:MC==="meta"?`Meta da loja para cada produto ${SEM?"(média por semana)":"no mês"}, proporcional à fatia dela no faturamento. Embaixo, pequeno: <b>vendido em ${mesTxt} até ${ontTxt}</b> - <b style="color:#c0392b">quanto falta</b> (atualiza todo dia à 01:00). <span style="background:#1e9e52;color:#fff;padding:1px 6px;border-radius:4px">Verde</span> = já bateu a meta do mês. <span style="background:#fff4e5;padding:1px 6px;border-radius:4px">Laranja</span> = ficou no mínimo de 2.`:MC==="ont"?`Unidades vendidas em ${ontTxt}.`:MC==="mes"?`Unidades vendidas em ${mesTxt} até ${ontTxt}. <span style="background:#e6f6ec;padding:1px 6px;border-radius:4px">Verde</span> = já bateu a meta do mês.`:`Quanto ainda falta vender no mês para bater a meta.`} No fim, o total de cada regional e da rede.</p>
     <div class="tw"><table class="mini mz"><thead><tr><th>Loja</th><th class="n">Fatia</th>${top.map((x,i)=>`<th class="n pc" title="${esc(x.n)}">${i+1}. ${esc(x.n.replace(/ · \d+ cores$/,"").replace(/\bROUPEIRO\b/g,"ROUP"))}</th>`).join("")}<th class="n">Total</th></tr></thead><tbody>
     ${lojas.map(lj=>linha(`<b>${esc(curtoLj(lj))}</b> <span class="cod">${esc(curtoReg(regLoja(lj)))}</span>`,[lj],false)).join("")}
     ${(S.reg?[]:regs.map(r=>[`Total ${curtoReg(r)}`,lojas.filter(lj=>regLoja(lj)===r)])).concat([[S.reg?`Total ${S.reg}`:"Total rede",lojas]]).map(([t,ls])=>linha(`<b>${esc(t)}</b>`,ls,true)).join("")}
@@ -669,7 +688,7 @@ function telaRuptura(){
     </tbody></table></div></div>`};
   const corpoT=blocos.map(([t,l,g])=>tabela(t,l,g)).join("");
   h+=corpoT||`<div class="card"><p class="sub">Nenhum produto da meta vai faltar ${H2?`até o fim de ${esc(proxTxt)}`:`em ${esc(mesTxt)}`}. 👍</p></div>`;
-  h+=`<p class="foot">Estoque = disponível hoje no CD (loja 97) no portal (BI › Estoque por Loja, lido em ${dtBR(E.em.slice(0,10))}), sem mostruário; não conta pedido de compra em aberto nem encomenda ao fornecedor — desconte o que já foi pedido. Produto em cores diferentes conta como um só. · vendido em ${esc(mesTxt)} até ${P.ate?dtBR(P.ate):"ontem"} · atualiza sozinho todo dia</p>`;
+  h+=`<p class="foot">Estoque = disponível hoje no CD (loja 97) no portal (BI › Estoque por Loja, lido em ${hEst(E)}), sem mostruário; não conta pedido de compra em aberto nem encomenda ao fornecedor — desconte o que já foi pedido. Produto em cores diferentes conta como um só. · vendido em ${esc(mesTxt)} até ${P.ate?dtBR(P.ate):"ontem"} · atualiza sozinho todo dia</p>`;
   $("#m").innerHTML=h;ligaRup(blocos.map(([t,l])=>[t,l.map(calc)]),mesTxt,proxTxt,H2,nomeCat,ST);
 }
 function ligaRup(blocos,mesTxt,proxTxt,H2,nomeCat,ST){

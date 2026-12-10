@@ -116,4 +116,18 @@ async function coletarDias(Q) {
   }
   return out;
 }
-if (typeof module !== "undefined") module.exports = { coletarRawPainel, coletarRawLeve, coletarRawOntem, coletarDias };
+// 10/12 (Gabriel): estoque quase ao vivo — a mesma tela do Universo (BI › Estoque por Loja), relida a cada ~5 min.
+// d = disponível (01 ARMAZEM GERAL) por loja, m = mostruário; "97" = CD. Mesmo formato do categorias/produtos.mjs.
+async function coletarEstoque() {
+  let req; self.webpackChunk_N_E.push([[Symbol()], {}, (x) => { req = x; }]);
+  let api = null; try { if (req(64665)?.x1?.get) api = req(64665).x1; } catch (e) {}
+  if (!api) for (const m of Object.values(req.c || {})) { const x = m?.exports?.x1; if (x?.get && x?.post) { api = x; break; } }
+  const j = await api.get("/estoque-lojas/resumo"), r = j?.data ?? j, d = {}, m = {};
+  for (const p of r.produtos || []) {
+    const alvo = /MOSTRU/i.test(p.classificacao) ? m : d, o = {};
+    for (const [lj, q] of Object.entries(p.porLoja || {})) if (Number(q)) o[lj] = Number(q);
+    if (Object.keys(o).length) alvo[String(p.codigo).trim()] = Object.assign(alvo[String(p.codigo).trim()] || {}, o);
+  }
+  return { em: new Date().toISOString(), d, m };
+}
+if (typeof module !== "undefined") module.exports = { coletarRawPainel, coletarRawLeve, coletarRawOntem, coletarDias, coletarEstoque };

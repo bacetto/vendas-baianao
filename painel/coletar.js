@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { agregarPainel, periodosPainel, resumoSlim, linhasPorDia } = require("./agregar.cjs");
-const { coletarRawPainel, coletarRawLeve, coletarRawOntem, coletarDias } = require("./coleta-pagina.cjs");
+const { coletarRawPainel, coletarRawLeve, coletarRawOntem, coletarDias, coletarEstoque } = require("./coleta-pagina.cjs");
 import { coletarZep } from "./zep.mjs";
 import { ultimaAnalise } from "./ia.mjs";
 
@@ -97,6 +97,11 @@ try {
   // meta de cada dia: lê do portal uma vez por dia e guarda
   const CACHE = "saida/metas-dia-v2.json";
   try { const c = JSON.parse(fs.readFileSync(CACHE, "utf8")); if (c.dia === P.hoje.inicio && !c.metas.includes(null)) P.metasDia = c.metas; } catch (e) {}
+  // 10/12: estoque por loja (Ruptura / Metas da página de categorias) relido a cada ~5 min
+  try {
+    const EF = "saida/estoque.json", idade = fs.existsSync(EF) ? Date.now() - fs.statSync(EF).mtimeMs : 1e12;
+    if (idade > 4.5 * 60e3) { const est = await page.evaluate(coletarEstoque); if (est && Object.keys(est.d || {}).length > 100) { fs.writeFileSync(EF, JSON.stringify(est)); console.log(`✅ estoque: ${Object.keys(est.d).length} produtos`); } }
+  } catch (e) { console.log("⚠️ estoque não lido:", String(e.message).slice(0, 80)); }
   // leitura completa a cada ~10 min (ou se a base for de outro dia); no meio, só o que muda durante o dia
   const RAW = "saida/raw.json";
   let base = null;
