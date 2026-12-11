@@ -33,8 +33,8 @@ const r = await page.evaluate(async () => {
   const cont = (arr, f) => { const o = {}; for (const x of arr || []) { const k = String(f(x) ?? "∅").slice(0, 40); o[k] = (o[k] || 0) + 1; } return o; };
   const out = {};
   const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), dd = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
-  const gE = async (u) => { try { const j = await api.get(u, { timeout: 300000 }); return j?.data ?? j; } catch (e) { return { ERRO: (e?.response?.status || "") + " " + String(e?.response?.data?.error?.message || e.message).slice(0, 120) }; } };
-  for (const n of [60, 120]) { const t0 = Date.now(); const pc = await gE(`/pedidos-compra-fornecedor?inicio=${dd(n)}&fim=${hoje}`);
+  const gE = async (u) => { try { const j = await api.get(u); return j?.data ?? j; } catch (e) { return { ERRO: (e?.response?.status || "") + " " + String(e?.response?.data?.error?.message || e.message).slice(0, 120) }; } };
+  for (const n of [30, 60]) { const t0 = Date.now(); const pc = await gE(`/pedidos-compra-fornecedor?inicio=${dd(n)}&fim=${hoje}`);
     const cd = (pc.detalhes || []).filter((x) => x.campos?.FILIAL === "0010097" && String(x.campos?.NATUREZA).startsWith("201"));
     out["pc" + n] = { erro: pc.ERRO, seg: Math.round((Date.now() - t0) / 1000), itensCD201: cd.length, porStatus: cont(cd, (x) => x.campos?.STATUS),
       aprovadosPorMesPedido: cont(cd.filter((x) => x.campos?.STATUS === "Aprovado"), (x) => String(x.campos?.DATA_EMISSAO_PEDIDO).slice(0, 7)),
