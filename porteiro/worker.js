@@ -71,7 +71,7 @@ export default {
     // Pega o commit atual do ramo pelo git (info/refs, guardado 15 s) e devolve o arquivo daquele commit. Os arquivos já são cifrados.
     if (req.method === "GET" && new URL(req.url).pathname === "/ultimo") {
       const u = new URL(req.url), arq = u.searchParams.get("arq") || "dados.enc", ramo = u.searchParams.get("ramo") || "dados";
-      const PODE = { dados: ["dados.enc", "dias.enc", "estoque.enc", "estoque-R1.enc", "estoque-R2.enc", "estoque-R3.enc", "estoque-R4.enc", "vivo.enc", "vivo-R1.enc", "vivo-R2.enc", "vivo-R3.enc", "vivo-R4.enc"], status: ["status.json"], aprovacao: ["estado.enc"], "lp-base": ["custos.enc"] };
+      const PODE = { dados: ["dados.enc", "dias.enc", "estoque.enc", "estoque-R1.enc", "estoque-R2.enc", "estoque-R3.enc", "estoque-R4.enc", "vivo.enc", "vivo-R1.enc", "vivo-R2.enc", "vivo-R3.enc", "vivo-R4.enc"], status: ["status.json"], aprovacao: ["estado.enc"], "wa-codigo": ["codigo.txt"], "lp-base": ["custos.enc"] };
       if (!(PODE[ramo] || []).includes(arq)) return new Response("nao", { status: 404, headers: { "Access-Control-Allow-Origin": okOrigem } });
       try {
         const refs = await (await fetch("https://github.com/bacetto/vendas-baianao.git/info/refs?service=git-upload-pack", { cf: { cacheTtl: 15, cacheEverything: true } })).text();

@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Código do WhatsApp · Baianão</title><meta name="robots" content="noindex">
+<style>body{font-family:system-ui,sans-serif;background:#00338d;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center}
+.c{font-size:min(16vw,120px);font-weight:800;letter-spacing:.08em;background:#fff;color:#00338d;border-radius:20px;padding:20px 40px;margin:20px 0}
+.s{opacity:.85;font-size:18px;max-width:560px;line-height:1.5}.ok{background:#1e9e57;color:#fff}</style></head>
+<body><div><div class="s">Código pra conectar o WhatsApp das automações</div><div class="c" id="c">…</div><div class="s" id="s">buscando…</div>
+<div class="s" style="margin-top:24px;font-size:15px">No celular: WhatsApp › Aparelhos conectados › Conectar aparelho › <b>Conectar com número de telefone</b>. Esta página atualiza sozinha: digite o código que estiver aparecendo agora.</div></div>
+<script>
+// 11/12: mostra na hora o código que o WhatsApp gerou pro robô (ramo wa-codigo). O código só serve digitado no celular do dono.
+const WK="https://porteiro-baianao.gabriel-bacetto.workers.dev";
+async function v(){try{const t=await fetch(`${WK}/ultimo?ramo=wa-codigo&arq=codigo.txt`,{cache:"no-store"}).then(r=>r.ok?r.text():"");
+ const [c,em]=t.trim().split(" ");if(!c)return;const seg=Math.round((Date.now()-new Date(em))/1000);
+ if(c==="CONECTADO"){document.getElementById("c").textContent="✅ conectado";document.getElementById("c").className="c ok";document.getElementById("s").textContent="Pode fechar esta página.";return}
+ document.getElementById("c").textContent=c;document.getElementById("s").textContent=seg>150?"esse código já venceu — o próximo aparece aqui em instantes":`gerado há ${seg}s (vale ~2 min)`;}catch(e){}}
+v();setInterval(v,2000);
+</script></body></html>
