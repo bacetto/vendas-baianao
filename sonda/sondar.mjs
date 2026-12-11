@@ -34,15 +34,13 @@ const r = await page.evaluate(async () => {
   const out = {};
   const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), dd = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   const gE = async (u) => { try { const j = await api.get(u); return j?.data ?? j; } catch (e) { return { ERRO: (e?.response?.status || "") + " " + String(e?.response?.data?.error?.message || e.message).slice(0, 120) }; } };
-  for (const n of [30, 60]) { const t0 = Date.now(); const pc = await gE(`/pedidos-compra-fornecedor?inicio=${dd(n)}&fim=${hoje}`);
-    const cd = (pc.detalhes || []).filter((x) => x.campos?.FILIAL === "0010097" && String(x.campos?.NATUREZA).startsWith("201"));
-    out["pc" + n] = { erro: pc.ERRO, seg: Math.round((Date.now() - t0) / 1000), itensCD201: cd.length, porStatus: cont(cd, (x) => x.campos?.STATUS),
-      aprovadosPorMesPedido: cont(cd.filter((x) => x.campos?.STATUS === "Aprovado"), (x) => String(x.campos?.DATA_EMISSAO_PEDIDO).slice(0, 7)),
-      exemploFormatoData: cd[0] ? String(cd[0].campos?.DATA_EMISSAO_PEDIDO).replace(/\d/g, "9") : null,
-      codProdutoFormato: cd[0] ? String(cd[0].campos?.COD_PRODUTO).replace(/\d/g, "9") : null,
-      produtosDistintosAbertos: new Set(cd.filter((x) => /Aprovado|Aprova/.test(x.campos?.STATUS)).map((x) => String(x.campos?.COD_PRODUTO).trim())).size,
-      linhasPorPedidoProduto: (() => { const m = {}; for (const x of cd) { const k = x.campos?.NUMERO_PEDIDO + "|" + x.campos?.COD_PRODUTO; m[k] = (m[k] || 0) + 1; } return Math.max(0, ...Object.values(m)); })() }; }
-  for (const u of [`/notas-fiscais/recebidas?desde=${dd(30)}&ate=${hoje}&pagina=1&porPagina=50`]) { const x = await gE(u); out.recebidas = { erro: x.ERRO, campos: campos(x).slice(0, 2500), total: x.total, porSituacao: x.porSituacao, statusEntrada: cont(x.notas, (n) => n.statusEntrada), statusImp: cont(x.notas, (n) => n.statusImportador) }; }
+  const x = await gE(`/notas-fiscais/recebidas?desde=${dd(30)}&ate=${hoje}&pagina=1&porPagina=200`);
+  const n0 = (x.notas || []).find((n) => n.situacao && /sem/i.test(n.situacao) && !n.transferencia) || (x.notas || [])[0] || {};
+  out.rec = { erro: x.ERRO, total: x.total, porSituacao: x.porSituacao, porOrigem: x.porOrigem, situacoes: cont(x.notas, (n) => n.situacao), camposNota: Object.keys(n0), entradaStatus: cont(x.notas, (n) => n.entrada?.status),
+    tipoNota: cont(x.notas, (n) => n.tipoNota), filiais: cont(x.notas, (n) => n.filial), diasSemEntradaMax: Math.max(0, ...(x.notas || []).map((n) => n.diasSemEntrada || 0)) };
+  const ch = n0.chave;
+  for (const u of [`/notas-fiscais/recebidas/${ch}`, `/notas-fiscais/recebidas/${ch}/itens`, `/notas-fiscais/${ch}`, `/notas-fiscais/${ch}/itens`, `/notas-fiscais/xml/${ch}`, `/notas-fiscais/recebidas/${ch}/xml`, `/notas-fiscais/danfe/${ch}`, `/notas-fiscais/itens?chave=${ch}`]) {
+    const y = await gE(u); out["GET " + u.replace(ch, "{chave}")] = y.ERRO ? y.ERRO : (typeof y === "string" ? "texto " + y.length + (/<det |<prod>/.test(y) ? " (XML com itens)" : "") : campos(y).slice(0, 700)); }
   return out;
 });
 for (const [k, v] of Object.entries(r)) console.log("✅", k, String(JSON.stringify(v)).slice(0, 1600));
@@ -52,6 +50,10 @@ page.on("response", h);
 await page.goto(`${BASE}/portal/colaborador/processos/fiscal/notas-fiscais`, { waitUntil: "domcontentloaded" }); await page.waitForTimeout(8000);
 const abas = await page.evaluate(() => [...document.querySelectorAll("button,[role=tab]")].map((b) => b.innerText.trim()).filter((t) => t && t.length < 40 && !/\d{3}/.test(t)));
 console.log("✅ botões/abas da tela de notas:", JSON.stringify(abas));
-for (const t of abas.filter((t) => /receb|entrada|fornec/i.test(t)).slice(0, 3)) { await page.getByText(t, { exact: true }).first().click().catch(() => {}); await page.waitForTimeout(6000); }
+await page.getByText("Entrada", { exact: true }).first().click().catch(() => {}); await page.waitForTimeout(8000);
+const linhas = page.locator("table tbody tr"); if (await linhas.count()) { await linhas.first().click().catch(() => {}); await page.waitForTimeout(5000); }
+const bts = await page.evaluate(() => [...document.querySelectorAll("button,a")].map((b) => (b.innerText || b.title || b.getAttribute("aria-label") || "").trim()).filter((t) => /xml|item|detal|danfe|ver|produto/i.test(t)).slice(0, 15));
+console.log("✅ botões de detalhe:", JSON.stringify(bts));
+for (const t of bts.filter((t) => /item|detal|produto|xml/i.test(t)).slice(0, 2)) { await page.getByText(t).first().click().catch(() => {}); await page.waitForTimeout(5000); }
 console.log("✅ API das notas:"); for (const v of vistas) console.log("   ", v);
 await browser.close();
