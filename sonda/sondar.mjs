@@ -33,7 +33,9 @@ const r = await page.evaluate(async () => {
   const cont = (arr, f) => { const o = {}; for (const x of arr || []) { const k = String(f(x) ?? "∅").slice(0, 40); o[k] = (o[k] || 0) + 1; } return o; };
   const out = {};
   const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), d90 = new Date(Date.now() - 93 * 864e5).toISOString().slice(0, 10);
-  const pc = await g(`/pedidos-compra-fornecedor?inicio=${d90}&fim=${hoje}`);
+  const d30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  let pc = await g(`/pedidos-compra-fornecedor?inicio=${d30}&fim=${hoje}`); out.pcErro30 = pc.ERRO;
+  if (pc.ERRO) { pc = await g(`/pedidos-compra-fornecedor?inicio=${new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)}&fim=${hoje}`); out.pcErro7 = pc.ERRO; }
   out.pcCampos = campos(pc); out.pcStatusDisp = pc.statusDisponiveis;
   out.pcPedidosPorStatus = cont(pc.pedidos, (x) => x.status); out.pcItens = (pc.detalhes || []).length;
   out.pcItensPorStatus = cont(pc.detalhes, (x) => x.campos?.STATUS);
@@ -51,7 +53,7 @@ const r = await page.evaluate(async () => {
   out.tp = campos(await g(`/transferencias-pendentes?dataInicio=${d90}&dataFim=${hoje}`)).slice(0, 800);
   return out;
 });
-for (const [k, v] of Object.entries(r)) console.log("✅", k, JSON.stringify(v).slice(0, 1600));
+for (const [k, v] of Object.entries(r)) console.log("✅", k, String(JSON.stringify(v)).slice(0, 1600));
 // rotas de API que a tela de notas usa (pra achar a de "recebidas")
 const vistas = new Set(); const h = (resp) => { const u = resp.url(); if (/\/api\/v1\/notas/.test(u)) vistas.add(resp.request().method() + " " + u.replace(/^.*\/api\/v1/, "").replace(/=[^&]*/g, "=…") + " " + resp.status()); };
 page.on("response", h);
