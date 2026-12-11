@@ -20,16 +20,22 @@ await page.goto(`${BASE}/portal/colaborador/bi/vendas/vendas-lojas`, { waitUntil
 // abre todos os grupos do menu e lista os links
 for (let i = 0; i < 4; i++) await page.evaluate(() => document.querySelectorAll("nav button, aside button, [aria-expanded='false']").forEach((b) => { try { b.click(); } catch {} }));
 await page.waitForTimeout(1500);
-const menu = await page.evaluate(() => [...new Set([...document.querySelectorAll("a[href]")].map((a) => `${a.innerText.replace(/\s+/g, " ").trim().slice(0, 50)} → ${a.getAttribute("href")}`).filter((x) => x.includes("/portal/")))]);
+const menu = await page.evaluate(() => { const ls = [...new Set([...document.querySelectorAll("a[href]")].map((a) => `${a.innerText.replace(/\s+/g, " ").trim().slice(0, 50)} → ${a.getAttribute("href")}`).filter((x) => x.includes("/portal/")))];
+  const lado = [...document.querySelectorAll("aside, nav")].map((e) => e.innerText.replace(/\n+/g, " | ")).join(" || ").slice(0, 3000); return [...ls, "TEXTO DO MENU: " + lado]; });
 console.log(`✅ MENU (${menu.length} links)`); for (const m of menu) console.log("   ", m);
 // endereços de API nos arquivos JS do portal
 const r = await page.evaluate(async () => {
   const vis = new Set(), api = new Set(), rotas = new Set();
-  async function varre(u) { if (vis.has(u) || vis.size > 900) return; vis.add(u); let t = ""; try { t = await fetch(u).then((r) => r.text()); } catch { return; }
+  async function varre(u) { if (vis.has(u) || vis.size > 3000) return; vis.add(u); let t = ""; try { t = await fetch(u).then((r) => r.text()); } catch { return; }
     for (const m of t.matchAll(/["'`](\/[a-z][a-z0-9\-]+(?:\/[a-z0-9\-]+){0,3})["'`]/g)) api.add(m[1]);
     for (const m of t.matchAll(/\/portal\/colaborador\/[a-z0-9\-\/]+/g)) rotas.add(m[0]);
     for (const m of t.matchAll(/static\/chunks\/[^"'`\s\\]+?\.js/g)) await varre(location.origin + "/_next/" + m[0]); }
   for (const s of [...document.scripts].map((s) => s.src).filter(Boolean)) await varre(s);
+  // todos os pedaços do app: ids do runtime do webpack → endereço pelo próprio req.u
+  let req; self.webpackChunk_N_E.push([[Symbol()], {}, (x) => { req = x; }]);
+  const rt = [...document.scripts].map((s) => s.src).find((s) => /webpack-/.test(s));
+  if (rt && req?.u) { const t = await fetch(rt).then((r) => r.text()); const ids = new Set([...t.matchAll(/(\d{2,6}):"[0-9a-f]{16}"/g)].map((m) => m[1]));
+    for (const id of ids) { try { await varre(location.origin + "/_next/" + req.u(id)); } catch {} } }
   // manifesto das rotas do app (lista todas as páginas)
   return { arquivos: vis.size, api: [...api], rotas: [...rotas] };
 });
