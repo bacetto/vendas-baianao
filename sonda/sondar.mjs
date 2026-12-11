@@ -34,10 +34,25 @@ console.log("✅ TEXTO DO MENU ABERTO:", (await page.evaluate(() => document.bod
 console.log("✅ CHAMADAS À API:"); for (const c of chamadas) console.log("   ", c);
 // árvore do menu vinda da API: só nomes e rotas
 const nomes = []; const anda = (o, d = 0) => { if (Array.isArray(o)) return o.forEach((x) => anda(x, d)); if (!o || typeof o !== "object") return;
-  const n = o.nome || o.titulo || o.label || o.descricao || o.name || o.title, rt = o.rota || o.url || o.path || o.href || o.link || o.caminho;
+  const n = o.nome || o.titulo || o.label || o.descricao || o.name || o.title, rt = Object.values(o).find((v) => typeof v === "string" && v.startsWith("/"));
   if (n || rt) nomes.push("  ".repeat(d) + `${n || ""} → ${rt || ""}`); for (const v of Object.values(o)) if (v && typeof v === "object") anda(v, d + (n ? 1 : 0)); };
 for (const [u, j] of menus) { console.log("✅ MENU DA API", u.replace(/\?.*/, "")); anda(j); }
 for (const n of nomes) console.log("   ", n);
+// visita as telas que podem ter "pra chegar" e mostra as chamadas à API e os NOMES dos campos (sem valores)
+const ALVO = /pedido de compra|compra - integrado|sugest[aã]o de compras|transfer[eê]ncias pendentes|notas fiscais|entrega cd|movimenta[cç][aã]o de produto|an[aá]lise de reserva|acompanhamento de encomendas/i;
+const alvos = nomes.map((x) => x.trim()).filter((x) => ALVO.test(x) && / → \//.test(x)).map((x) => x.split(" → ")[1]);
+const campos = (o, d = 0) => { if (!o || typeof o !== "object" || d > 3) return ""; const a = Array.isArray(o) ? o[0] : o; if (!a || typeof a !== "object") return Array.isArray(o) ? `[${o.length}]` : "";
+  return (Array.isArray(o) ? `[${o.length}]` : "") + "{" + Object.keys(a).slice(0, 40).map((k) => k + (a[k] && typeof a[k] === "object" ? campos(a[k], d + 1) : "")).join(",") + "}"; };
+for (const rota of [...new Set(alvos)]) {
+  const vistas = [];
+  const h = async (r) => { const u = r.url(); if (!/\/api\/v1\//.test(u) || /socket|menus|notifica|avisos|deploy|pessoas|mencoes|chat|tema|seguranca|pendencia|refresh/.test(u)) return;
+    let c = ""; try { c = campos(await r.json()); } catch {} vistas.push(`${r.request().method()} ${u.replace(/^.*\/api\/v1/, "").replace(/(data\w*)=[^&]*/gi, "$1=…")} ${r.status()} ${c}`.slice(0, 700)); };
+  page.on("response", h);
+  await page.goto(BASE + rota, { waitUntil: "domcontentloaded" }).catch(() => {}); await page.waitForTimeout(9000);
+  const txt = (await page.evaluate(() => (document.querySelector("main") || document.body).innerText)).replace(/\d[\d.,]*/g, "#").replace(/\n+/g, " | ").slice(0, 700);
+  page.off("response", h);
+  console.log(`✅ TELA ${rota}`); console.log("    texto:", txt); for (const v of vistas) console.log("    api:", v);
+}
 console.log(`✅ MENU (${menu.length} links)`); for (const m of menu) console.log("   ", m);
 // endereços de API nos arquivos JS do portal
 const r = await page.evaluate(async () => {
