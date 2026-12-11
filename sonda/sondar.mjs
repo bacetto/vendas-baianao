@@ -16,12 +16,26 @@ await Promise.race([colab.waitFor({ timeout: 30000 }).then(() => colab.click()),
 await page.waitForURL((u) => !/\/login/.test(u.pathname), { timeout: 45000 }).catch(() => {});
 await page.waitForTimeout(4000);
 console.log("✅ login:", !/\/login/.test(page.url()));
+const chamadas = new Set(), menus = [];
+page.on("response", async (r) => { const u = r.url(); if (!/universobaianao|api/i.test(u) || /_next|\.(js|css|png|svg|woff2?|ico)/.test(u)) return; chamadas.add(r.request().method() + " " + u.replace(/\?.*/, ""));
+  if (/menu|modulo|permiss|rotina|funcional/i.test(u)) { try { menus.push([u, await r.json()]); } catch {} } });
 await page.goto(`${BASE}/portal/colaborador/bi/vendas/vendas-lojas`, { waitUntil: "domcontentloaded" }); await page.waitForTimeout(6000);
 // abre todos os grupos do menu e lista os links
 for (let i = 0; i < 4; i++) await page.evaluate(() => document.querySelectorAll("nav button, aside button, [aria-expanded='false']").forEach((b) => { try { b.click(); } catch {} }));
 await page.waitForTimeout(1500);
 const menu = await page.evaluate(() => { const ls = [...new Set([...document.querySelectorAll("a[href]")].map((a) => `${a.innerText.replace(/\s+/g, " ").trim().slice(0, 50)} → ${a.getAttribute("href")}`).filter((x) => x.includes("/portal/")))];
   const lado = [...document.querySelectorAll("aside, nav")].map((e) => e.innerText.replace(/\n+/g, " | ")).join(" || ").slice(0, 3000); return [...ls, "TEXTO DO MENU: " + lado]; });
+await page.getByText(/^Menu$/).first().click().catch(() => {}); await page.waitForTimeout(4000);
+for (let i = 0; i < 3; i++) await page.evaluate(() => document.querySelectorAll("[aria-expanded='false']").forEach((b) => { try { b.click(); } catch {} }));
+await page.waitForTimeout(1500);
+console.log("✅ TEXTO DO MENU ABERTO:", (await page.evaluate(() => document.body.innerText)).replace(/\n+/g, " | ").slice(0, 6000));
+console.log("✅ CHAMADAS À API:"); for (const c of chamadas) console.log("   ", c);
+// árvore do menu vinda da API: só nomes e rotas
+const nomes = []; const anda = (o, d = 0) => { if (Array.isArray(o)) return o.forEach((x) => anda(x, d)); if (!o || typeof o !== "object") return;
+  const n = o.nome || o.titulo || o.label || o.descricao || o.name || o.title, rt = o.rota || o.url || o.path || o.href || o.link || o.caminho;
+  if (n || rt) nomes.push("  ".repeat(d) + `${n || ""} → ${rt || ""}`); for (const v of Object.values(o)) if (v && typeof v === "object") anda(v, d + (n ? 1 : 0)); };
+for (const [u, j] of menus) { console.log("✅ MENU DA API", u.replace(/\?.*/, "")); anda(j); }
+for (const n of nomes) console.log("   ", n);
 console.log(`✅ MENU (${menu.length} links)`); for (const m of menu) console.log("   ", m);
 // endereços de API nos arquivos JS do portal
 const r = await page.evaluate(async () => {
