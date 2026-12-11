@@ -1,0 +1,53 @@
+// 11/12 (Gabriel): procurar no portal onde ficam os produtos PRA CHEGAR (nota futura, entrada futura, agendamento,
+// pedido de compra, trânsito). SÓ LEITURA: lista as telas do menu e os endereços de API do próprio portal, e testa
+// os candidatos com GET. O registro mostra só nomes de telas, endereços, status e NOMES de campos — nenhum valor.
+import { chromium } from "playwright";
+const BASE = "https://universobaianao.com.br";
+const { PORTAL_CPF, PORTAL_SENHA } = process.env;
+const browser = await chromium.launch({ channel: process.env.CHROME_CANAL || "chrome" });
+const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, locale: "pt-BR", timezoneId: "America/Bahia" });
+const page = await ctx.newPage(); page.setDefaultTimeout(60000);
+await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+const cpf = page.getByPlaceholder(/CPF/i); await cpf.click(); await cpf.pressSequentially(PORTAL_CPF.replace(/\D/g, ""), { delay: 60 });
+const senha = page.locator('input[type="password"]'); await senha.click(); await senha.pressSequentially(PORTAL_SENHA, { delay: 40 });
+await page.waitForTimeout(500); await page.getByRole("button", { name: /^Entrar$/i }).click();
+const colab = page.getByText(/^Portal do Colaborador$/i);
+await Promise.race([colab.waitFor({ timeout: 30000 }).then(() => colab.click()), page.waitForURL((u) => !/\/login/.test(u.pathname), { timeout: 30000 })]).catch(() => {});
+await page.waitForURL((u) => !/\/login/.test(u.pathname), { timeout: 45000 }).catch(() => {});
+await page.waitForTimeout(4000);
+console.log("✅ login:", !/\/login/.test(page.url()));
+await page.goto(`${BASE}/portal/colaborador/bi/vendas/vendas-lojas`, { waitUntil: "domcontentloaded" }); await page.waitForTimeout(6000);
+// abre todos os grupos do menu e lista os links
+for (let i = 0; i < 4; i++) await page.evaluate(() => document.querySelectorAll("nav button, aside button, [aria-expanded='false']").forEach((b) => { try { b.click(); } catch {} }));
+await page.waitForTimeout(1500);
+const menu = await page.evaluate(() => [...new Set([...document.querySelectorAll("a[href]")].map((a) => `${a.innerText.replace(/\s+/g, " ").trim().slice(0, 50)} → ${a.getAttribute("href")}`).filter((x) => x.includes("/portal/")))]);
+console.log(`✅ MENU (${menu.length} links)`); for (const m of menu) console.log("   ", m);
+// endereços de API nos arquivos JS do portal
+const r = await page.evaluate(async () => {
+  const vis = new Set(), api = new Set(), rotas = new Set();
+  async function varre(u) { if (vis.has(u) || vis.size > 900) return; vis.add(u); let t = ""; try { t = await fetch(u).then((r) => r.text()); } catch { return; }
+    for (const m of t.matchAll(/["'`](\/[a-z][a-z0-9\-]+(?:\/[a-z0-9\-]+){0,3})["'`]/g)) api.add(m[1]);
+    for (const m of t.matchAll(/\/portal\/colaborador\/[a-z0-9\-\/]+/g)) rotas.add(m[0]);
+    for (const m of t.matchAll(/static\/chunks\/[^"'`\s\\]+?\.js/g)) await varre(location.origin + "/_next/" + m[0]); }
+  for (const s of [...document.scripts].map((s) => s.src).filter(Boolean)) await varre(s);
+  // manifesto das rotas do app (lista todas as páginas)
+  return { arquivos: vis.size, api: [...api], rotas: [...rotas] };
+});
+const K = /compr|pedido|receb|entrad|cheg|transit|previs|futur|agend|nota|nfe|abastec|transfer|suprim|fornec|estoque|ruptur|reposi/i;
+console.log(`✅ ${r.arquivos} arquivos JS lidos`);
+console.log("✅ ROTAS de telas:"); for (const x of [...new Set(r.rotas)].sort()) console.log("   ", x);
+const cand = r.api.filter((x) => K.test(x) && !/^\/(_next|static|portal)/.test(x)).sort();
+console.log(`✅ API candidatas (${cand.length}):`); for (const x of cand) console.log("   ", x);
+// testa GET nos candidatos pela própria API do portal (com o token da sessão): só status e nomes dos campos
+const res = await page.evaluate(async (cand) => {
+  let req; self.webpackChunk_N_E.push([[Symbol()], {}, (x) => { req = x; }]);
+  let api = null; try { if (req(64665)?.x1?.get) api = req(64665).x1; } catch {}
+  if (!api) for (const m of Object.values(req.c || {})) { const x = m?.exports?.x1; if (x?.get && x?.post) { api = x; break; } }
+  const out = [];
+  const chaves = (o, d = 0) => { if (!o || typeof o !== "object" || d > 2) return ""; const a = Array.isArray(o) ? o[0] : o; if (!a || typeof a !== "object") return Array.isArray(o) ? `[${o.length}]` : ""; return (Array.isArray(o) ? `[${o.length}]` : "") + "{" + Object.keys(a).slice(0, 25).map((k) => k + (a[k] && typeof a[k] === "object" ? chaves(a[k], d + 1) : "")).join(",") + "}"; };
+  for (const c of cand) { if (/atualizar|salvar|criar|excluir|deletar|aprovar|reprovar|decid|enviar|upload|import|cancel/i.test(c)) { out.push(`${c} — pulado (escrita)`); continue; }
+    try { const j = await api.get(c); const d = j?.data ?? j; out.push(`${c} — ok ${chaves(d)}`); } catch (e) { out.push(`${c} — ${e?.response?.status || String(e.message).slice(0, 40)}`); } }
+  return out;
+}, cand);
+console.log("✅ TESTE GET:"); for (const x of res) console.log("   ", x.slice(0, 400));
+await browser.close();

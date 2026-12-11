@@ -1,0 +1,17 @@
+name: Sondar portal (só leitura)
+# 11/12 (Gabriel): procurar onde ficam os produtos pra chegar. Manual, só leitura; o registro mostra só nomes de telas/campos.
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  sondar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund > /dev/null 2>&1
+      - env:
+          PORTAL_CPF: ${{ secrets.PORTAL_CPF }}
+          PORTAL_SENHA: ${{ secrets.PORTAL_SENHA }}
+        run: timeout 900 node sonda/sondar.mjs 2>&1 | grep -vE "^\s*$" | cut -c1-420
