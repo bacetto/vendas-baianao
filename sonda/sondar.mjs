@@ -32,25 +32,17 @@ const r = await page.evaluate(async () => {
     return (Array.isArray(o) ? `[${o.length}]` : "") + "{" + Object.keys(a).slice(0, 60).map((k) => k + (a[k] && typeof a[k] === "object" ? campos(a[k], d + 1) : "")).join(",") + "}"; };
   const cont = (arr, f) => { const o = {}; for (const x of arr || []) { const k = String(f(x) ?? "∅").slice(0, 40); o[k] = (o[k] || 0) + 1; } return o; };
   const out = {};
-  const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), d90 = new Date(Date.now() - 93 * 864e5).toISOString().slice(0, 10);
-  const d30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
-  let pc = await g(`/pedidos-compra-fornecedor?inicio=${d30}&fim=${hoje}`); out.pcErro30 = pc.ERRO;
-  if (pc.ERRO) { pc = await g(`/pedidos-compra-fornecedor?inicio=${new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)}&fim=${hoje}`); out.pcErro7 = pc.ERRO; }
-  out.pcCampos = campos(pc); out.pcStatusDisp = pc.statusDisponiveis;
-  out.pcPedidosPorStatus = cont(pc.pedidos, (x) => x.status); out.pcItens = (pc.detalhes || []).length;
-  out.pcItensPorStatus = cont(pc.detalhes, (x) => x.campos?.STATUS);
-  out.pcItensPorNaturezaInicio = cont(pc.detalhes, (x) => String(x.campos?.NATUREZA || "").slice(0, 3));
-  out.pcItensComProduto6dig = (pc.detalhes || []).filter((x) => /^\d{6}$/.test(String(x.campos?.COD_PRODUTO || "").trim())).length;
-  out.pcItensSemNota = (pc.detalhes || []).filter((x) => !String(x.campos?.NOTA || "").trim()).length;
-  out.pcFilialItens = cont(pc.detalhes, (x) => x.campos?.FILIAL);
-  const sg = await g("/sugestao-compras/resumo");
-  out.sgMeses = sg.meses; out.sgComPedidoPendente = (sg.produtos || []).filter((p) => Number(p.pedidoPendente) > 0).length;
-  for (const u of ["/notas-fiscais/recebidas?desde=" + new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10) + "&ate=" + hoje + "&pagina=1&porPagina=50",
-                   "/notas-fiscais/entrada?desde=" + new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10) + "&ate=" + hoje + "&pagina=1&porPagina=50",
-                   "/notas-fiscais/emitidas?desde=" + new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10) + "&ate=" + hoje + "&especie=SPED&pagina=1&porPagina=50"]) {
-    const x = await g(u); out[u.split("?")[0]] = { campos: campos(x).slice(0, 1500), total: x.total, porSituacao: x.porSituacao, semEntradaNoDestino: x.semEntradaNoDestino, statusEntrada: cont(x.notas, (n) => n.statusEntrada ?? n.situacao) };
-  }
-  out.tp = campos(await g(`/transferencias-pendentes?dataInicio=${d90}&dataFim=${hoje}`)).slice(0, 800);
+  const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), dd = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  const gE = async (u) => { try { const j = await api.get(u, { timeout: 300000 }); return j?.data ?? j; } catch (e) { return { ERRO: (e?.response?.status || "") + " " + String(e?.response?.data?.error?.message || e.message).slice(0, 120) }; } };
+  for (const n of [60, 120]) { const t0 = Date.now(); const pc = await gE(`/pedidos-compra-fornecedor?inicio=${dd(n)}&fim=${hoje}`);
+    const cd = (pc.detalhes || []).filter((x) => x.campos?.FILIAL === "0010097" && String(x.campos?.NATUREZA).startsWith("201"));
+    out["pc" + n] = { erro: pc.ERRO, seg: Math.round((Date.now() - t0) / 1000), itensCD201: cd.length, porStatus: cont(cd, (x) => x.campos?.STATUS),
+      aprovadosPorMesPedido: cont(cd.filter((x) => x.campos?.STATUS === "Aprovado"), (x) => String(x.campos?.DATA_EMISSAO_PEDIDO).slice(0, 7)),
+      exemploFormatoData: cd[0] ? String(cd[0].campos?.DATA_EMISSAO_PEDIDO).replace(/\d/g, "9") : null,
+      codProdutoFormato: cd[0] ? String(cd[0].campos?.COD_PRODUTO).replace(/\d/g, "9") : null,
+      produtosDistintosAbertos: new Set(cd.filter((x) => /Aprovado|Aprova/.test(x.campos?.STATUS)).map((x) => String(x.campos?.COD_PRODUTO).trim())).size,
+      linhasPorPedidoProduto: (() => { const m = {}; for (const x of cd) { const k = x.campos?.NUMERO_PEDIDO + "|" + x.campos?.COD_PRODUTO; m[k] = (m[k] || 0) + 1; } return Math.max(0, ...Object.values(m)); })() }; }
+  for (const u of [`/notas-fiscais/recebidas?desde=${dd(30)}&ate=${hoje}&pagina=1&porPagina=50`]) { const x = await gE(u); out.recebidas = { erro: x.ERRO, campos: campos(x).slice(0, 2500), total: x.total, porSituacao: x.porSituacao, statusEntrada: cont(x.notas, (n) => n.statusEntrada), statusImp: cont(x.notas, (n) => n.statusImportador) }; }
   return out;
 });
 for (const [k, v] of Object.entries(r)) console.log("✅", k, String(JSON.stringify(v)).slice(0, 1600));
