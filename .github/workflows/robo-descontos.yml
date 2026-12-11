@@ -27,6 +27,10 @@ on:
         description: "Código fixo pra conectar o WhatsApp (8 letras/números)"
         required: false
         default: ""
+      numero:
+        description: "Número do WhatsApp que vai conectar (vazio = o de sempre)"
+        required: false
+        default: ""
       reparar:
         description: "Reparar criptografia do WhatsApp (apaga sessões com contatos/grupo, mantém o aparelho conectado)"
         required: false
@@ -120,6 +124,7 @@ jobs:
           SESSAO_DIR: sessao-aprov
           CONECTAR_MS: "600000"
           CODIGO_PAREAR: ${{ github.event.inputs.codigo }}
+          WHATS_NUMERO: ${{ github.event.inputs.numero || '5571981053362' }}
         run: node src/aprovacao/conectar-robo.js 2>&1 | grep --line-buffered -E '^(✅|❌|▶|⚠️|Error)'
 
       - name: Robô
