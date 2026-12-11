@@ -7,6 +7,7 @@ const { PORTAL_CPF, PORTAL_SENHA } = process.env;
 const browser = await chromium.launch({ channel: process.env.CHROME_CANAL || "chrome" });
 const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, locale: "pt-BR", timezoneId: "America/Bahia" });
 const page = await ctx.newPage(); page.setDefaultTimeout(60000);
+for (let t = 0; t < 3 && /\/login|^about/.test(page.url() || "about"); t++) {
 await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
 const cpf = page.getByPlaceholder(/CPF/i); await cpf.click(); await cpf.pressSequentially(PORTAL_CPF.replace(/\D/g, ""), { delay: 60 });
 const senha = page.locator('input[type="password"]'); await senha.click(); await senha.pressSequentially(PORTAL_SENHA, { delay: 40 });
@@ -15,6 +16,7 @@ const colab = page.getByText(/^Portal do Colaborador$/i);
 await Promise.race([colab.waitFor({ timeout: 30000 }).then(() => colab.click()), page.waitForURL((u) => !/\/login/.test(u.pathname), { timeout: 30000 })]).catch(() => {});
 await page.waitForURL((u) => !/\/login/.test(u.pathname), { timeout: 45000 }).catch(() => {});
 await page.waitForTimeout(4000);
+}
 console.log("✅ login:", !/\/login/.test(page.url()));
 const chamadas = new Set(), menus = [];
 page.on("response", async (r) => { const u = r.url(); if (!/universobaianao|api/i.test(u) || /_next|\.(js|css|png|svg|woff2?|ico)/.test(u)) return; chamadas.add(r.request().method() + " " + u.replace(/\?.*/, ""));
