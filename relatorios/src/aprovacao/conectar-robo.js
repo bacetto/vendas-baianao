@@ -43,7 +43,7 @@ async function tentar() {
           try { const c = CODIGO ? await sock.requestPairingCode(NUMERO, CODIGO) : await sock.requestPairingCode(NUMERO); const cc = String(c || CODIGO); console.log(`▶ Código ${CODIGO ? cc.slice(0, 4) + "-" + cc.slice(4) : "novo"} ativo`); publica(`${cc.slice(0, 4)}-${cc.slice(4)} ${new Date().toISOString()}`); }
           catch (e) { console.log("⚠️ pedido de código falhou:", String(e.message).slice(0, 80)); }
         }
-        if (u.connection === "open") { pareado = true; console.log("✅ WhatsApp do robô conectado"); publica(`CONECTADO ${new Date().toISOString()}`); setTimeout(() => { sock.end?.(); resolve(true); }, 15000); }
+        if (u.connection === "open") { pareado = true; console.log(`✅ WhatsApp ${PASTA === "sessao" ? "dos relatórios" : "do robô"} conectado`); publica(`CONECTADO ${new Date().toISOString()}`); setTimeout(() => { sock.end?.(); resolve(true); }, 15000); }
         if (u.connection === "close" && !pareado) {
           const code = u.lastDisconnect?.error?.output?.statusCode;
           if (code === DisconnectReason.restartRequired || state.creds.registered) abrir(); // código aceito: reconecta pra concluir

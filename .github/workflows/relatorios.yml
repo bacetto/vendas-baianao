@@ -34,13 +34,17 @@ on:
         description: "Texto do aviso (só pra acao=alerta)"
         required: false
         default: ""
+      numero:
+        description: "Número do WhatsApp que vai conectar (só pra conectar-whatsapp; vazio = o de sempre)"
+        required: false
+        default: ""
       tentativa:
         description: "(uso interno)"
         required: false
         default: "0"
 
 permissions:
-  contents: read
+  contents: write   # 11/12: só o "conectar-whatsapp" escreve (publica o código no ramo wa-codigo)
   actions: write
   issues: write
 
@@ -112,7 +116,15 @@ jobs:
 
       - name: Conectar WhatsApp (mostra o código)
         if: env.ACAO == 'conectar-whatsapp'
-        run: rm -rf sessao && $Q node src/conectar.js
+        # 11/12: mesmo esquema do robô — código gerado pelo WhatsApp, renovado sozinho e mostrado em /codigo (ramo wa-codigo)
+        env:
+          SESSAO_DIR: sessao
+          CONECTAR_MS: "600000"
+          WHATS_NUMERO: ${{ github.event.inputs.numero || '5571981053362' }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: rm -rf sessao && node src/aprovacao/conectar-robo.js 2>&1 | grep --line-buffered -E '^(✅|❌|▶|⚠️|Error)'
+
 
       - name: Aviso do vigia
         if: env.ACAO == 'alerta' && github.event.inputs.texto != ''
@@ -195,6 +207,8 @@ jobs:
         if: always() && (steps.ok.outputs.seguir == 'true' || env.ACAO == 'conectar-whatsapp')
         run: |
           # 02/12: só guarda sessão que está conectada de verdade (nunca troca uma boa por uma vazia)
+          # 11/12: nunca guarda sessão que o WhatsApp derrubou (passaria na frente da boa)
+          if grep -q "O WhatsApp desconectou este aparelho" "$LOG" 2>/dev/null; then echo "sessão derrubada — não guardo"; exit 0; fi
           if [ -d sessao ] && grep -q '"me"' sessao/creds.json 2>/dev/null; then
             tar czf - sessao | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:SENHA -out sessao.tar.enc && echo "ok=1" >> "$GITHUB_OUTPUT"
           fi
