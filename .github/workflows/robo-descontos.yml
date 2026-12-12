@@ -97,7 +97,9 @@ jobs:
           path: relatorios/sessao-aprov.tar.enc
           key: robo-wa2-${{ github.run_id }}
           # 02/12: robo-wa2- = sessões novas; reserva = última sessão boa antes da troca de chave
+          # 11/12: sessão nova conectada às 20:55 (número de Michel) fixada primeiro; a busca por prefixo estava trazendo a reserva velha
           restore-keys: |
+            robo-wa2-48901708617
             robo-wa2-
             robo-wa-46856692257
       - name: Abrir sessão
@@ -173,6 +175,8 @@ jobs:
         if: always() && steps.vez.outputs.seguir == '1'
         run: |
           # 02/12: só guarda sessão que está conectada de verdade (nunca troca uma boa por uma vazia)
+          # 11/12: e nunca guarda uma sessão que o WhatsApp derrubou (desconectado do celular) — ela passaria na frente da boa
+          if grep -qE "foi desconectado do celular|Tempo esgotado conectando" /tmp/robo.log 2>/dev/null; then echo "sessão derrubada — não guardo"; exit 0; fi
           if [ -d sessao-aprov ] && grep -q '"me"' sessao-aprov/creds.json 2>/dev/null; then
             tar czf - sessao-aprov | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:SENHA -out sessao-aprov.tar.enc && echo "ok=1" >> "$GITHUB_OUTPUT"
           fi
