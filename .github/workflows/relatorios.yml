@@ -19,12 +19,16 @@ on:
     - cron: "17 13-23/2 * * *"  # 10:17 ... 20:17 parcial (reserva)
     - cron: "21 1 * * *"        # 22:21 final
     - cron: "38 1 * * *"        # 22:38 final (reserva)
+    - cron: "2 12-22/2 * * *"   # 09:02 ... 19:02 gestores (12/12)
+    - cron: "17 12-22/2 * * *"  # 09:17 ... 19:17 gestores (reserva)
+    - cron: "9 23 * * *"        # 20:12 gestores
+    - cron: "24 23 * * *"       # 20:24 gestores (reserva)
   workflow_dispatch:
     inputs:
       acao:
         description: "O que fazer (auto = o que for do horário)"
         type: choice
-        options: [auto, enviar, meta, final, mes-enviar, ler-dados, mes-ler, conectar-whatsapp, alerta]
+        options: [auto, enviar, meta, final, mes-enviar, gestores, ler-dados, mes-ler, conectar-whatsapp, alerta]
         default: auto
       destino:
         description: "Grupo ou número (vazio = padrão)"
@@ -142,7 +146,7 @@ jobs:
 
       - name: Tirar os prints do portal (até 3 tentativas)
         id: prints
-        if: steps.ok.outputs.seguir == 'true' && env.ACAO != 'conectar-whatsapp' && env.ACAO != 'alerta' && steps.slot.outputs.desistiu != 'true'
+        if: steps.ok.outputs.seguir == 'true' && env.ACAO != 'conectar-whatsapp' && env.ACAO != 'alerta' && steps.slot.outputs.desistiu != 'true' && steps.slot.outputs.modo != 'gestores'
         env:
           PORTAL_CPF: ${{ secrets.PORTAL_CPF }}
           PORTAL_SENHA: ${{ secrets.PORTAL_SENHA }}
@@ -156,6 +160,14 @@ jobs:
             echo "⚠️ Captura falhou (tentativa $t)"; sleep 30
           done
           exit 1
+
+      - name: Montar as imagens dos gestores (da coleta do painel, sem abrir o portal)
+        if: steps.ok.outputs.seguir == 'true' && steps.slot.outputs.modo == 'gestores'
+        run: |
+          rm -rf saida && mkdir -p saida
+          git fetch -q --depth 1 origin dados-raw && git show FETCH_HEAD:raw.enc > /tmp/raw.enc
+          $Q node src/ler-raw.js /tmp/raw.enc /tmp/raw.json
+          timeout 300 $Q node src/gestores.js /tmp/raw.json saida
 
       - name: Ranking (só leitura, vai pro registro criptografado)
         if: env.ACAO == 'ler-dados' || env.ACAO == 'mes-ler'

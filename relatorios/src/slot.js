@@ -9,12 +9,16 @@
 import fs from "node:fs";
 
 const GRUPO = "LÍDERES REGIONAL";
+const GESTORES = "Gestores de loja Baianão";   // 12/12: vendas de hoje por regional (Michel)
 const EDNILSON = (process.env.EDNILSON_NUM || "");
 const SLOTS = [
   { modo: "mes", h: 6, m: 50, janela: 190, destino: EDNILSON },
   { modo: "meta", h: 8, m: 0, janela: 90, destino: GRUPO },
   ...[10, 12, 14, 16, 18, 20].map((h) => ({ modo: "parcial", h, m: 0, janela: 50, destino: GRUPO })),
   { modo: "final", h: 22, m: 20, janela: 99, destino: GRUPO },
+  // 12/12: gestores às 9, 11, 13, 15, 17, 19 e 20h (o das 20h sai 20:12, depois da parcial das 20h pro mesmo gatilho não brigar)
+  ...[9, 11, 13, 15, 17, 19].map((h) => ({ modo: "gestores", h, m: 0, janela: 50, destino: GESTORES })),
+  { modo: "gestores", h: 20, m: 12, janela: 45, destino: GESTORES },
 ];
 const ANTES = 8; // chegou até 8 min antes: espera o horário cravado
 const MARCAS = "sessao/enviados.txt";
@@ -30,7 +34,7 @@ const enviados = () => { try { return fs.readFileSync(MARCAS, "utf8").split("\n"
 
 const acao = process.env.ACAO || "auto";            // auto | enviar | meta | final | mes-enviar
 const destinoManual = (process.env.DESTINO_MANUAL || "").trim();
-const forcado = { enviar: "parcial", meta: "meta", final: "final", "mes-enviar": "mes" }[acao];
+const forcado = { enviar: "parcial", meta: "meta", final: "final", "mes-enviar": "mes", gestores: "gestores" }[acao];
 
 let agora = bahia();
 let slot;
@@ -38,7 +42,7 @@ if (forcado) {
   // manual: manda na hora. Só conta como "o envio do dia" se for pro destino padrão no horário do slot.
   const cands = SLOTS.filter((s) => s.modo === forcado);
   slot = cands.reduce((a, s) => (Math.abs(minDia(agora) - (s.h * 60 + s.m)) < Math.abs(minDia(agora) - (a.h * 60 + a.m)) ? s : a));
-  if (forcado === "parcial") slot = { ...slot, h: agora.getUTCHours(), m: 0 };
+  if (forcado === "parcial" || forcado === "gestores") slot = { ...slot, h: agora.getUTCHours(), m: 0 };
 } else {
   // janelas podem se sobrepor (ex.: 7h atrasado e 8h): manda o mais recente que ainda não foi;
   // o mais antigo pendente fica pro próximo gatilho, enquanto estiver na janela

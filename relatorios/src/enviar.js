@@ -49,7 +49,17 @@ const mandar = async (msg, oque) => {
   }
 };
 
-if (MODO === "meta") {
+if (MODO === "gestores") {
+  // 12/12: uma imagem por regional (montadas por src/gestores.js a partir da coleta do painel)
+  const LIDER = { R1: "UARA", R2: "DIEGO", R3: "ALEXANDRE", R4: "ROGÉRIO" };
+  const info = (() => { try { return JSON.parse(fs.readFileSync("saida/gestores.json", "utf8")); } catch { return null; } })();
+  const regs = ["R1", "R2", "R3", "R4"].filter((r) => fs.existsSync(`saida/gestores-${r}.png`));
+  if (!regs.length) throw new Error("Faltaram as imagens dos gestores");
+  for (const r of regs) {
+    await mandar({ image: fs.readFileSync(`saida/gestores-${r}.png`), caption: `📊 *${r} · ${LIDER[r]}* — vendas de hoje, ${info?.data || data} às ${info?.hhmm || hora}` }, `gestores ${r}`);
+    await espera();
+  }
+} else if (MODO === "meta") {
   if (!fs.existsSync("saida/regional.png")) throw new Error("Faltou saida/regional.png");
   await mandar({ image: fs.readFileSync("saida/regional.png"), caption: `🎯 *META DO DIA* — ${data}` }, "meta do dia");
 } else {

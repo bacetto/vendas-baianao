@@ -84,7 +84,7 @@ function html(x) {
 }
 
 fs.mkdirSync(SAI, { recursive: true });
-const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: process.env.CHROME_CANAL || undefined });
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: process.env.CHROME_CANAL || "chrome" });
 const page = await browser.newPage({ viewport: { width: 1360, height: 800 }, deviceScaleFactor: 2 });
 for (const x of regs) {
   await page.setContent(html(x), { waitUntil: "load" });
