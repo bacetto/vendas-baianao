@@ -80,11 +80,19 @@ jobs:
           EOF
           echo "Q=bash $RUNNER_TEMP/q.sh" >> "$GITHUB_ENV"
 
+      - name: Qual sessão usar
+        id: qual
+        env: { GH_TOKEN: "${{ github.token }}", REPO: "${{ github.repository }}" }
+        run: |
+          # 12/12: a última sessão BOA fica anotada em sessao-rel.txt (ramo wa-codigo) e é restaurada pelo nome exato.
+          # Restaurar uma sessão velha (o que a fixação de ontem fazia) faz o WhatsApp derrubar o aparelho.
+          k=$(gh api "repos/$REPO/contents/sessao-rel.txt?ref=wa-codigo" -q .content 2>/dev/null | base64 -d 2>/dev/null | tr -d '\n ')
+          echo "k=$k" >> "$GITHUB_OUTPUT"; echo "sessão anotada: ${k:-nenhuma}"
       - name: Restaurar sessão do WhatsApp
         uses: actions/cache/restore@v4
         with:
           path: relatorios/sessao.tar.enc
-          key: wa-${{ github.run_id }}
+          key: ${{ steps.qual.outputs.k || format('wa-{0}', github.run_id) }}
           restore-keys: wa-
       - name: Abrir sessão
         run: |
@@ -218,6 +226,13 @@ jobs:
         with:
           path: relatorios/sessao.tar.enc
           key: wa-${{ github.run_id }}
+      - name: Anotar sessão boa
+        if: always() && steps.fechar.outputs.ok == '1'
+        env: { GH_TOKEN: "${{ github.token }}", REPO: "${{ github.repository }}" }
+        run: |
+          K="wa-${{ github.run_id }}"; P="repos/$REPO/contents/sessao-rel.txt"
+          sha=$(gh api "$P?ref=wa-codigo" -q .sha 2>/dev/null || true)
+          gh api -X PUT "$P" -f message="sessao" -f branch=wa-codigo -f content=$(printf %s "$K" | base64 -w0) ${sha:+-f sha=$sha} >/dev/null && echo "anotada $K"
 
       - name: Registro e prints (criptografados)
         if: always()

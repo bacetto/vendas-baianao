@@ -90,18 +90,22 @@ jobs:
       - if: steps.vez.outputs.seguir == '1'
         run: npm ci --no-audit --no-fund > /dev/null 2>&1
 
+      - name: Qual sessão usar
+        id: qual
+        if: steps.vez.outputs.seguir == '1'
+        run: |
+          # 12/12: a última sessão BOA fica anotada em sessao-robo.txt (ramo wa-codigo) e é restaurada pelo nome exato.
+          # Restaurar uma sessão velha (o que a fixação de ontem fazia) faz o WhatsApp derrubar o aparelho.
+          k=$(gh api "repos/$REPO/contents/sessao-robo.txt?ref=wa-codigo" -q .content 2>/dev/null | base64 -d 2>/dev/null | tr -d '\n ')
+          echo "k=$k" >> "$GITHUB_OUTPUT"; echo "sessão anotada: ${k:-nenhuma}"
       - name: Restaurar WhatsApp do robô
         if: steps.vez.outputs.seguir == '1'
         uses: actions/cache/restore@v4
         with:
           path: relatorios/sessao-aprov.tar.enc
-          key: robo-wa2-${{ github.run_id }}
-          # 02/12: robo-wa2- = sessões novas; reserva = última sessão boa antes da troca de chave
-          # 11/12: sessão nova conectada às 20:55 (número de Michel) fixada primeiro; a busca por prefixo estava trazendo a reserva velha
+          key: ${{ steps.qual.outputs.k || format('robo-wa2-{0}', github.run_id) }}
           restore-keys: |
-            robo-wa2-48901708617
             robo-wa2-
-            robo-wa-46856692257
       - name: Abrir sessão
         if: steps.vez.outputs.seguir == '1'
         run: |
@@ -185,3 +189,9 @@ jobs:
         with:
           path: relatorios/sessao-aprov.tar.enc
           key: robo-wa2-${{ github.run_id }}
+      - name: Anotar sessão boa
+        if: always() && steps.fechar.outputs.ok == '1'
+        run: |
+          K="robo-wa2-${{ github.run_id }}"; P="repos/$REPO/contents/sessao-robo.txt"
+          sha=$(gh api "$P?ref=wa-codigo" -q .sha 2>/dev/null || true)
+          gh api -X PUT "$P" -f message="sessao" -f branch=wa-codigo -f content=$(printf %s "$K" | base64 -w0) ${sha:+-f sha=$sha} >/dev/null && echo "anotada $K"
