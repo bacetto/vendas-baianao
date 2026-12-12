@@ -264,7 +264,7 @@ function gestores() {
   const b = bahia(), h = b.getUTCHours(), min = b.getUTCMinutes();
   let slot = GEST_HORAS.find(([hh, mm]) => hh === h && min >= mm && min < mm + 45);
   // 1ª vez: um teste só pro Gabriel (no WhatsApp dele mesmo), pra conferir antes do primeiro envio de verdade
-  const teste = !est.gestoresTeste && h >= 8 && h < 23 && !slot;
+  const teste = !est.gestoresTeste && !est.gestores && h >= 8 && h < 23 && !slot;
   if (teste) slot = [h, min];
   if (SIMULAR || !slot || ge.carregando || Date.now() - ge.tentou < 2 * 60e3) return;
   const chave = teste ? "teste" : `${hoje()}-${slot[0]}:${slot[1]}`;
