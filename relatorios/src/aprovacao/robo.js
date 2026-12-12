@@ -11,6 +11,8 @@ import { zap } from "./zap.js";
 import { comando, decidir, regionalDe, textoAviso, textoRegras, lerPedidos, bate, soEdnilson, REGIONAIS } from "./regras.js";
 import { textoBoletim, BOLETIM_HORAS, textoJanela, textoDia, JANELA_HORAS, FOTO_HORAS, textoLeads, LEADS_HORAS } from "./boletim.js";
 import { detalheLojas, leadsLojas } from "./painel-snap.js";
+import { execFile } from "node:child_process";
+import fsG from "node:fs";
 
 const CICLO = 15000;
 const SIMULAR = process.env.SIMULAR === "1"; // teste: lê e avisa o que faria, sem mexer no portal nem no grupo
@@ -252,6 +254,39 @@ function boletim() {
     .finally(() => { bol.carregando = false; });
 }
 
+// 12/12: "Vendas de hoje por regional" pro grupo Gestores de loja Baianão — sai pelo WhatsApp do robô (já conectado),
+// às 9, 11, 13, 15, 17, 19h e 20:12. Imagens montadas por src/gestores.js com a coleta do painel (ramo dados-raw).
+// Tenta de novo a cada 2 min até :45 da hora; "est.gestores" evita mandar 2x (inclusive na troca de turno).
+const GESTORES = "Gestores de loja Baianão", GEST_HORAS = [[9, 0], [11, 0], [13, 0], [15, 0], [17, 0], [19, 0], [20, 12]];
+const ge = { carregando: false, tentou: 0, avisou: null, id: null };
+const roda = (cmd, args, opt = {}) => new Promise((ok, erro) => execFile(cmd, args, { timeout: 240e3, ...opt }, (e, so, se) => (e ? erro(new Error(String(se || e.message).slice(-200))) : ok(so))));
+function gestores() {
+  const b = bahia(), h = b.getUTCHours(), min = b.getUTCMinutes();
+  const slot = GEST_HORAS.find(([hh, mm]) => hh === h && min >= mm && min < mm + 45);
+  if (SIMULAR || !slot || ge.carregando || Date.now() - ge.tentou < 2 * 60e3) return;
+  const chave = `${hoje()}-${slot[0]}:${slot[1]}`;
+  if (est.gestores === chave) return;
+  ge.carregando = true; ge.tentou = Date.now();
+  (async () => {
+    ge.id ||= await wa.grupo(GESTORES);
+    if (!ge.id) throw new Error(`o número do robô não está no grupo "${GESTORES}"`);
+    await roda("git", ["fetch", "-q", "--depth", "1", "origin", "dados-raw"], { cwd: ".." });
+    fsG.writeFileSync("/tmp/raw.enc", await roda("git", ["show", "FETCH_HEAD:raw.enc"], { cwd: "..", maxBuffer: 200e6 }));
+    await roda("node", ["src/ler-raw.js", "/tmp/raw.enc", "/tmp/raw.json"], { env: { ...process.env, SENHA: process.env.DADOS_CHAVE || process.env.SENHA } });
+    fsG.rmSync("/tmp/gestores", { recursive: true, force: true });
+    await roda("node", ["src/gestores.js", "/tmp/raw.json", "/tmp/gestores"]);
+    const info = JSON.parse(fsG.readFileSync("/tmp/gestores/gestores.json", "utf8"));
+    const LID = { R1: "UARA", R2: "DIEGO", R3: "ALEXANDRE", R4: "ROGÉRIO" };
+    for (const r of ["R1", "R2", "R3", "R4"]) if (fsG.existsSync(`/tmp/gestores/gestores-${r}.png`))
+      wa.enviar(ge.id, { image: fsG.readFileSync(`/tmp/gestores/gestores-${r}.png`), caption: `📊 *${r} · ${LID[r]}* — vendas de hoje, ${info.data} às ${info.hhmm}` });
+    est.gestores = chave; sujo = true;
+    console.log(`✅ Gestores (${chave}) enviado`);
+  })().catch((e) => {
+    console.log("⚠️ gestores falhou:", String(e.message).slice(0, 160));
+    if (min >= slot[1] + 40 && ge.avisou !== chave) { ge.avisou = chave; wa.enviar("eu", `⚠️ *Vendas de hoje por regional (${slot[0]}h)* não saiu pros gestores: ${String(e.message).slice(0, 120)}`); }
+  }).finally(() => { ge.carregando = false; });
+}
+
 async function ciclo() {
   // grupo de avisos criado depois: procura de novo a cada 10 min
   if (!avisosId && Date.now() - avisosEm > 10 * 60e3 && (await acharAvisos())) avisar(`✅ Grupo de avisos conectado.\n\n${textoRegras(est)}\n\nMande *ajuda* pra ver os comandos.`);
@@ -267,6 +302,7 @@ async function ciclo() {
   boletim();
   janela();
   leadsJanela();
+  gestores();
   // 24/11 ~17:40: Gabriel pediu pra mandar ao Ed agora a venda do DIA até o momento (uma vez só)
   if (!SIMULAR && !est.ajustes.includes("agora-2026-11-24-dia") && hoje() === "2026-11-24" && est.fotos?.[17] && Object.keys(nomeLoja).length && !jan.agora) {
     jan.agora = true;

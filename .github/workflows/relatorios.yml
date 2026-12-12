@@ -19,10 +19,6 @@ on:
     - cron: "17 13-23/2 * * *"  # 10:17 ... 20:17 parcial (reserva)
     - cron: "21 1 * * *"        # 22:21 final
     - cron: "38 1 * * *"        # 22:38 final (reserva)
-    - cron: "2 12-22/2 * * *"   # 09:02 ... 19:02 gestores (12/12)
-    - cron: "17 12-22/2 * * *"  # 09:17 ... 19:17 gestores (reserva)
-    - cron: "9 23 * * *"        # 20:12 gestores
-    - cron: "24 23 * * *"       # 20:24 gestores (reserva)
   workflow_dispatch:
     inputs:
       acao:

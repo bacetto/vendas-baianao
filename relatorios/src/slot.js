@@ -16,9 +16,7 @@ const SLOTS = [
   { modo: "meta", h: 8, m: 0, janela: 90, destino: GRUPO },
   ...[10, 12, 14, 16, 18, 20].map((h) => ({ modo: "parcial", h, m: 0, janela: 50, destino: GRUPO })),
   { modo: "final", h: 22, m: 20, janela: 99, destino: GRUPO },
-  // 12/12: gestores às 9, 11, 13, 15, 17, 19 e 20h (o das 20h sai 20:12, depois da parcial das 20h pro mesmo gatilho não brigar)
-  ...[9, 11, 13, 15, 17, 19].map((h) => ({ modo: "gestores", h, m: 0, janela: 50, destino: GESTORES })),
-  { modo: "gestores", h: 20, m: 12, janela: 45, destino: GESTORES },
+  // 12/12: os envios automáticos dos gestores saem pelo ROBÔ (src/aprovacao/robo.js, já conectado); aqui só o manual (acao=gestores)
 ];
 const ANTES = 8; // chegou até 8 min antes: espera o horário cravado
 const MARCAS = "sessao/enviados.txt";
@@ -40,7 +38,7 @@ let agora = bahia();
 let slot;
 if (forcado) {
   // manual: manda na hora. Só conta como "o envio do dia" se for pro destino padrão no horário do slot.
-  const cands = SLOTS.filter((s) => s.modo === forcado);
+  const cands = forcado === "gestores" ? [{ modo: "gestores", h: 0, m: 0, janela: 60, destino: GESTORES }] : SLOTS.filter((s) => s.modo === forcado);
   slot = cands.reduce((a, s) => (Math.abs(minDia(agora) - (s.h * 60 + s.m)) < Math.abs(minDia(agora) - (a.h * 60 + a.m)) ? s : a));
   if (forcado === "parcial" || forcado === "gestores") slot = { ...slot, h: agora.getUTCHours(), m: 0 };
 } else {

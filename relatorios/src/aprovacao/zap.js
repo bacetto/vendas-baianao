@@ -68,8 +68,9 @@ export async function zap({ pasta = "sessao-aprov", onTexto } = {}) {
       const { para, texto, citar, ok } = fila[0];
       try {
         const jid = para === "eu" ? jidNormalizedUser(sock.user.id) : para.includes("@") ? para : `${para.replace(/\D/g, "").replace(/^(?!55)/, "55")}@s.whatsapp.net`;
-        const r = await sock.sendMessage(jid, { text: texto }, citar ? { quoted: citar } : undefined);
-        if (r?.key?.id) { meus.add(r.key.id); if (para !== "eu") enviados.set(r.key.id, { t: Date.now(), para, texto, entregue: false }); }
+        // 12/12: texto OU mensagem pronta (ex.: { image, caption }) — imagens não entram no reenvio automático
+        const r = await sock.sendMessage(jid, typeof texto === "string" ? { text: texto } : texto, citar ? { quoted: citar } : undefined);
+        if (r?.key?.id) { meus.add(r.key.id); if (para !== "eu" && typeof texto === "string") enviados.set(r.key.id, { t: Date.now(), para, texto, entregue: false }); }
         for (const [id, e] of enviados) if (Date.now() - e.t > 3 * 3600e3) enviados.delete(id);
         fila.shift();
         try { ok?.(); } catch {}
