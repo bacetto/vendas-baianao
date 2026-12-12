@@ -262,14 +262,17 @@ const ge = { carregando: false, tentou: 0, avisou: null, id: null };
 const roda = (cmd, args, opt = {}) => new Promise((ok, erro) => execFile(cmd, args, { timeout: 240e3, ...opt }, (e, so, se) => (e ? erro(new Error(String(se || e.message).slice(-200))) : ok(so))));
 function gestores() {
   const b = bahia(), h = b.getUTCHours(), min = b.getUTCMinutes();
-  const slot = GEST_HORAS.find(([hh, mm]) => hh === h && min >= mm && min < mm + 45);
+  let slot = GEST_HORAS.find(([hh, mm]) => hh === h && min >= mm && min < mm + 45);
+  // 1ª vez: um teste só pro Gabriel (no WhatsApp dele mesmo), pra conferir antes do primeiro envio de verdade
+  const teste = !est.gestoresTeste && h >= 8 && h < 23 && !slot;
+  if (teste) slot = [h, min];
   if (SIMULAR || !slot || ge.carregando || Date.now() - ge.tentou < 2 * 60e3) return;
-  const chave = `${hoje()}-${slot[0]}:${slot[1]}`;
-  if (est.gestores === chave) return;
+  const chave = teste ? "teste" : `${hoje()}-${slot[0]}:${slot[1]}`;
+  if (!teste && est.gestores === chave) return;
   ge.carregando = true; ge.tentou = Date.now();
   (async () => {
     ge.id ||= await wa.grupo(GESTORES);
-    if (!ge.id) throw new Error(`o número do robô não está no grupo "${GESTORES}"`);
+    if (!ge.id && !teste) throw new Error(`o número do robô não está no grupo "${GESTORES}"`);
     await roda("git", ["fetch", "-q", "--depth", "1", "origin", "dados-raw"], { cwd: ".." });
     fsG.writeFileSync("/tmp/raw.enc", await roda("git", ["show", "FETCH_HEAD:raw.enc"], { cwd: "..", maxBuffer: 200e6 }));
     await roda("node", ["src/ler-raw.js", "/tmp/raw.enc", "/tmp/raw.json"], { env: { ...process.env, SENHA: process.env.DADOS_CHAVE || process.env.SENHA } });
@@ -278,8 +281,10 @@ function gestores() {
     const info = JSON.parse(fsG.readFileSync("/tmp/gestores/gestores.json", "utf8"));
     const LID = { R1: "UARA", R2: "DIEGO", R3: "ALEXANDRE", R4: "ROGÉRIO" };
     for (const r of ["R1", "R2", "R3", "R4"]) if (fsG.existsSync(`/tmp/gestores/gestores-${r}.png`))
-      wa.enviar(ge.id, { image: fsG.readFileSync(`/tmp/gestores/gestores-${r}.png`), caption: `📊 *${r} · ${LID[r]}* — vendas de hoje, ${info.data} às ${info.hhmm}` });
-    est.gestores = chave; sujo = true;
+      wa.enviar(teste ? "eu" : ge.id, { image: fsG.readFileSync(`/tmp/gestores/gestores-${r}.png`), caption: `${teste ? "🧪 *TESTE (só você recebeu)* · " : ""}📊 *${r} · ${LID[r]}* — vendas de hoje, ${info.data} às ${info.hhmm}` });
+    if (teste) { est.gestoresTeste = Date.now(); wa.enviar("eu", ge.id ? `🧪 Teste dos gestores ok. O grupo "${GESTORES}" foi achado: o 1º envio de verdade sai no próximo horário.` : `⚠️ Teste dos gestores ok, mas o número do robô NÃO está no grupo "${GESTORES}".`); }
+    else est.gestores = chave;
+    sujo = true;
     console.log(`✅ Gestores (${chave}) enviado`);
   })().catch((e) => {
     console.log("⚠️ gestores falhou:", String(e.message).slice(0, 160));
