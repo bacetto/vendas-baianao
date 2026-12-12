@@ -28,6 +28,7 @@ function agregarPainel(raw) {
     lucro: r2(o.margem?.lucro), margem: o.margem?.percentual || 0,
     sorteQtd: o.sorte?.qtde || 0, sorteValor: r2(o.sorte?.valor),
     garantia: r2(o.garantia?.valor), pacote: r2(o.pacoteServicos?.valor),
+    metaGarantia: r2(o.garantia?.meta), metaSorte: o.sorte?.metaQtde || 0,   // 12/12: relatório dos gestores
   });
   const resumo = (res) => {
     if (!res?.geral) return null;
@@ -246,7 +247,7 @@ const _LIDER = { R1: "UARA", R2: "DIEGO", R3: "ALEXANDRE", R4: "ROGERIO" };
 function resumoSlim(res) {
   if (!res?.geral) return null;
   const ind = (o) => ({ venda: _r2(o.mercantil?.venda), meta: _r2(o.mercantil?.meta), pct: o.mercantil?.percentualAtingimento || 0, lucro: _r2(o.margem?.lucro), margem: o.margem?.percentual || 0,
-    sorteQtd: o.sorte?.qtde || 0, sorteValor: _r2(o.sorte?.valor), garantia: _r2(o.garantia?.valor), pacote: _r2(o.pacoteServicos?.valor) });
+    sorteQtd: o.sorte?.qtde || 0, sorteValor: _r2(o.sorte?.valor), garantia: _r2(o.garantia?.valor), pacote: _r2(o.pacoteServicos?.valor), metaGarantia: _r2(o.garantia?.meta), metaSorte: o.sorte?.metaQtde || 0 });
   const cats = Object.fromEntries((res.categorias || []).map((c) => [c.codigo, _limpa(c.descricao)])), porCat = {};
   for (const l of res.porLoja || []) for (const c of l.porCategoria || []) { const k = cats[c.codigo] || c.codigo; porCat[k] ??= { nome: k, venda: 0, meta: 0 }; porCat[k].venda += c.venda || 0; porCat[k].meta += c.meta || 0; }
   return { geral: ind(res.geral), regionais: (res.porRegional || []).filter((r) => /^R[1-9]$/.test(r.regional)).map((r) => ({ reg: r.regional, lider: _LIDER[r.regional] || "", ...ind(r) })),

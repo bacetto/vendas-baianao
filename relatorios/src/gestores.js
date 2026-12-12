@@ -5,10 +5,22 @@
 import fs from "node:fs";
 import { chromium } from "playwright";
 
-const [, , ARQ = "saida/raw.json", SAI = "saida"] = process.argv;
+const [, , ARQ = "saida/raw.json", SAI = "saida", ARQ_METAS] = process.argv;   // ARQ_METAS: raw.json só pras metas de garantia/sorte (não mudam no dia)
 const raw = JSON.parse(fs.readFileSync(ARQ, "utf8"));
-const R = raw.resumo?.hoje;
+// 12/12 19h: aceita o dados.json do painel (publicado a cada ~1 min, ramo dados) — o raw.json (dados-raw) só sai a cada ~10 min
+let R = raw.resumo?.hoje;
+if (!R && raw.periodos?.hoje?.resumo?.lojas) {
+  const D = raw; raw.agora = D.geradoEm;
+  let mt = {};
+  try { const rw = JSON.parse(fs.readFileSync(ARQ_METAS, "utf8")); if (rw.periodos?.hoje?.inicio === D.periodos.hoje.inicio)
+    for (const l of rw.resumo?.hoje?.porLoja || []) mt[Number(String(l.loja).replace(/\D/g, ""))] = { g: l.garantia?.meta, s: l.sorte?.metaQtde }; } catch {}
+  R = { porLoja: D.periodos.hoje.resumo.lojas.map((l) => { const i = D.lojas?.[l.cod] || {}, m = mt[Number(i.num)] || {}; return { loja: String(i.num ?? l.cod), tradeName: i.nome || "", regional: i.regional,
+    mercantil: { venda: l.venda, meta: l.meta }, garantia: { valor: l.garantia, meta: l.metaGarantia ?? m.g }, sorte: { qtde: l.sorteQtd, metaQtde: l.metaSorte ?? m.s } }; }) };
+  if (R.porLoja.some((l) => l.mercantil.meta > 0 && l.garantia.meta == null)) { console.log("❌ faltam as metas de garantia/sorte"); process.exit(1); }
+}
 if (!R?.porLoja?.length) { console.log("❌ sem dados de hoje na coleta"); process.exit(1); }
+// MIN_AGORA: só monta se os números forem de depois desse horário (o das 19h tem que mostrar a venda das 19h)
+if (process.env.MIN_AGORA && Date.parse(raw.agora) < Date.parse(process.env.MIN_AGORA)) { console.log("⏳ números ainda de antes do horário"); process.exit(3); }
 const LIDER = { R1: "UARA", R2: "DIEGO", R3: "ALEXANDRE", R4: "ROGÉRIO" };
 const agora = new Date(raw.agora || Date.now()), bahia = new Date(agora.getTime() - 3 * 3600e3);
 const hhmm = `${String(bahia.getUTCHours()).padStart(2, "0")}:${String(bahia.getUTCMinutes()).padStart(2, "0")}`;

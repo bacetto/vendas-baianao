@@ -259,7 +259,7 @@ function boletim() {
 // Tenta de novo a cada 2 min até :45 da hora; "est.gestores" evita mandar 2x (inclusive na troca de turno).
 const GESTORES = "Gestores de loja Baianão", GEST_HORAS = [[9, 0], [11, 0], [13, 0], [15, 0], [17, 0], [19, 0], [20, 12]];
 const ge = { carregando: false, tentou: 0, avisou: null, id: null };
-const roda = (cmd, args, opt = {}) => new Promise((ok, erro) => execFile(cmd, args, { timeout: 240e3, ...opt }, (e, so, se) => (e ? erro(new Error(String(se || e.message).slice(-200))) : ok(so))));
+const roda = (cmd, args, opt = {}) => new Promise((ok, erro) => execFile(cmd, args, { timeout: 240e3, ...opt }, (e, so, se) => (e ? erro(new Error(`[${e.code}] ` + String(se || so || e.message).slice(-200))) : ok(so))));
 function gestores() {
   const b = bahia(), h = b.getUTCHours(), min = b.getUTCMinutes();
   let slot = GEST_HORAS.find(([hh, mm]) => hh === h && min >= mm && min < mm + 45);
@@ -273,11 +273,17 @@ function gestores() {
   (async () => {
     ge.id ||= await wa.grupo(GESTORES);
     if (!ge.id && !teste) throw new Error(`o número do robô não está no grupo "${GESTORES}"`);
+    // 12/12: usa o dados.enc do painel (ramo dados, ~1 min) e só manda com números do próprio horário (19h → venda até 19h)
+    await roda("git", ["fetch", "-q", "--depth", "1", "origin", "dados"], { cwd: ".." });
+    fsG.writeFileSync("/tmp/dados.enc", await roda("git", ["show", "FETCH_HEAD:dados.enc"], { cwd: "..", maxBuffer: 200e6 }));
+    await roda("node", ["src/ler-raw.js", "/tmp/dados.enc", "/tmp/dados.json"], { env: { ...process.env, SENHA: process.env.DADOS_CHAVE || process.env.SENHA } });
     await roda("git", ["fetch", "-q", "--depth", "1", "origin", "dados-raw"], { cwd: ".." });
     fsG.writeFileSync("/tmp/raw.enc", await roda("git", ["show", "FETCH_HEAD:raw.enc"], { cwd: "..", maxBuffer: 200e6 }));
     await roda("node", ["src/ler-raw.js", "/tmp/raw.enc", "/tmp/raw.json"], { env: { ...process.env, SENHA: process.env.DADOS_CHAVE || process.env.SENHA } });
     fsG.rmSync("/tmp/gestores", { recursive: true, force: true });
-    await roda("node", ["src/gestores.js", "/tmp/raw.json", "/tmp/gestores"]);
+    const minAgora = teste ? "" : `${hoje()}T${String(slot[0]).padStart(2, "0")}:${String(slot[1]).padStart(2, "0")}:00-03:00`;
+    try { await roda("node", ["src/gestores.js", "/tmp/dados.json", "/tmp/gestores", "/tmp/raw.json"], { env: { ...process.env, MIN_AGORA: minAgora } }); }
+    catch (e) { if (/^\[3\]/.test(e.message)) { ge.tentou = Date.now() - 2 * 60e3 + 20e3; throw new Error("números do painel ainda de antes do horário (tento em 20 s)"); } throw e; }
     const info = JSON.parse(fsG.readFileSync("/tmp/gestores/gestores.json", "utf8"));
     const LID = { R1: "UARA", R2: "DIEGO", R3: "ALEXANDRE", R4: "ROGÉRIO" };
     for (const r of ["R1", "R2", "R3", "R4"]) if (fsG.existsSync(`/tmp/gestores/gestores-${r}.png`))
