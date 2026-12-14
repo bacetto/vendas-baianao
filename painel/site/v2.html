@@ -1158,11 +1158,12 @@ function render(){
 }
 
 // versão nova do painel publicada? recarrega sozinho (o navegador guarda a página antiga em cache por alguns minutos)
-const VERSAO="2026-12-10a";
+const VERSAO="2026-12-13a";
 async function confereVersao(){try{const h=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=h.match(/const VERSAO="([^"]+)"/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}}
 setInterval(confereVersao,3*60*1000);setTimeout(confereVersao,5000);
 // 10/12: aba escondida não consulta (economiza o servidor de acesso); ao voltar pra aba, atualiza na hora
-carrega();setInterval(()=>{if(!document.hidden)carrega()},15*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)carrega()});
+// 13/12: 30 s e só com a aba visível (na Gestão, as páginas de outras abas ficam carregadas escondidas — não consultam)
+carrega();setInterval(()=>{if(!(()=>{try{return document.hidden||!!(window.frameElement&&!window.frameElement.offsetParent)}catch(e){return document.hidden}})())carrega()},30*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)carrega()});
 setInterval(()=>D&&cabecalho(),60*1000);
 </script>
 </body>

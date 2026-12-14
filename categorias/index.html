@@ -342,7 +342,7 @@ async function estoqueVivo(){
     if(S.aba==="rup"||S.aba==="rsub")telaRuptura();else if(S.aba==="meta"||S.aba==="msub")telaMetas();
   }catch(x){}
 }
-setInterval(()=>{if(P&&["rup","rsub","meta","msub"].includes(S.aba)&&!document.hidden)estoqueVivo()},120e3);
+setInterval(()=>{if(P&&["rup","rsub","meta","msub"].includes(S.aba)&&!(()=>{try{return document.hidden||!!(window.frameElement&&!window.frameElement.offsetParent)}catch(e){return document.hidden}})())estoqueVivo()},120e3);
 // 10/12 (Gabriel: "atualizar o mais rápido possível"): vendas ao vivo — a coleta do painel publica a quinzena atual (categorias)
 // e o mês atual + hoje (produtos) a cada ~2 min. A página junta isso por cima do arquivo da madrugada e redesenha.
 let VIVO=null,VIVO_SHA="",VIVO_T=0;
@@ -376,7 +376,7 @@ async function vendasVivo(){
     render();
   }catch(x){}
 }
-setInterval(()=>{if(!document.hidden)vendasVivo()},60e3);
+setInterval(()=>{if(!(()=>{try{return document.hidden||!!(window.frameElement&&!window.frameElement.offsetParent)}catch(e){return document.hidden}})())vendasVivo()},60e3);
 const hEst=E=>{const d=new Date(E.em);return d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",timeZone:"America/Bahia"})+" às "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Bahia"})};
 const nomeLoja=lj=>{const l=P.lojas[lj];return l?`${String(l.num).padStart(2,"0")} · ${l.nome}`:lj};
 const regLoja=lj=>(P.lojas[lj]||{}).regional||"Sem regional";

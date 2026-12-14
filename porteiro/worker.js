@@ -74,9 +74,17 @@ export default {
       const PODE = { dados: ["dados.enc", "dias.enc", "estoque.enc", "estoque-R1.enc", "estoque-R2.enc", "estoque-R3.enc", "estoque-R4.enc", "vivo.enc", "vivo-R1.enc", "vivo-R2.enc", "vivo-R3.enc", "vivo-R4.enc"], status: ["status.json"], aprovacao: ["estado.enc"], "wa-codigo": ["codigo.txt"], "lp-base": ["custos.enc"] };
       if (!(PODE[ramo] || []).includes(arq)) return new Response("nao", { status: 404, headers: { "Access-Control-Allow-Origin": okOrigem } });
       try {
-        const refs = await (await fetch("https://github.com/bacetto/vendas-baianao.git/info/refs?service=git-upload-pack", { cf: { cacheTtl: 15, cacheEverything: true } })).text();
-        const sha = (refs.match(new RegExp("([0-9a-f]{40}) refs/heads/" + ramo.replace(/[^a-z-]/g, "") + "\\n")) || [])[1];
-        if (!sha) throw new Error("sem sha");
+        // 13/12 (limite de CPU do plano grátis): o commit de cada ramo fica guardado 15 s na borda — a maioria das
+        // consultas vira só uma leitura de cache, sem baixar nem procurar nada.
+        const ck = new Request(`https://porteiro.cache/sha/${ramo}`);
+        let sha = await caches.default.match(ck).then((r) => (r ? r.text() : "")).catch(() => "");
+        if (!sha) {
+          const refs = await (await fetch("https://github.com/bacetto/vendas-baianao.git/info/refs?service=git-upload-pack", { cf: { cacheTtl: 15, cacheEverything: true } })).text();
+          const i = refs.indexOf(" refs/heads/" + ramo + "\n");
+          sha = i >= 40 ? refs.slice(i - 40, i) : "";
+          if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("sem sha");
+          await caches.default.put(ck, new Response(sha, { headers: { "Cache-Control": "max-age=15" } })).catch(() => {});
+        }
         if (u.searchParams.get("sha") === "1") return new Response(JSON.stringify({ sha }), { status: 200, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": okOrigem, "Cache-Control": "no-store", "Vary": "Origin" } });
         const r = await fetch(`https://raw.githubusercontent.com/bacetto/vendas-baianao/${sha}/${arq}`, { cf: { cacheTtl: 86400, cacheEverything: true } });
         if (!r.ok) throw new Error("raw " + r.status);

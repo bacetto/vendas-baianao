@@ -256,7 +256,7 @@ async function robo(){
   NOME=u.charAt(0).toUpperCase()+u.slice(1);$("#quem").textContent=NOME;
   montaMenu();abre(location.hash.slice(1)||"inicio");
   inicio(chave).catch(()=>{});
-  setInterval(()=>{if(atual==="inicio")inicio(chave).catch(()=>{});if(atual==="robo")robo().catch(()=>{})},2*60e3);
+  setInterval(()=>{if(document.hidden)return;if(atual==="inicio")inicio(chave).catch(()=>{});if(atual==="robo")robo().catch(()=>{})},2*60e3);
 })();
 </script>
 </body>

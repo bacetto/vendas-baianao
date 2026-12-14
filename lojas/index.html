@@ -87,7 +87,7 @@ async function carrega(){
     const D=await abre(await r.json(),CHAVE);SHA=sha;A=monta(D);render();
   }catch(e){if(!A)$("#app").innerHTML='<div class="card lock">Não foi possível carregar. Atualize a página.</div>'}
 }
-setInterval(()=>{if(!document.hidden)carrega()},5*60e3);
+setInterval(()=>{if(!(()=>{try{return document.hidden||!!(window.frameElement&&!window.frameElement.offsetParent)}catch(e){return document.hidden}})())carrega()},5*60e3);
 
 /* ---------- contas (tudo do mês até ontem) ---------- */
 function monta(D){
