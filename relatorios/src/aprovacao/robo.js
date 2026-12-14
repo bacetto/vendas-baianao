@@ -305,21 +305,24 @@ const LIDERES = "LÍDERES REGIONAL", LID_HORAS = [10, 12, 14, 16, 18, 20, 22];
 const lp = { rodando: false, tentou: 0, avisou: null, id: null };
 function lideresPrint() {
   const b = bahia(), h = b.getUTCHours(), min = b.getUTCMinutes();
-  if (SIMULAR || !portal || !LID_HORAS.includes(h) || min >= 30 || lp.rodando || Date.now() - lp.tentou < 2 * 60e3) return;
-  const chave = `${hoje()}-${h}`;
-  if (est.lideresPrint === chave) return;
+  const slot = LID_HORAS.includes(h) && min < 30, teste = !slot && !est.lideresTeste && h >= 8 && h < 23;   // 1ª vez: teste só pro Gabriel
+  if (SIMULAR || !portal || !(slot || teste) || lp.rodando || Date.now() - lp.tentou < 2 * 60e3) return;
+  const chave = teste ? "teste" : `${hoje()}-${h}`;
+  if (!teste && est.lideresPrint === chave) return;
   lp.rodando = true; lp.tentou = Date.now();
   (async () => {
     lp.id ||= await wa.grupo(LIDERES);
-    if (!lp.id) throw new Error(`o número do robô não está no grupo "${LIDERES}"`);
+    if (!lp.id && !teste) throw new Error(`o número do robô não está no grupo "${LIDERES}"`);
     const png = await portal.printRegional(hoje());
     const agora = bahia(), hh = `${String(agora.getUTCHours()).padStart(2, "0")}:${String(agora.getUTCMinutes()).padStart(2, "0")}`;
-    wa.enviar(lp.id, { image: png, caption: `📊 *Vendas de hoje até agora* — ${hoje().split("-").reverse().slice(0, 2).join("/")} às ${hh}\n_Universo Baianão · Vendas Lojas_` });
-    est.lideresPrint = chave; sujo = true;
+    wa.enviar(teste ? "eu" : lp.id, { image: png, caption: `${teste ? "🧪 *TESTE (só você recebeu)* · " : ""}📊 *Vendas de hoje até agora* — ${hoje().split("-").reverse().slice(0, 2).join("/")} às ${hh}\n_Universo Baianão · Vendas Lojas_` });
+    if (teste) { est.lideresTeste = Date.now(); wa.enviar("eu", lp.id ? `🧪 Teste do print dos líderes ok. Grupo "${LIDERES}" achado: o 1º envio de verdade sai às ${LID_HORAS.find((x) => x > h) ?? 10}h.` : `⚠️ Print ok, mas o número do robô NÃO está no grupo "${LIDERES}".`); }
+    else est.lideresPrint = chave;
+    sujo = true;
     console.log(`✅ Líderes (${chave}) enviado`);
   })().catch((e) => {
     console.log("⚠️ print dos líderes falhou:", String(e.message).slice(0, 160));
-    if (min >= 20 && lp.avisou !== chave) { lp.avisou = chave; wa.enviar("eu", `⚠️ *Vendas de hoje (${h}h)* não saiu pros líderes: ${String(e.message).slice(0, 120)}`); }
+    if (!teste && min >= 20 && lp.avisou !== chave) { lp.avisou = chave; wa.enviar("eu", `⚠️ *Vendas de hoje (${h}h)* não saiu pros líderes: ${String(e.message).slice(0, 120)}`); }
   }).finally(() => { lp.rodando = false; });
 }
 
