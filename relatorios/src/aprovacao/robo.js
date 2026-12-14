@@ -298,6 +298,31 @@ function gestores() {
   }).finally(() => { ge.carregando = false; });
 }
 
+// 14/12 (Gabriel): "Vendas do dia até o momento" — print da tela Vendas Lojas do Universo (cartões + Resultado por
+// Regional, dia de hoje) pro grupo LÍDERES REGIONAL às 10, 12, 14, 16, 18, 20 e 22h, pelo WhatsApp do robô.
+// O print é tirado NA HORA do envio (não usa dado guardado); tenta de novo a cada 2 min até :30 e avisa o Gabriel se falhar.
+const LIDERES = "LÍDERES REGIONAL", LID_HORAS = [10, 12, 14, 16, 18, 20, 22];
+const lp = { rodando: false, tentou: 0, avisou: null, id: null };
+function lideresPrint() {
+  const b = bahia(), h = b.getUTCHours(), min = b.getUTCMinutes();
+  if (SIMULAR || !portal || !LID_HORAS.includes(h) || min >= 30 || lp.rodando || Date.now() - lp.tentou < 2 * 60e3) return;
+  const chave = `${hoje()}-${h}`;
+  if (est.lideresPrint === chave) return;
+  lp.rodando = true; lp.tentou = Date.now();
+  (async () => {
+    lp.id ||= await wa.grupo(LIDERES);
+    if (!lp.id) throw new Error(`o número do robô não está no grupo "${LIDERES}"`);
+    const png = await portal.printRegional(hoje());
+    const agora = bahia(), hh = `${String(agora.getUTCHours()).padStart(2, "0")}:${String(agora.getUTCMinutes()).padStart(2, "0")}`;
+    wa.enviar(lp.id, { image: png, caption: `📊 *Vendas de hoje até agora* — ${hoje().split("-").reverse().slice(0, 2).join("/")} às ${hh}\n_Universo Baianão · Vendas Lojas_` });
+    est.lideresPrint = chave; sujo = true;
+    console.log(`✅ Líderes (${chave}) enviado`);
+  })().catch((e) => {
+    console.log("⚠️ print dos líderes falhou:", String(e.message).slice(0, 160));
+    if (min >= 20 && lp.avisou !== chave) { lp.avisou = chave; wa.enviar("eu", `⚠️ *Vendas de hoje (${h}h)* não saiu pros líderes: ${String(e.message).slice(0, 120)}`); }
+  }).finally(() => { lp.rodando = false; });
+}
+
 async function ciclo() {
   // grupo de avisos criado depois: procura de novo a cada 10 min
   if (!avisosId && Date.now() - avisosEm > 10 * 60e3 && (await acharAvisos())) avisar(`✅ Grupo de avisos conectado.\n\n${textoRegras(est)}\n\nMande *ajuda* pra ver os comandos.`);
@@ -314,6 +339,7 @@ async function ciclo() {
   janela();
   leadsJanela();
   gestores();
+  lideresPrint();
   // 24/11 ~17:40: Gabriel pediu pra mandar ao Ed agora a venda do DIA até o momento (uma vez só)
   if (!SIMULAR && !est.ajustes.includes("agora-2026-11-24-dia") && hoje() === "2026-11-24" && est.fotos?.[17] && Object.keys(nomeLoja).length && !jan.agora) {
     jan.agora = true;

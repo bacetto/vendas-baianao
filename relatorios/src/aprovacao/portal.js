@@ -146,6 +146,40 @@ export async function abrirPortal() {
     },
     // histórico (já decididos) de um número de pedido
     historico: async (pedido) => (await chamar("get", `/regras-desconto/historico-orcamentos?aba=analisados&page=1&pageSize=10&search=${encodeURIComponent(pedido)}`)).items || [],
+    // 14/12 (Gabriel): print da tela Vendas Lojas (cartões do topo + "Resultado por Regional") do dia de hoje,
+    // numa aba à parte (mesmo login) pra não mexer na aba que o robô usa pra aprovar. Devolve o PNG (Buffer).
+    printRegional: async (dia) => {
+      const p = await ctx.newPage(); p.setDefaultTimeout(90000);
+      try {
+        await p.goto(`${BASE}/portal/colaborador/bi/vendas/vendas-lojas`, { waitUntil: "domcontentloaded" });
+        if (/\/login/.test(p.url())) throw new Error("PORTAL: caiu no login ao abrir Vendas Lojas");
+        const titulo = p.locator("p", { hasText: /^Resultado por Regional$/i });
+        await titulo.waitFor();
+        const datas = p.locator('input[type="date"]'), n = await datas.count();
+        for (let i = 0; i < n; i++) await datas.nth(i).fill(dia);
+        await p.getByRole("button", { name: /^Aplicar$/i }).click();
+        await p.waitForTimeout(2000);
+        await p.getByText("Carregando...").first().waitFor({ state: "hidden" }).catch(() => {});
+        await titulo.waitFor(); await p.getByText(/^Total Geral$/i).first().waitFor();
+        await p.waitForTimeout(1500);
+        const vals = await datas.evaluateAll((els) => els.map((e) => e.value));
+        if (!vals.length || vals.some((v) => v !== dia)) throw new Error(`datas na tela ${vals.join(",")} ≠ ${dia}`);
+        await p.evaluate(() => window.scrollTo(0, 0));
+        const box = await p.evaluate(() => {
+          const folhas = (re) => [...document.querySelectorAll("*")].filter((e) => e.childElementCount === 0 && re.test(e.textContent.trim()));
+          const t = [...document.querySelectorAll("p")].find((e) => /^Resultado por Regional$/i.test(e.textContent.trim()));
+          const tot = folhas(/^Total Geral$/i)[0];
+          let sec = t; while (sec && !sec.contains(tot)) sec = sec.parentElement;
+          const pac = folhas(/^PACOTE DE SERVI/i);
+          let cards = folhas(/^% ATINGIMENTO$/i)[0];
+          while (cards && !pac.some((x) => cards.contains(x))) cards = cards.parentElement;
+          const a = cards.getBoundingClientRect(), b = sec.getBoundingClientRect();
+          const pad = 16, x = Math.min(a.left, b.left) - pad, y = a.top + scrollY - pad;
+          return { x, y, width: Math.max(a.right, b.right) - x + pad, height: b.bottom + scrollY - y + pad };
+        });
+        return await p.screenshot({ clip: box, fullPage: true });
+      } finally { await p.close().catch(() => {}); }
+    },
     fechar: () => browser.close().catch(() => {}),
   };
 }
