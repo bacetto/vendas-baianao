@@ -301,11 +301,11 @@ function gestores() {
 // 14/12 (Gabriel): "Vendas do dia até o momento" — print da tela Vendas Lojas do Universo (cartões + Resultado por
 // Regional, dia de hoje) pro grupo LÍDERES REGIONAL às 10, 12, 14, 16, 18, 20 e 22h, pelo WhatsApp do robô.
 // O print é tirado NA HORA do envio (não usa dado guardado); tenta de novo a cada 2 min até :30 e avisa o Gabriel se falhar.
-const LIDERES = "LÍDERES REGIONAL", LID_HORAS = [10, 12, 14, 16, 18, 20, 22];
+const LIDERES = "LÍDERES REGIONAL", LID_HORAS = [8, 10, 12, 14, 16, 18, 20, 22];   // 8h = "META DO DIA" (14/12, Gabriel)
 const lp = { rodando: false, tentou: 0, avisou: null, id: null };
 function lideresPrint() {
   const b = bahia(), h = b.getUTCHours(), min = b.getUTCMinutes();
-  const slot = LID_HORAS.includes(h) && min < 30, teste = !slot && !est.lideresTeste && h >= 8 && h < 23;   // 1ª vez: teste só pro Gabriel
+  const slot = LID_HORAS.includes(h) && (min < 30 || h === 8), teste = !slot && !est.lideresTeste && h >= 8 && h < 23;   // 1ª vez: teste só pro Gabriel
   if (SIMULAR || !portal || !(slot || teste) || lp.rodando || Date.now() - lp.tentou < 2 * 60e3) return;
   const chave = teste ? "teste" : `${hoje()}-${h}`;
   if (!teste && est.lideresPrint === chave) return;
@@ -315,7 +315,7 @@ function lideresPrint() {
     if (!lp.id && !teste) throw new Error(`o número do robô não está no grupo "${LIDERES}"`);
     const png = await portal.printRegional(hoje());
     const agora = bahia(), hh = `${String(agora.getUTCHours()).padStart(2, "0")}:${String(agora.getUTCMinutes()).padStart(2, "0")}`;
-    wa.enviar(teste ? "eu" : lp.id, { image: png, caption: `${teste ? "🧪 *TESTE (só você recebeu)* · " : ""}📊 *Vendas de hoje até agora* — ${hoje().split("-").reverse().slice(0, 2).join("/")} às ${hh}\n_Universo Baianão · Vendas Lojas_` });
+    wa.enviar(teste ? "eu" : lp.id, { image: png, caption: `${teste ? "🧪 *TESTE (só você recebeu)* · " : ""}${h === 8 && !teste ? `🎯 *META DO DIA* — ${hoje().split("-").reverse().slice(0, 2).join("/")}` : `📊 *Vendas de hoje até agora* — ${hoje().split("-").reverse().slice(0, 2).join("/")} às ${hh}`}\n_Universo Baianão · Vendas Lojas_` });
     if (teste) { est.lideresTeste = Date.now(); wa.enviar("eu", lp.id ? `🧪 Teste do print dos líderes ok. Grupo "${LIDERES}" achado: o 1º envio de verdade sai às ${LID_HORAS.find((x) => x > h) ?? 10}h.` : `⚠️ Print ok, mas o número do robô NÃO está no grupo "${LIDERES}".`); }
     else est.lideresPrint = chave;
     sujo = true;
