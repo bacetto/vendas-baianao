@@ -1,10 +1,10 @@
-// Robô de descontos do Ed — roda o dia todo no GitHub Actions (07h–23h de Salvador).
+// Robô de descontos do Michel — roda o dia todo no GitHub Actions (07h–23h de Salvador).
 // Fluxo (igual ao de hoje, só que automático):
-//   1. lê direto os "Orçamentos para aprovação" pendentes do Ed no portal, a cada ~15 s (não espera o grupo);
+//   1. lê direto os "Orçamentos para aprovação" pendentes do Michel no portal, a cada ~15 s (não espera o grupo);
 //   3. aplica a regra de margem do regional que vocês mandaram no WhatsApp;
 //   4. aprova/reprova no portal e manda o detalhe no grupo DETALHAMENTO APROVAÇÕES BAIANAO (Gabriel + Ednilson).
 //   O robô NUNCA escreve no grupo LIBERAÇÃO DESCONTO: só lê.
-// O que não cumpre as 3 regras fica pro Ed (o regional pede no LIBERAÇÃO DESCONTO como antes). Registro público: só contagens.
+// O que não cumpre as 3 regras fica pro Michel (o regional pede no LIBERAÇÃO DESCONTO como antes). Registro público: só contagens.
 import { abrirPortal } from "./portal.js";
 import { carregar, salvar } from "./estado.js";
 import { zap } from "./zap.js";
@@ -18,7 +18,7 @@ const CICLO = 15000;
 const SIMULAR = process.env.SIMULAR === "1"; // teste: lê e avisa o que faria, sem mexer no portal nem no grupo
 const GRUPO = process.env.GRUPO_LIBERACAO || "LIBERAÇÃO DESCONTO";
 const GRUPO_AVISOS = process.env.GRUPO_AVISOS || "DETALHAMENTO APROVAÇÕES BAIANAO"; // grupo Gabriel + Ednilson: detalhes e comandos
-const ESPERA_PORTAL = 3 * 60e3;   // pedido do grupo que não aparece nos pendentes do Ed em 3 min: avisa (com o histórico)
+const ESPERA_PORTAL = 3 * 60e3;   // pedido do grupo que não aparece nos pendentes do Michel em 3 min: avisa (com o histórico)
 const VALIDADE = 4 * 3600e3;      // pedido do grupo vale 4h
 const DURACAO = Number(process.env.DURACAO_MIN || 340) * 60e3;
 const INICIO = Date.now();
@@ -37,7 +37,7 @@ const SO_RESUMO = hora() >= 23;
 if (SO_RESUMO && (SIMULAR || est.resumo === hoje())) { console.log("Fora do horário (07h–23h)"); process.exit(0); }
 if (SO_RESUMO) console.log("▶ Resumo do dia pendente: só vou mandar o resumo");
 est.solicitados ||= {};
-// 27/11: contagem do dia pro resumo — pedidos "só do Ed" (só Ed aprova ou desconto > 20%) que passaram no Universo e os aprovados pelo robô, por regional
+// 27/11: contagem do dia pro resumo — pedidos "só do Michel" (só Michel aprova ou desconto > 20%) que passaram no Universo e os aprovados pelo robô, por regional
 function diaPedidos() {
   if (est.diaPedidos?.dia === hoje()) return est.diaPedidos;
   const ini = Date.parse(`${hoje()}T03:00:00Z`); // 00h de Salvador
@@ -76,7 +76,7 @@ function mensagem(txt, info) {
     if (ps.length) { sujo = true; acordar?.(); }
     return;
   }
-  // comandos: no grupo de avisos (Gabriel + Ed), na conversa "você mesmo", ou vindos do Ed
+  // comandos: no grupo de avisos (Gabriel + Michel), na conversa "você mesmo", ou vindos do Michel
   const doEd = ED && !info.fromMe && info.de.includes(ED);
   const doGrupoAvisos = avisosId && info.jid === avisosId;
   if (!info.conversaComigo && !doEd && !doGrupoAvisos) return;
@@ -118,7 +118,7 @@ if (!SIMULAR && est.reenviar?.length) {
 
 if (!SIMULAR && est.dia !== hoje()) {
   est.dia = hoje(); sujo = true;
-  avisar(`🤖 *Robô de descontos ligado* (${hoje().split("-").reverse().join("/")})\nLeio direto os pendentes do Ed no portal.\n\n${textoRegras(est)}\n\nMande *ajuda* pra ver os comandos.`);
+  avisar(`🤖 *Robô de descontos ligado* (${hoje().split("-").reverse().join("/")})\nLeio direto os pendentes do Michel no portal.\n\n${textoRegras(est)}\n\nMande *ajuda* pra ver os comandos.`);
 }
 
 const visto = new Set(), primeiraVez = {};
@@ -142,7 +142,7 @@ function atualizarServicos() {
 const baseAviso = (reg) => servDe(reg) || (serv.semVenda?.includes(reg) && Date.now() - serv.semVendaEm < 15 * 60e3 && serv.semVendaDia === hoje() ? { dia: hoje(), venda: 0, pacote: 0, semVenda: true } : null);
 const servDe = (reg) => { const b = serv.regs[reg]; return b && Date.now() - serv.em < 15 * 60e3 && b.dia === new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10) ? b : null; };
 
-// Lojas abaixo de R$ 5 mil nas últimas 2h (pro Ed, 11h–21h): fotografa a venda do dia de cada loja às 9, 11 ... 21h
+// Lojas abaixo de R$ 5 mil nas últimas 2h (pro Michel, 11h–21h): fotografa a venda do dia de cada loja às 9, 11 ... 21h
 // e compara com a foto de 2h antes. Fotos ficam no estado criptografado (sobrevivem à troca de turno).
 const jan = { carregando: false, tentou: 0, avisou: null };
 let nomeLoja = {};
@@ -187,23 +187,23 @@ function janela() {
     .finally(() => { jan.carregando = false; });
 }
 
-// Boletim pro Ed de 2 em 2 horas (parcial do DIA: margem / serviços por regional). Roda em paralelo, sem segurar as aprovações;
+// Boletim pro Michel de 2 em 2 horas (parcial do DIA: margem / serviços por regional). Roda em paralelo, sem segurar as aprovações;
 // tenta de novo a cada 2 min até :50 da hora; "est.boletim" evita mandar 2x (inclusive na troca de turno).
 const bol = { carregando: false, tentou: 0, avisou: null };
-// Lojas com menos de 3 contatos com leads NO DIA (pro Ed, 11h/14h/17h/20h). Contatos vêm do painel de vendas
+// Lojas com menos de 3 contatos com leads NO DIA (pro Michel, 11h/14h/17h/20h). Contatos vêm do painel de vendas
 // (Painel Vendas Leads do Universo, lido a cada ~1 min): usa o acumulado do dia publicado na hora cheia.
-// Não usa o portal do Ed. "est.leads" evita mandar 2x (inclusive na troca de turno). 1ª vez: cópia pro Gabriel conferir.
+// Não usa o portal do Michel. "est.leads" evita mandar 2x (inclusive na troca de turno). 1ª vez: cópia pro Gabriel conferir.
 const ld = { carregando: false, tentou: 0, avisou: null };
 function leadsJanela() {
   const h = hora(), min = bahia().getUTCMinutes(), chave = `${hoje()}-${h}`;
   if (SIMULAR || !LEADS_HORAS.includes(h) || est.leads === chave || ld.carregando || Date.now() - ld.tentou < 60e3) return;
-  if (min >= 50) { if (ld.avisou !== chave) { ld.avisou = chave; wa.enviar("eu", `⚠️ *Lojas com menos de 3 contatos de leads (${h}h)* não saiu pro Ed: o painel não respondeu.`); } return; }
+  if (min >= 50) { if (ld.avisou !== chave) { ld.avisou = chave; wa.enviar("eu", `⚠️ *Lojas com menos de 3 contatos de leads (${h}h)* não saiu pro Michel: o painel não respondeu.`); } return; }
   ld.carregando = true; ld.tentou = Date.now();
   const alvo = (hh) => Date.parse(`${hoje()}T${String(hh).padStart(2, "0")}:00:30-03:00`);
   leadsLojas(alvo(h), hoje()).then((g) => {
     const t = textoLeads(g.contatos, g.abertas, h);
     wa.enviar(ED || "eu", t);
-    if (!est.leadsTeste) { wa.enviar("eu", `🧪 *Cópia pra você conferir — o Ed recebeu agora:*\n\n${t}`); est.leadsTeste = Date.now(); }
+    if (!est.leadsTeste) { wa.enviar("eu", `🧪 *Cópia pra você conferir — o Michel recebeu agora:*\n\n${t}`); est.leadsTeste = Date.now(); }
     est.leads = chave; sujo = true;
     console.log(`✅ Lojas com menos de 3 contatos de leads (${h}h) enviado`);
   }).catch((e) => console.log("⚠️ leads das lojas falhou:", String(e.message).slice(0, 80)))
@@ -212,7 +212,7 @@ function leadsJanela() {
 
 function boletim() {
   const h = hora(), min = bahia().getUTCMinutes(), chave = `${hoje()}-${h}`;
-  // 27/11 ~10:22: Gabriel pediu a parcial de AGORA com o GERAL real, só pra ele (uma vez só; o Ed não recebe)
+  // 27/11 ~10:22: Gabriel pediu a parcial de AGORA com o GERAL real, só pra ele (uma vez só; o Michel não recebe)
   if (!SIMULAR && portal && hoje() === "2026-11-27" && !est.ajustes.includes("parcial-agora-2026-11-27") && !bol.carregando && Date.now() - bol.tentou > 60e3) {
     bol.carregando = true; bol.tentou = Date.now();
     portal.resumoDia().then((r) => {
@@ -225,13 +225,13 @@ function boletim() {
     }).catch((e) => console.log("⚠️ parcial de agora não saiu:", String(e.message).slice(0, 80))).finally(() => { bol.carregando = false; });
     return;
   }
-  // 1ª vez: manda uma prévia só pro Gabriel ("você mesmo") pra ele conferir antes do Ed receber
+  // 1ª vez: manda uma prévia só pro Gabriel ("você mesmo") pra ele conferir antes do Michel receber
   if (!SIMULAR && portal && !est.boletimTeste && !bol.carregando && Date.now() - bol.tentou > 2 * 60e3 && h >= 10 && h < 23) {
     bol.carregando = true; bol.tentou = Date.now();
     portal.resumoDia().then((r) => {
       const t = textoBoletim(r, h);
       if (!t) throw new Error("números dos regionais incompletos");
-      wa.enviar("eu", `🧪 *Prévia do boletim que o Ed vai receber de 2 em 2h (10h às 22h)*\n\n${t}`);
+      wa.enviar("eu", `🧪 *Prévia do boletim que o Michel vai receber de 2 em 2h (10h às 22h)*\n\n${t}`);
       est.boletimTeste = Date.now(); sujo = true;
       console.log("✅ Prévia do boletim enviada pro Gabriel");
     }).catch((e) => console.log("⚠️ prévia não saiu:", String(e.message).slice(0, 80))).finally(() => { bol.carregando = false; });
@@ -239,7 +239,7 @@ function boletim() {
   }
   if (SIMULAR || !portal || !BOLETIM_HORAS.includes(h) || est.boletim === chave) return;
   if (min >= 50) {
-    if (bol.avisou !== chave) { bol.avisou = chave; wa.enviar("eu", `⚠️ *Boletim margem/serviços das ${h}h* não saiu pro Ed (portal não respondeu). Sigo tentando na próxima.`); }
+    if (bol.avisou !== chave) { bol.avisou = chave; wa.enviar("eu", `⚠️ *Boletim margem/serviços das ${h}h* não saiu pro Michel (portal não respondeu). Sigo tentando na próxima.`); }
     return;
   }
   if (bol.carregando || Date.now() - bol.tentou < 2 * 60e3) return;
@@ -343,7 +343,7 @@ async function ciclo() {
   leadsJanela();
   gestores();
   lideresPrint();
-  // 24/11 ~17:40: Gabriel pediu pra mandar ao Ed agora a venda do DIA até o momento (uma vez só)
+  // 24/11 ~17:40: Gabriel pediu pra mandar ao Michel agora a venda do DIA até o momento (uma vez só)
   if (!SIMULAR && !est.ajustes.includes("agora-2026-11-24-dia") && hoje() === "2026-11-24" && est.fotos?.[17] && Object.keys(nomeLoja).length && !jan.agora) {
     jan.agora = true;
     detalheLojas(Date.now(), hoje()).then((sn) => {
@@ -352,18 +352,18 @@ async function ciclo() {
       const hm = new Date(sn.em - 3 * 3600e3).toISOString().slice(11, 16);
       wa.enviar(ED || "eu", textoDia(foto, info, hm));
       est.ajustes.push("agora-2026-11-24-dia"); sujo = true;
-      console.log("✅ Venda do dia até agora enviada pro Ed");
+      console.log("✅ Venda do dia até agora enviada pro Michel");
     }).catch((e) => { jan.agora = false; console.log("⚠️ venda do dia agora falhou:", String(e.message).slice(0, 80)); });
   }
-  // 24/11: Gabriel pediu pra reenviar ao Ed a lista das 15h–17h no formato novo (uma vez só)
+  // 24/11: Gabriel pediu pra reenviar ao Michel a lista das 15h–17h no formato novo (uma vez só)
   if (!SIMULAR && !est.ajustes.includes("reenvio-2026-11-24-17") && est.fotos?.dia === "2026-11-24" && est.fotos[15] && est.fotos[17] && Object.keys(nomeLoja).length) {
     const info = {};
     for (const n of Object.keys(est.fotos[17])) info[n] = { reg: est.fotos.reg?.[n], nome: nomeLoja[n] || `Loja ${n}` };
     wa.enviar(ED || "eu", textoJanela(est.fotos[15], est.fotos[17], info, 17));
     est.ajustes.push("reenvio-2026-11-24-17"); sujo = true;
-    console.log("✅ Reenvio das 15h–17h pro Ed");
+    console.log("✅ Reenvio das 15h–17h pro Michel");
   }
-  // 07/12 (Gabriel): Ed saiu; o aviso das 13h foi pro número antigo. Reenvia uma vez pro novo destino (Michel).
+  // 07/12 (Gabriel): Michel saiu; o aviso das 13h foi pro número antigo. Reenvia uma vez pro novo destino (Michel).
   if (!SIMULAR && ED && !est.ajustes.includes("reenvio-2026-12-07-13") && est.fotos?.dia === "2026-12-07" && est.fotos[13] && Object.keys(nomeLoja).length) {
     const info = {};
     for (const n of Object.keys(est.fotos[13])) info[n] = { reg: est.fotos.reg?.[n], nome: nomeLoja[n] || `Loja ${n}` };
@@ -371,7 +371,7 @@ async function ciclo() {
     est.ajustes.push("reenvio-2026-12-07-13"); sujo = true;
     console.log("✅ Reenvio das 13h (lojas abaixo de 5 mil) pro novo destino");
   }
-  // lê DIRETO os pendentes do Ed no portal (não espera o grupo): decide assim que o pedido cai lá
+  // lê DIRETO os pendentes do Michel no portal (não espera o grupo): decide assim que o pedido cai lá
   const itens = await portal.pendentes();
   for (const it of itens) {
     if (!it?.id) continue;
@@ -381,8 +381,8 @@ async function ciclo() {
     const reg = regionalDe(filial[String(it.branchCode).trim()] ?? it.regional);
     { const dp = diaPedidos(); const rg = reg || "?"; if (dp.ids[it.id] !== rg && (dp.ids[it.id] === undefined || dp.ids[it.id] === "?")) { dp.ids[it.id] = rg; sujo = true; } }
     let d = decidir(it, reg, est, servDe(reg));
-    // 01/12: portal ainda não deixa o Ed decidir esse pedido -> não tenta aprovar, mas avisa no grupo (fica pro Ed)
-    if (it?.decision?.canDecide === false && d.acao === "APROVAR") d = { acao: "MANUAL", motivo: "o portal ainda não liberou a decisão desse pedido pro Ed" };
+    // 01/12: portal ainda não deixa o Michel decidir esse pedido -> não tenta aprovar, mas avisa no grupo (fica pro Michel)
+    if (it?.decision?.canDecide === false && d.acao === "APROVAR") d = { acao: "MANUAL", motivo: "o portal ainda não liberou a decisão desse pedido pro Michel" };
     if (d.acao === "ESPERAR") {
       if (Date.now() - primeiraVez[it.id] < 10 * 60e3) continue; // números do dia chegando
       d = { acao: "MANUAL", motivo: "não consegui ler (ou conferir) os números do dia do regional no portal" };
@@ -392,7 +392,7 @@ async function ciclo() {
       continue; // o robô SÓ aprova; nunca reprova
     }
     if (SIMULAR) { if (!visto.has(it.id)) { visto.add(it.id); console.log(`🧪 faria: APROVAR (${reg})`); avisar(textoAviso(it, reg, d, est, "ok", baseAviso(reg))); } continue; }
-    if ((tentativas[it.id] || 0) >= 2) continue; // já falhou 2x e já avisou: fica pro Ed
+    if ((tentativas[it.id] || 0) >= 2) continue; // já falhou 2x e já avisou: fica pro Michel
     const nota = process.env.NOTA_APROVACAO || "vendaa"; // descrição no portal quando o ROBÔ aprova ("vendaa" com 2 "a" = foi o robô)
     // 27/11: foto dos números do regional ANTES de somar o pedido — o aviso tem que mostrar os mesmos números da decisão
     const baseDecisao = baseAviso(reg) ? { ...baseAviso(reg) } : null;
@@ -474,8 +474,8 @@ while (!SO_RESUMO) {
     if ((falhasSenha >= 2 || falhas >= 3) && Date.now() - avisoFalhaEm > 3600e3) {
       avisoFalhaEm = Date.now();
       avisar(falhasSenha >= 2
-        ? "❌ *Robô de descontos*: o portal recusou o login do Ed 2 vezes seguidas (senha trocada?). Os pedidos ficam pro Ed até atualizar a senha no GitHub."
-        : `⚠️ *Robô de descontos* não está conseguindo ler o portal (${msg.replace(/^\w+: /, "").slice(0, 80)}). Os pedidos ficam pro Ed; sigo tentando.`);
+        ? "❌ *Robô de descontos*: o portal recusou o login do Michel 2 vezes seguidas (senha trocada?). Os pedidos ficam pro Michel até atualizar a senha no GitHub."
+        : `⚠️ *Robô de descontos* não está conseguindo ler o portal (${msg.replace(/^\w+: /, "").slice(0, 80)}). Os pedidos ficam pro Michel; sigo tentando.`);
     }
     await portal?.fechar(); portal = null;
     if (senha) await dorme(3 * 60e3);
@@ -493,11 +493,11 @@ if (!SIMULAR && hora() >= 23 && est.resumo !== hoje()) {
   const semReg = ap.filter((x) => !REGIONAIS.includes(x)).length;
   if (semReg) porReg.push(`Sem regional - ${semReg} APROVADOS`);
   est.resumo = hoje();
-  avisar(`🌙 *Resumo do robô de descontos — hoje*\n✅ Aprovados: *${a}*\n${porReg.join("\n")}\n\n📥 Pedidos só do Ed no Universo hoje: *${total}*\n_(só o Ed libera ou desconto acima de 20%)_\n\n${textoRegras(est)}`);
+  avisar(`🌙 *Resumo do robô de descontos — hoje*\n✅ Aprovados: *${a}*\n${porReg.join("\n")}\n\n📥 Pedidos só do Michel no Universo hoje: *${total}*\n_(só o Michel libera ou desconto acima de 20%)_\n\n${textoRegras(est)}`);
   await salvar(est).catch(() => {});
 }
 if (sujo && !SIMULAR) await salvar(est).catch(() => {}); // garante que o próximo turno saiba o que já foi enviado
-console.log(`▶ Fim do turno: ${cont.aprov} aprovados, ${cont.reprov} reprovados, ${cont.manual} pro Ed`);
+console.log(`▶ Fim do turno: ${cont.aprov} aprovados, ${cont.reprov} reprovados, ${cont.manual} pro Michel`);
 await portal?.fechar();
 await wa.fechar();
 process.exit(0);

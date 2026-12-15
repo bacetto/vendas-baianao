@@ -1,4 +1,4 @@
-// Portal Universo Baianão com o login do Ed (secrets ED_CPF / ED_SENHA): lê os pendentes e registra a decisão
+// Portal Universo Baianão com o login do Michel (secrets ED_CPF / ED_SENHA): lê os pendentes e registra a decisão
 // pela mesma API que a tela "Orçamentos para aprovação" usa.
 import { chromium } from "playwright";
 
@@ -41,7 +41,7 @@ export async function abrirPortal() {
     if (/\/login/.test(page.url())) {
       // só é "senha errada" se o portal disser isso na tela; senão é o portal instável (tenta de novo sem alarme)
       const tela = (await page.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ");
-      if (/inv[aá]lid|incorret|n[aã]o confere|senha errad|bloquead|usu[aá]rio n[aã]o encontrad/i.test(tela)) throw new Error("SENHA: o portal recusou o login do Ed");
+      if (/inv[aá]lid|incorret|n[aã]o confere|senha errad|bloquead|usu[aá]rio n[aã]o encontrad/i.test(tela)) throw new Error("SENHA: o portal recusou o login do Michel");
       throw new Error("PORTAL: o login não completou (portal lento/instável)");
     }
     await page.goto(TELA, { waitUntil: "domcontentloaded" });
@@ -91,7 +91,7 @@ export async function abrirPortal() {
       protheusGroup: item.group, discountValue: item.discountValue, protheusType: item.type, itemGroup: item.itemGroup,
       decision: decisao, note: nota,
     }),
-    // parcial do DIA por regional (margem e % de serviços) — pro boletim do Ed; não mexe nos números do mês do robô
+    // parcial do DIA por regional (margem e % de serviços) — pro boletim do Michel; não mexe nos números do mês do robô
     resumoDia: async () => {
       const d = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
       const r = await chamar("get", `/vendas-lojas/resumo?dataInicio=${d}&dataFim=${d}`);

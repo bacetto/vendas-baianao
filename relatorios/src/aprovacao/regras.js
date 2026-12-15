@@ -1,13 +1,13 @@
-// Regras do Ed para os "Orçamentos para aprovação" — lógica pura (sem portal, sem WhatsApp), testável.
+// Regras do Michel para os "Orçamentos para aprovação" — lógica pura (sem portal, sem WhatsApp), testável.
 //
 // Regra por regional: margem mínima do regional (a "Reg." que o portal mostra no pedido, já com o desconto).
 //   margem Reg. >= mínimo  -> APROVA
 //   fora da regra -> NÃO FAZ NADA no portal (nunca reprova); só avisa no grupo de detalhamento
-//   regional sem regra / robô pausado / dado faltando -> fica pro Ed decidir no portal (e avisa)
+//   regional sem regra / robô pausado / dado faltando -> fica pro Michel decidir no portal (e avisa)
 //
 // Comandos (mensagem no WhatsApp, sozinha na mensagem):
 //   R1 42        mínimo do R1 = 42%        (aceita 42,5 / 42.5 / 42%)
-//   R1 manual    R1 sem robô (tudo do R1 fica pro Ed)
+//   R1 manual    R1 sem robô (tudo do R1 fica pro Michel)
 //   todas 41     mesmo mínimo pra R1–R4
 //   teto 40      não decide sozinho pedido com desconto acima de 40% (teto off = sem teto)
 //   pausar | ligar | regras | ajuda
@@ -33,9 +33,9 @@ export const pct = (n) => (n == null ? "—" : `${Number(n).toLocaleString("pt-B
 
 export function textoRegra(r, e) {
   const g = regraHoje(e.regras[r] || {});
-  if (g.min == null && g.max == null && g.serv == null) return `*${r}* · manual (fica pro Ed)`;
+  if (g.min == null && g.max == null && g.serv == null) return `*${r}* · manual (fica pro Michel)`;
   const t = `*${r}* · ${g.min != null ? `M${num2(g.min)}` : "M ?"} · ${g.max != null ? `D${num2(g.max)}${typeof g.maxServ === "number" ? ` (D${num2(g.maxServ)} com serviço)` : ""}` : "D ?"} · ${g.serv != null ? `S${num2(g.serv)}${typeof g.servServ === "number" ? ` (S${num2(g.servServ)} com serviço)` : ""}` : "S ?"}`;
-  return g.min != null && g.max != null && g.serv != null ? t : `${t} — ⚠️ incompleta: fica pro Ed`;
+  return g.min != null && g.max != null && g.serv != null ? t : `${t} — ⚠️ incompleta: fica pro Michel`;
 }
 const num2 = (n) => Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 export function textoRegras(e) {
@@ -54,7 +54,7 @@ export const AJUDA = [
   "D30 = desconto do pedido no máximo 30%",
   "S7 = serviços no mínimo 7% das vendas do regional no dia",
   "Pode mudar só um: *R1 - D25*",
-  "*R1 manual* = R1 fica pro Ed decidir",
+  "*R1 manual* = R1 fica pro Michel decidir",
   "*regras* · *pausar* · *ligar*",
 ].join("\n");
 
@@ -79,7 +79,7 @@ export function comando(texto, e) {
     if (m[2]) e.regras[r].min = num(m[2]);
     e.regras[r].max = /off|sem/.test(m[3]) ? null : num(m[3]);
     e.regras[r].em = new Date().toISOString();
-    return { resposta: `✅ ${textoRegra(r, e)}${e.regras[r].min == null ? `\n⚠️ Falta a margem mínima do ${r} (ex.: *${r} 42*) — sem ela o ${r} fica pro Ed.` : ""}`, mudou: true };
+    return { resposta: `✅ ${textoRegra(r, e)}${e.regras[r].min == null ? `\n⚠️ Falta a margem mínima do ${r} (ex.: *${r} 42*) — sem ela o ${r} fica pro Michel.` : ""}`, mudou: true };
   }
   if ((m = low.match(/^r\s*([1-4])\s*[:=-]?\s*(\d{1,2}(?:[.,]\d{1,2})?)\s*%?$/))) {
     const r = `R${m[1]}`, v = num(m[2]);
@@ -90,7 +90,7 @@ export function comando(texto, e) {
   if ((m = low.match(/^r\s*([1-4])\s*(manual|off|desligar|nao)$/))) {
     const r = `R${m[1]}`;
     delete e.regras[r];
-    return { resposta: `✅ *${r}* · manual (fica pro Ed)`, mudou: true };
+    return { resposta: `✅ *${r}* · manual (fica pro Michel)`, mudou: true };
   }
   if ((m = low.match(/^(todas|todos|tudo|geral)\s*[:=-]?\s*(\d{1,2}(?:[.,]\d{1,2})?)\s*%?$/))) {
     const v = num(m[2]);
@@ -99,9 +99,9 @@ export function comando(texto, e) {
   }
   if ((m = low.match(/^teto\s*[:=-]?\s*(\d{1,2}(?:[.,]\d{1,2})?|off|sem)\s*%?$/))) {
     e.teto = /off|sem/.test(m[1]) ? null : num(m[1]);
-    return { resposta: e.teto == null ? "✅ Sem teto de desconto." : `✅ Desconto acima de *${pct(e.teto)}* sempre fica pro Ed.`, mudou: true };
+    return { resposta: e.teto == null ? "✅ Sem teto de desconto." : `✅ Desconto acima de *${pct(e.teto)}* sempre fica pro Michel.`, mudou: true };
   }
-  if (/^(pausar|pausa|parar|para)$/.test(low)) { e.pausado = true; return { resposta: "⏸️ Robô *pausado*. Tudo fica pro Ed até mandar *ligar*.", mudou: true }; }
+  if (/^(pausar|pausa|parar|para)$/.test(low)) { e.pausado = true; return { resposta: "⏸️ Robô *pausado*. Tudo fica pro Michel até mandar *ligar*.", mudou: true }; }
   if (/^(ligar|liga|retomar|voltar)$/.test(low)) { e.pausado = false; return { resposta: `▶️ Robô *ligado*.\n\n${textoRegras(e)}`, mudou: true }; }
   if (/^(regras|regra|status)$/.test(low)) return { resposta: textoRegras(e), mudou: false };
   if (/^(ajuda|comandos|help|\?)$/.test(low)) return { resposta: AJUDA, mudou: false };
@@ -142,11 +142,11 @@ export function projetar(item, base) {
 export function soEdnilson(item) {
   // 01/12 (Gabriel): ACIMA de 20% TUDO passa pelo robô (mesmo sem lista de aprovadores ou se o portal ainda não liberou a decisão)
   // 01/12: o portal às vezes manda o pedido SEM a lista de aprovadores (ex.: "nível 1: margem ainda não disponível pra avaliar")
-  // e o robô ignorava (ex.: #036296, 24%). Acima de 20% só o Ed aprova de qualquer jeito -> entra mesmo sem a lista.
+  // e o robô ignorava (ex.: #036296, 24%). Acima de 20% só o Michel aprova de qualquer jeito -> entra mesmo sem a lista.
   // 28/11 (Gabriel, trocado em 07/12 — ver abaixo): desconto ATÉ 20% era sempre do regional/gerente -> não entrava no robô,
-  // mesmo que o portal mande só pro Ed. Só entra desconto ACIMA de 20% (com 2 casas, igual ao aviso).
-  // 25/11: acima de 20% passa do limite de gerente (10%) e regional (20%) -> só o Ed pode aprovar (entra), mesmo com eles na lista.
-  // 07/12 (Gabriel): ATÉ 20% também entra quando o pedido é EXCLUSIVO do Ed (todos os grupos aprovadores são "(Apenas Ednilson)").
+  // mesmo que o portal mande só pro Michel. Só entra desconto ACIMA de 20% (com 2 casas, igual ao aviso).
+  // 25/11: acima de 20% passa do limite de gerente (10%) e regional (20%) -> só o Michel pode aprovar (entra), mesmo com eles na lista.
+  // 07/12 (Gabriel): ATÉ 20% também entra quando o pedido é EXCLUSIVO do Michel (todos os grupos aprovadores são "(Apenas Ednilson)").
   // Se gerente/regional/compras também puder aprovar, continua fora.
   const desc = Number(item?.discountPercentage);
   if (Number.isFinite(desc) && Math.round(desc * 100) / 100 > 20) return true;
@@ -167,7 +167,7 @@ const R_BLACK = { min: 38, serv: 8, maxServ: 30, servOu: true, servServ: 7 };
 const REGRAS_DIA = { "2026-11-27": R_BLACK, "2026-11-28": { ...R_BLACK, servServ: 6 } };
 // 27/11 10:32 (Gabriel): SÓ HOJE, todo pedido da automação com desconto até 25% é aprovado direto, mesmo fora de M/S,
 // O aviso no grupo sai IGUAL a qualquer aprovado (selos de M/D/S como estão), sem citar essa regra. Acima de 25% segue as regras do dia.
-const LIVRE_DIA = { "2026-11-27": 25, "2026-11-28": 25, "2026-12-08": 35 };   // 08/12 (Gabriel): só hoje, até 35% aprova direto (só pedidos do Ed)
+const LIVRE_DIA = { "2026-11-27": 25, "2026-11-28": 25, "2026-12-08": 35 };   // 08/12 (Gabriel): só hoje, até 35% aprova direto (só pedidos do Michel)
 // 27/11: desconto, margem e serviços comparados com 2 casas (o que aparece no aviso): 30,004% conta como 30%, 37,996% conta como 38%
 const r2 = (n) => Math.round(Number(n) * 100) / 100;
 // 29/11 (Gabriel): virou regra fixa — desconto até 25% aprova mesmo sem cumprir M/S (aviso normal no grupo, sem citar a regra).
@@ -187,7 +187,7 @@ export function descMax(regra, item) { return temServicoVenda(item) && typeof re
 // Decide um pedido pendente. item = objeto do portal; regional = "R1".."R4".
 export function decidir(item, regional, e, base) {
   // REGRA DE OURO: só APROVA se M, D e S estiverem cadastrados E os 3 forem cumpridos com números confiáveis.
-  // Qualquer dado faltando, estranho ou dúvida -> MANUAL (não faz nada no portal; o Ed decide).
+  // Qualquer dado faltando, estranho ou dúvida -> MANUAL (não faz nada no portal; o Michel decide).
   const ok = (n) => typeof n === "number" && Number.isFinite(n);
   const regra = regraPedido(regraHoje(e.regras[regional] || {}), item);
   const desc = item?.discountPercentage;
@@ -205,7 +205,7 @@ export function decidir(item, regional, e, base) {
   // M = margem real do regional no dia (resumo do Universo), sem o pedido: o Universo não dá o custo do pedido
   // na mesma base. S continua contando o pedido (conta exata).
   const margem = proj.margemAtual, serv = proj.servCom;
-  // fora da regra: NUNCA reprova — não faz nada no portal e avisa (o Ed decide)
+  // fora da regra: NUNCA reprova — não faz nada no portal e avisa (o Michel decide)
   const fora = (motivo) => ({ acao: "MANUAL", motivo: `fora da regra: ${motivo}` });
   const falhas = [];
   const dmax = descMax(regra, item), dTxt = dmax !== regra.max ? `D${num2(dmax)} (com serviço)` : `D${num2(regra.max)}`;
@@ -240,7 +240,7 @@ export function textoAviso(item, regional, d, e, resultado, base) {
   const foraRegra = d.acao === "MANUAL" && /^fora da regra/.test(d.motivo);
   const cab = d.acao === "APROVAR"
     ? (resultado === "ok" ? "✅ *APROVADO*" : "❌ *NÃO CONSEGUI APROVAR* — aprove no portal")
-    : foraRegra ? "⛔ *NÃO LIBERADO* — fica pro Ed" : "⏳ *FICA PRO ED*";
+    : foraRegra ? "⛔ *NÃO LIBERADO* — fica pro Michel" : "⏳ *FICA PRO MICHEL*";
   const L = "━━━━━━━━━━━━━━";
   const out = [
     cab,
