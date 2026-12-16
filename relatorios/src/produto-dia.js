@@ -109,6 +109,7 @@ for (const x of ordem) {
 if (manual && process.env.MOSTRAR_PRODUTOS === "1") { t.push(LINHA); t.push(`_Conferência — produtos contados: ${achados.join(" | ") || "nenhum ainda"}${atualizado ? ` · dados de ${atualizado}` : ""}_`); }
 const texto = t.join("\n");
 fs.writeFileSync(process.env.LOG_TEXTO || "/dev/null", texto);
+if (process.env.SO_TEXTO === "1") { console.log("✅ texto pronto"); process.exit(0); }   // 16/12: quem manda é o robô
 
 // Trava contra envio duplo: outra execução já mandou esta hora enquanto esta esperava na fila do WhatsApp
 if (process.env.CHAVE && enviados().includes(process.env.CHAVE)) { console.log(`Já enviado: ${process.env.CHAVE} (outra execução mandou).`); process.exit(0); }

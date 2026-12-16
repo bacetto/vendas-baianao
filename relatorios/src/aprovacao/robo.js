@@ -326,6 +326,33 @@ function lideresPrint() {
   }).finally(() => { lp.rodando = false; });
 }
 
+// 16/12: "Produto do dia" (Quarta Dobrada) pelo WhatsApp do robô. Config em relatorios/produto-dia.json (lida a cada vez);
+// o texto é montado por src/produto-dia.js (SO_TEXTO=1) com o dados.enc do painel. Uma vez por hora, até :40.
+const pd = { rodando: false, tentou: 0, avisou: null };
+function produtoDia() {
+  if (SIMULAR || pd.rodando || Date.now() - pd.tentou < 2 * 60e3) return;
+  let cfg; try { cfg = JSON.parse(fsG.readFileSync("produto-dia.json", "utf8")); } catch { return; }
+  const b = bahia(), h = b.getUTCHours(), min = b.getUTCMinutes(), d = hoje();
+  const diaOk = cfg.data === d || (cfg.diaSemana != null && new Date(d + "T12:00:00Z").getUTCDay() === Number(cfg.diaSemana));
+  if (!diaOk || !(cfg.horas || []).includes(h) || min > 40) return;
+  const chave = `${d}-${h}`;
+  if (est.produtoDia === chave) return;
+  pd.rodando = true; pd.tentou = Date.now();
+  (async () => {
+    const para = /^ed(nilson)?$/i.test(cfg.destino || "ED") ? (ED || "eu") : await wa.grupo(cfg.destino);
+    if (!para) throw new Error(`não achei o destino "${cfg.destino}"`);
+    await roda("node", ["src/produto-dia.js"], { env: { ...process.env, SO_TEXTO: "1", LOG_TEXTO: "/tmp/produto-dia.txt", SENHA: process.env.DADOS_CHAVE || process.env.SENHA, REPO: process.env.GITHUB_REPOSITORY || "bacetto/vendas-baianao", EDNILSON_NUM: ED || "x" } });
+    const t = fsG.readFileSync("/tmp/produto-dia.txt", "utf8");
+    if (!t.trim()) throw new Error("texto vazio");
+    wa.enviar(para, t);
+    est.produtoDia = chave; sujo = true;
+    console.log(`✅ Produto do dia (${chave}) enviado`);
+  })().catch((e) => {
+    console.log("⚠️ produto do dia falhou:", String(e.message).slice(0, 160));
+    if (min >= 25 && pd.avisou !== chave) { pd.avisou = chave; wa.enviar("eu", `⚠️ *Produto do dia (${h}h)* não saiu: ${String(e.message).slice(0, 120)}`); }
+  }).finally(() => { pd.rodando = false; });
+}
+
 async function ciclo() {
   // grupo de avisos criado depois: procura de novo a cada 10 min
   if (!avisosId && Date.now() - avisosEm > 10 * 60e3 && (await acharAvisos())) avisar(`✅ Grupo de avisos conectado.\n\n${textoRegras(est)}\n\nMande *ajuda* pra ver os comandos.`);
@@ -343,6 +370,7 @@ async function ciclo() {
   leadsJanela();
   gestores();
   lideresPrint();
+  produtoDia();
   // 24/11 ~17:40: Gabriel pediu pra mandar ao Michel agora a venda do DIA até o momento (uma vez só)
   if (!SIMULAR && !est.ajustes.includes("agora-2026-11-24-dia") && hoje() === "2026-11-24" && est.fotos?.[17] && Object.keys(nomeLoja).length && !jan.agora) {
     jan.agora = true;

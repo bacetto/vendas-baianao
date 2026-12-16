@@ -7,14 +7,8 @@ name: Produto do dia
 #   - usa a mesma sessão do WhatsApp dos Relatórios, mas só entra quando os Relatórios estão parados
 #     (o job "ver" espera) e na mesma fila "whatsapp", então nunca conecta ao mesmo tempo;
 #   - registro público só com status; nada de venda aparece.
+# 16/12: os envios automáticos saem pelo ROBÔ de descontos (WhatsApp dele já conectado); aqui ficou só o manual.
 on:
-  schedule:
-    - cron: "3 13-23 * * *"    # 10:03 ... 20:03
-    - cron: "3 0,1 * * *"      # 21:03, 22:03
-    - cron: "18 13-23 * * *"   # reservas (pula se já foi)
-    - cron: "18 0,1 * * *"
-    - cron: "31 13-23 * * *"
-    - cron: "31 0,1 * * *"
   workflow_dispatch:
     inputs:
       destino:
