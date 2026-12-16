@@ -2,5 +2,5 @@
   "_como_usar": "Relatório da manhã (6 imagens: evolução anual e mensal, acumulado do mês por regional e por loja, fechamento de ontem por regional e por loja). Sai pelo WhatsApp do robô. 'destino' = grupo (nome exato) ou número com DDD; vazio = não manda todo dia. 'hora' = horário de Salvador. 'teste': manda UMA vez no dia indicado pro número indicado.",
   "destino": "",
   "hora": "07:40",
-  "teste": { "data": "2026-12-16", "para": "71981053362" }
+  "teste": { "data": "2026-12-16", "para": "557181053362" }
 }

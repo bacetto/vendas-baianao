@@ -47,15 +47,15 @@ const ativa = (num) => REGS.includes(regDe(num)) && (B.lojas[num]?.meta > 0 || B
 const lojasAtivas = Object.keys(B.lojas).map(Number).filter(ativa);
 
 // ---- estilo comum ----
-const CSS = `*{box-sizing:border-box;margin:0}body{font-family:"Segoe UI",Roboto,Arial,sans-serif;background:#eef2f8;color:#1c2333;width:1360px;padding:22px}
+const CSS = `*{box-sizing:border-box;margin:0}body{font-family:"Segoe UI",Roboto,Arial,sans-serif;background:#eef2f8;color:#1c2333;width:1100px;padding:20px}
 .hd{background:#00338d;color:#fff;border-radius:16px 16px 0 0;padding:18px 24px;border-bottom:5px solid #e30613;display:flex;justify-content:space-between;align-items:flex-end;gap:20px}
 .hd h1{font-size:30px;font-weight:800}.hd .s{font-size:17px;opacity:.92;margin-top:4px}.hd .tag{background:#fff;color:#00338d;border-radius:10px;padding:6px 12px;font-weight:800;font-size:15px;white-space:nowrap}
-.box{background:#fff;padding:16px 24px}.ks{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
-.k{border:1px solid #e3e8f2;border-radius:12px;padding:10px 14px}.kr{font-size:12.5px;font-weight:700;color:#5b6577;text-transform:uppercase;letter-spacing:.04em}.kv{font-size:22px;font-weight:800;margin:4px 0 2px}.ks2{font-size:13px;color:#5b6577}
-table{width:100%;border-collapse:collapse;background:#fff;font-size:16.5px}
-th{background:#f3f6fb;color:#3b4558;font-size:12.5px;text-transform:uppercase;letter-spacing:.03em;padding:9px 8px;text-align:right;border-bottom:2px solid #d9e0ec}
+.box{background:#fff;padding:16px 24px}.ks{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.k{border:1px solid #e3e8f2;border-radius:12px;padding:10px 14px}.kr{font-size:12.5px;font-weight:700;color:#5b6577;text-transform:uppercase;letter-spacing:.04em}.kv{font-size:26px;font-weight:800;margin:4px 0 2px}.ks2{font-size:13px;color:#5b6577}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:19px}
+th{background:#f3f6fb;border-top:14px solid #fff;color:#3b4558;font-size:12.5px;text-transform:uppercase;letter-spacing:.03em;padding:9px 8px;text-align:right;border-bottom:2px solid #d9e0ec}
 th.g{text-align:center;border-left:2px solid #d9e0ec;font-size:13.5px;color:#00338d}th.l,td.l{text-align:left}
-td{padding:9px 8px;text-align:right;border-bottom:1px solid #edf1f7;white-space:nowrap}.c1{border-left:2px solid #d9e0ec}
+td{padding:11px 10px;text-align:right;border-bottom:1px solid #edf1f7;white-space:nowrap}.c1{border-left:2px solid #d9e0ec}
 tr.rg td{background:#e8eefb!important;color:#00338d;font-weight:800;font-size:15.5px;border-top:2px solid #c9d5ee}
 tr.tot td{background:#00338d!important;color:#fff;font-weight:800;border:0}tr.tot td *{color:#fff!important}
 .nm{font-weight:700}.nm small{display:block;font-size:12.5px;color:#6b7486;font-weight:600}
@@ -74,70 +74,61 @@ const pagina = (titulo, sub, tag, corpo, rod) => `<!DOCTYPE html><html><head><me
 
 // ---- 1 e 2: evolução (A × B) ----
 function evolucao(A, nomeA, titulo) {
-  const linhas = [], totais = {};
-  const nums = [...new Set([...Object.keys(B.lojas), ...Object.keys(A.lojas)].map(Number))].filter((n) => REGS.includes(regDe(n)) || REGS.includes(A.lojas[n]?.reg));
+  // 16/12 (Gabriel: "fácil de entender"): só o que importa — venda antes, venda agora, quanto mudou e se cresceu ou caiu
+  const nums = [...new Set([...Object.keys(B.lojas), ...Object.keys(A.lojas)].map(Number))];
   const porReg = {};
   for (const n of nums) {
-    const b = B.lojas[n] || { venda: 0, meta: 0, pct: null }, a = A.lojas[n] || { venda: 0, meta: 0, pct: null };
-    if (!a.venda && !b.venda && !a.meta && !b.meta) continue;
-    const reg = b.reg && REGS.includes(b.reg) ? b.reg : a.reg;
-    (porReg[reg] ||= []).push({ n, nome: b.nome || a.nome, a, b, var: a.venda > 0 ? b.venda / a.venda - 1 : null, dAt: a.pct != null && b.pct != null && a.meta && b.meta ? b.pct - a.pct : null });
+    const b = B.lojas[n] || { venda: 0 }, a = A.lojas[n] || { venda: 0 };
+    const reg = REGS.includes(b.reg) ? b.reg : REGS.includes(a.reg) ? a.reg : null;
+    if (!reg || (!a.venda && !b.venda)) continue;
+    (porReg[reg] ||= []).push({ n, nome: b.nome || a.nome, av: a.venda, bv: b.venda, v: a.venda > 0 ? b.venda / a.venda - 1 : null });
   }
-  let html = `<table><tr><th class="l" rowspan="2">Loja</th><th class="g" colspan="3">${esc(nomeA)}</th><th class="g" colspan="3">${esc(dm(B.ini))} a ${esc(dmy(B.fim))}</th><th class="g" colspan="4">Comparação</th></tr>
-  <tr><th class="c1">Meta</th><th>Venda</th><th>% meta</th><th class="c1">Meta</th><th>Venda</th><th>% meta</th><th class="c1">Diferença</th><th>Variação</th><th>% meta</th><th>Situação</th></tr>`;
-  const soma = { av: 0, am: 0, bv: 0, bm: 0 };
+  const cab = `<tr><th class="l">Loja</th><th class="c1">Vendeu antes<br><small>${esc(nomeA)}</small></th><th>Vendeu agora<br><small>${dm(B.ini)} a ${dm(B.fim)}</small></th><th class="c1">Mudou</th><th></th></tr>`;
+  const linha = (rot, av, bv, cls = "") => { const v = av > 0 ? bv / av - 1 : null;
+    return `<tr class="${cls}"><td class="l nm">${rot}</td><td class="c1">${brl(av)}</td><td><b>${brl(bv)}</b></td><td class="c1"><b class="${corVar(v)}" style="font-size:21px">${v == null ? (bv ? "nova" : "—") : sinal(v)}</b><br><small class="${corVar(v)}">${v == null ? "" : (bv - av >= 0 ? "+" : "−") + mil(Math.abs(bv - av)).replace("−", "")}</small></td><td>${cls === "tot" ? "" : v == null && bv ? `<span class="chip up">★ Nova</span>` : situ(v)}</td></tr>`; };
+  let html = `<table>`, ta = 0, tb = 0, cresc = 0, comp = 0;
   for (const r of REGS) {
-    const ls = (porReg[r] || []).sort((x, y) => (y.var ?? -9) - (x.var ?? -9));
-    if (!ls.length) continue;
-    const t = ls.reduce((s, x) => ({ av: s.av + x.a.venda, am: s.am + x.a.meta, bv: s.bv + x.b.venda, bm: s.bm + x.b.meta }), { av: 0, am: 0, bv: 0, bm: 0 });
-    for (const k in soma) soma[k] += t[k];
-    const tv = t.av ? t.bv / t.av - 1 : null, td = t.am && t.bm ? t.bv / t.bm - t.av / t.am : null;
-    html += `<tr class="rg"><td class="l">${r} · ${LIDER[r]}</td><td class="c1">${brl(t.am)}</td><td>${brl(t.av)}</td><td>${pc(t.am ? t.av / t.am : null)}</td><td class="c1">${brl(t.bm)}</td><td>${brl(t.bv)}</td><td>${pc(t.bm ? t.bv / t.bm : null)}</td>
-      <td class="c1 ${corVar(tv)}">${t.bv - t.av >= 0 ? "+" : "−"}${brl(Math.abs(t.bv - t.av)).replace("R$ ", "R$ ")}</td><td class="${corVar(tv)}">${sinal(tv)}</td><td>${pp(td)}</td><td>${situ(tv)}</td></tr>`;
-    for (const x of ls) html += `<tr><td class="l nm">Loja ${String(x.n).padStart(2, "0")}<small>${esc(x.nome)}</small></td>
-      <td class="c1">${x.a.meta ? brl(x.a.meta) : "—"}</td><td>${brl(x.a.venda)}</td><td>${pc(x.a.pct)}</td><td class="c1">${x.b.meta ? brl(x.b.meta) : "—"}</td><td>${brl(x.b.venda)}</td><td>${pc(x.b.pct)}</td>
-      <td class="c1 ${corVar(x.var)}">${x.var == null ? (x.b.venda ? "loja nova" : "—") : (x.b.venda - x.a.venda >= 0 ? "+" : "−") + brl(Math.abs(x.b.venda - x.a.venda))}</td><td class="${corVar(x.var)}"><b>${sinal(x.var)}</b></td><td>${pp(x.dAt)}</td><td>${x.var == null && x.b.venda ? `<span class="chip up">★ Nova</span>` : situ(x.var)}</td></tr>`;
+    const ls = (porReg[r] || []).sort((x, y) => (y.v ?? -9) - (x.v ?? -9)); if (!ls.length) continue;
+    const ra = ls.reduce((s, x) => s + x.av, 0), rb = ls.reduce((s, x) => s + x.bv, 0); ta += ra; tb += rb;
+    html += cab + linha(`${r} · ${LIDER[r]}`, ra, rb, "rg");
+    for (const x of ls) { if (x.v != null) { comp++; if (x.v >= 0.05) cresc++; } html += linha(`Loja ${String(x.n).padStart(2, "0")}<small>${esc(x.nome)}</small>`, x.av, x.bv); }
   }
-  const tv = soma.av ? soma.bv / soma.av - 1 : null;
-  html += `<tr class="tot"><td class="l">REDE</td><td class="c1">${brl(soma.am)}</td><td>${brl(soma.av)}</td><td>${pc(soma.am ? soma.av / soma.am : null)}</td><td class="c1">${brl(soma.bm)}</td><td>${brl(soma.bv)}</td><td>${pc(soma.bm ? soma.bv / soma.bm : null)}</td>
-    <td class="c1">${soma.bv - soma.av >= 0 ? "+" : "−"}${brl(Math.abs(soma.bv - soma.av))}</td><td>${sinal(tv)}</td><td>${pp(soma.am && soma.bm ? soma.bv / soma.bm - soma.av / soma.am : null)}</td><td></td></tr></table>`;
-  const res = `<div class="box"><div class="ks" style="grid-template-columns:repeat(4,1fr)">
-    <div class="k"><div class="kr">Venda ${esc(nomeA)}</div><div class="kv">${mil(soma.av)}</div></div>
-    <div class="k"><div class="kr">Venda agora</div><div class="kv">${mil(soma.bv)}</div></div>
-    <div class="k"><div class="kr">Variação</div><div class="kv ${corVar(tv)}">${sinal(tv)}</div><div class="ks2">${soma.bv - soma.av >= 0 ? "+" : "−"}${mil(Math.abs(soma.bv - soma.av))}</div></div>
-    <div class="k"><div class="kr">Lojas que cresceram</div><div class="kv">${Object.values(porReg).flat().filter((x) => x.var >= 0.05).length} <small style="font-size:15px;color:#5b6577">de ${Object.values(porReg).flat().filter((x) => x.var != null).length}</small></div></div></div></div>`;
-  return pagina(titulo, `${esc(nomeA)} × ${dm(B.ini)} a ${dmy(B.fim)} · mesmos dias da semana · dados do Universo (Vendas Lojas)`, "", res + html,
-    `Lojas em ordem da que mais cresceu pra que mais caiu, dentro de cada regional. <b>Cresceu</b> = +5% ou mais · <b>Estável</b> = entre −5% e +5% · <b>Caiu</b> = −5% ou menos. "% meta" compara o atingimento da meta de cada período (p.p. = pontos percentuais).`);
+  html += linha("REDE", ta, tb, "tot") + `</table>`;
+  const tv = ta > 0 ? tb / ta - 1 : null;
+  const res = `<div class="box"><div class="ks"><div class="k"><div class="kr">Rede antes → agora</div><div class="kv" style="font-size:22px">${mil(ta)} → ${mil(tb)}</div></div>
+    <div class="k"><div class="kr">Mudou</div><div class="kv ${corVar(tv)}">${sinal(tv)}</div><div class="ks2">${tb - ta >= 0 ? "+" : "−"}${mil(Math.abs(tb - ta)).replace("−", "")}</div></div>
+    <div class="k"><div class="kr">Lojas que cresceram</div><div class="kv">${cresc} <small style="font-size:16px;color:#5b6577">de ${comp}</small></div></div></div></div>`;
+  return pagina(titulo, `${esc(nomeA)} × ${dm(B.ini)} a ${dmy(B.fim)} · mesmos dias da semana · Universo`, "", res + html,
+    `Dentro de cada regional, da loja que mais cresceu pra que mais caiu. <b class="ok">▲ Cresceu</b> = +5% ou mais · <b>● Estável</b> = entre −5% e +5% · <b class="mal">▼ Caiu</b> = −5% ou menos.`);
 }
 
 // ---- 3 e 5: regional ----
 function regional(X, titulo, sub) {
   const g = X.geral, ord = REGS.filter((r) => X.regs[r]).sort((a, b) => (X.regs[b].pct ?? 0) - (X.regs[a].pct ?? 0));
-  const kp = (rot, v, s, cls = "") => `<div class="k"><div class="kr">${rot}</div><div class="kv ${cls}">${v}</div><div class="ks2">${s}</div></div>`;
-  let h = `<div class="box"><div class="ks">${kp("Venda", mil(g.venda), "meta " + mil(g.meta))}${kp("% da meta", pc(g.pct), g.pct >= 1 ? "bateu a meta" : "faltam " + mil(g.meta - g.venda), corPct(g.pct, 1))}${kp("Margem", pc(g.margem), "lucro ÷ custo")}${kp("Sorte Dobrada", g.sorteQ.toLocaleString("pt-BR") + " un", pc(g.sorteP) + " da venda")}${kp("Garantia", mil(g.gar), pc(g.garP) + " da venda")}${kp("Pacote de serviços", mil(g.pac), pc(g.pacP) + " da venda")}</div></div>`;
-  h += `<table><tr><th class="l">Regional</th><th class="c1">Meta</th><th>Venda</th><th>% da meta</th><th>Falta</th><th class="c1">Margem</th><th class="c1">Sorte (qtd)</th><th>Sorte %</th><th class="c1">Garantia</th><th>Garantia %</th><th class="c1">Pacote</th><th>Pacote %</th></tr>`;
-  ord.forEach((r, i) => { const x = X.regs[r]; h += `<tr><td class="l nm">${i + 1}º · ${r}<small>${LIDER[r]}</small></td><td class="c1">${brl(x.meta)}</td><td><b>${brl(x.venda)}</b></td><td>${barra(x.pct, g.pct)}</td><td>${x.meta > x.venda ? brl(x.meta - x.venda) : "✓ bateu"}</td>
-    <td class="c1">${pc(x.margem)}</td><td class="c1">${x.sorteQ.toLocaleString("pt-BR")}</td><td>${pc(x.sorteP)}</td><td class="c1">${brl(x.gar)}</td><td>${pc(x.garP)}</td><td class="c1">${brl(x.pac)}</td><td>${pc(x.pacP)}</td></tr>`; });
-  h += `<tr class="tot"><td class="l">REDE</td><td class="c1">${brl(g.meta)}</td><td>${brl(g.venda)}</td><td>${pc(g.pct)}</td><td>${g.meta > g.venda ? brl(g.meta - g.venda) : "✓"}</td><td class="c1">${pc(g.margem)}</td><td class="c1">${g.sorteQ.toLocaleString("pt-BR")}</td><td>${pc(g.sorteP)}</td><td class="c1">${brl(g.gar)}</td><td>${pc(g.garP)}</td><td class="c1">${brl(g.pac)}</td><td>${pc(g.pacP)}</td></tr></table>`;
-  return pagina(titulo, sub, "", h, `Regionais em ordem de % da meta. Cores da % da meta: <b class="ok">verde</b> bateu · <b class="bom">azul</b> acima da média da rede · <b class="med">amarelo</b> um pouco abaixo · <b class="mal">vermelho</b> bem abaixo. Margem pela régua do Universo (lucro ÷ custo); Sorte, Garantia e Pacote em % da venda.`);
+  const kp = (rot, v, s2, cls = "") => `<div class="k"><div class="kr">${rot}</div><div class="kv ${cls}">${v}</div><div class="ks2">${s2}</div></div>`;
+  let h = `<div class="box"><div class="ks">${kp("Rede vendeu", mil(g.venda), "meta " + mil(g.meta))}${kp("% da meta", pc(g.pct), g.pct >= 1 ? "bateu a meta ✓" : "faltam " + mil(g.meta - g.venda), corPct(g.pct, 1))}${kp("Margem · Serviços", `${pc(g.margem)} · ${pc(g.pacP)}`, "margem (lucro ÷ custo) · serviços (% da venda)")}</div></div>`;
+  h += `<table><tr><th class="l">Regional</th><th class="c1">Meta</th><th>Vendeu</th><th>% da meta</th><th>Falta</th><th class="c1">Margem</th><th>Serviços</th></tr>`;
+  ord.forEach((r, i) => { const x = X.regs[r]; h += `<tr><td class="l nm">${i + 1}º · ${r}<small>${LIDER[r]}</small></td><td class="c1">${brl(x.meta)}</td><td><b>${brl(x.venda)}</b></td><td>${barra(x.pct, g.pct)}</td><td>${x.meta > x.venda ? brl(x.meta - x.venda) : "✓ bateu"}</td><td class="c1">${pc(x.margem)}</td><td>${pc(x.pacP)}</td></tr>`; });
+  h += `<tr class="tot"><td class="l">REDE</td><td class="c1">${brl(g.meta)}</td><td>${brl(g.venda)}</td><td>${pc(g.pct)}</td><td>${g.meta > g.venda ? brl(g.meta - g.venda) : "✓"}</td><td class="c1">${pc(g.margem)}</td><td>${pc(g.pacP)}</td></tr></table>`;
+  return pagina(titulo, sub, "", h, `Regionais do melhor pro pior em % da meta. <b>Serviços</b> = Sorte Dobrada + Garantia, em % da venda. Cores: <b class="ok">verde</b> bateu · <b class="bom">azul</b> acima da média da rede · <b class="med">amarelo</b> um pouco abaixo · <b class="mal">vermelho</b> bem abaixo.`);
 }
 
 // ---- 4 e 6: por loja ----
 function porLoja(X, titulo, sub, comProj) {
   const g = X.geral, todas = Object.values(X.lojas).filter((l) => REGS.includes(l.reg) && (l.meta > 0 || l.venda > 0));
   [...todas].sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1)).forEach((l, i) => { l.rk = i + 1; });
-  let h = `<table><tr><th class="l">Loja</th><th class="c1">Meta</th><th>Venda</th><th>% da meta</th>${comProj ? `<th>Meta do mês</th><th>Projeção do mês</th>` : `<th>Falta</th>`}<th class="c1">Margem</th><th class="c1">Sorte (qtd)</th><th>Sorte %</th><th class="c1">Garantia %</th><th class="c1">Pacote %</th><th class="c1">Ranking</th></tr>`;
+  const cab = `<tr><th class="l">Loja</th><th class="c1">Meta</th><th>Vendeu</th><th>% da meta</th><th>${comProj ? "Vai fechar o mês em" : "Faltou"}</th><th class="c1">Margem</th><th>Serviços</th><th class="c1">Lugar</th></tr>`;
+  let h = `<table>`;
   for (const r of REGS) {
     const ls = todas.filter((l) => l.reg === r).sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1)), x = X.regs[r];
     if (!ls.length) continue;
-    const projR = comProj ? ls.reduce((s, l) => s + (l.proj || 0), 0) : 0, metaCR = comProj ? ls.reduce((s, l) => s + (l.metaCheia || 0), 0) : 0;
-    h += `<tr class="rg"><td class="l">${r} · ${LIDER[r]}</td><td class="c1">${brl(x.meta)}</td><td>${brl(x.venda)}</td><td>${pc(x.pct)}</td>${comProj ? `<td>${brl(metaCR)}</td><td>${brl(projR)}</td>` : `<td>${x.meta > x.venda ? brl(x.meta - x.venda) : "✓"}</td>`}<td class="c1">${pc(x.margem)}</td><td class="c1">${x.sorteQ}</td><td>${pc(x.sorteP)}</td><td class="c1">${pc(x.garP)}</td><td class="c1">${pc(x.pacP)}</td><td class="c1"></td></tr>`;
+    const projR = ls.reduce((s, l) => s + (l.proj || 0), 0);
+    h += cab + `<tr class="rg"><td class="l">${r} · ${LIDER[r]}</td><td class="c1">${brl(x.meta)}</td><td>${brl(x.venda)}</td><td>${pc(x.pct)}</td><td>${comProj ? brl(projR) : x.meta > x.venda ? brl(x.meta - x.venda) : "✓"}</td><td class="c1">${pc(x.margem)}</td><td>${pc(x.pacP)}</td><td class="c1"></td></tr>`;
     for (const l of ls) h += `<tr><td class="l nm">Loja ${String(l.num).padStart(2, "0")}<small>${esc(l.nome)}</small></td><td class="c1">${brl(l.meta)}</td><td><b>${brl(l.venda)}</b></td><td>${barra(l.pct, g.pct)}</td>
-      ${comProj ? `<td>${l.metaCheia ? brl(l.metaCheia) : "—"}</td><td>${l.proj ? brl(l.proj) : "—"}</td>` : `<td>${l.meta > l.venda ? brl(l.meta - l.venda) : "✓ bateu"}</td>`}
-      <td class="c1">${pc(l.margem)}</td><td class="c1">${l.sorteQ}</td><td>${pc(l.sorteP)}</td><td class="c1">${pc(l.garP)}</td><td class="c1">${pc(l.pacP)}</td><td class="c1"><span class="rk">${l.rk}º</span></td></tr>`;
+      <td>${comProj ? (l.proj ? brl(l.proj) : "—") : l.meta > l.venda ? brl(l.meta - l.venda) : `<b class="ok">✓ bateu</b>`}</td><td class="c1">${pc(l.margem)}</td><td>${pc(l.pacP)}</td><td class="c1"><span class="rk">${l.rk}º</span></td></tr>`;
   }
-  h += `<tr class="tot"><td class="l">REDE</td><td class="c1">${brl(g.meta)}</td><td>${brl(g.venda)}</td><td>${pc(g.pct)}</td>${comProj ? `<td>${brl(todas.reduce((s, l) => s + (l.metaCheia || 0), 0))}</td>` : ""}<td>${comProj ? brl(todas.reduce((s, l) => s + (l.proj || 0), 0)) : g.meta > g.venda ? brl(g.meta - g.venda) : "✓"}</td><td class="c1">${pc(g.margem)}</td><td class="c1">${g.sorteQ}</td><td>${pc(g.sorteP)}</td><td class="c1">${pc(g.garP)}</td><td class="c1">${pc(g.pacP)}</td><td class="c1"></td></tr></table>`;
-  return pagina(titulo, sub, "", h, `Dentro de cada regional, lojas em ordem de % da meta; <b>Ranking</b> = lugar da loja na rede toda. ${comProj ? "<b>Projeção do mês</b> = se a loja continuar no mesmo ritmo em relação à meta, quanto fecha o mês. " : ""}Cores da % da meta: verde bateu · azul acima da média da rede · amarelo um pouco abaixo · vermelho bem abaixo.`);
+  h += `<tr class="tot"><td class="l">REDE</td><td class="c1">${brl(g.meta)}</td><td>${brl(g.venda)}</td><td>${pc(g.pct)}</td><td>${comProj ? brl(todas.reduce((s, l) => s + (l.proj || 0), 0)) : g.meta > g.venda ? brl(g.meta - g.venda) : "✓"}</td><td class="c1">${pc(g.margem)}</td><td>${pc(g.pacP)}</td><td class="c1"></td></tr></table>`;
+  return pagina(titulo, sub, "", h, `Dentro de cada regional, da melhor pra pior loja em % da meta. <b>Lugar</b> = posição da loja na rede toda. ${comProj ? "<b>Vai fechar o mês em</b> = quanto a loja vende no mês se continuar no mesmo ritmo. " : ""}<b>Serviços</b> = Sorte Dobrada + Garantia, em % da venda. Cores: <b class="ok">verde</b> bateu · <b class="bom">azul</b> acima da média da rede · <b class="med">amarelo</b> um pouco abaixo · <b class="mal">vermelho</b> bem abaixo.`);
 }
 
 // projeção: venda até ontem × (meta do mês cheio ÷ meta até ontem) — segue a curva da meta (fim de semana, datas fortes)
@@ -154,7 +145,7 @@ const paginas = [
 ];
 fs.mkdirSync(SAI, { recursive: true });
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: process.env.CHROME_CANAL || "chrome" });
-const page = await browser.newPage({ viewport: { width: 1360, height: 200 }, deviceScaleFactor: 2 });
+const page = await browser.newPage({ viewport: { width: 1100, height: 200 }, deviceScaleFactor: 2 });
 const legendas = [];
 for (const [i, [html, leg]] of paginas.entries()) {
   await page.setContent(html, { waitUntil: "load" });
