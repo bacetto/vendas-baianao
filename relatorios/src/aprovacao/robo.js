@@ -358,6 +358,22 @@ function produtoDia() {
 // Config: relatorios/manha.json (destino, hora, teste). Uma vez por dia; tenta a cada 3 min por 1h; avisa se falhar.
 const mh = { rodando: false, tentou: 0, avisou: null, id: {} };
 const somaDias = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+// período longo às vezes estoura o tempo do portal ("Não foi possível conectar ao servidor"): tenta inteiro 2x;
+// se não der, busca em pedaços de até 5 dias e soma (percentuais recalculados do jeito do Universo).
+async function resumoSeguro(ini, fim) {
+  for (let t = 0; t < 2; t++) { try { return await portal.resumo(ini, fim); } catch (e) { await new Promise((r) => setTimeout(r, 4000)); } }
+  const partes = [];
+  for (let a = ini; a <= fim; a = somaDias(a, 5)) { const b = somaDias(a, 4) < fim ? somaDias(a, 4) : fim; let r = null;
+    for (let t = 0; t < 3 && !r; t++) { try { r = await portal.resumo(a, b); } catch (e) { if (t === 2) throw new Error(`portal não respondeu ${a} a ${b}: ${e.message}`); await new Promise((x) => setTimeout(x, 5000)); } }
+    partes.push(r); }
+  const soma = (xs) => { const o = { mercantil: { meta: 0, venda: 0 }, margem: { lucro: 0, custoVenda: 0 }, sorte: { qtde: 0, valor: 0, metaQtde: 0 }, garantia: { valor: 0, meta: 0 }, pacoteServicos: { valor: 0 } };
+    for (const x of xs) for (const [g, cs] of Object.entries(o)) for (const c in cs) cs[c] += Number(x?.[g]?.[c]) || 0;
+    const v = o.mercantil.venda; o.mercantil.percentualAtingimento = o.mercantil.meta ? v / o.mercantil.meta : 0; o.margem.percentual = o.margem.custoVenda ? o.margem.lucro / o.margem.custoVenda : 0;
+    o.sorte.percentual = v ? o.sorte.valor / v : 0; o.garantia.percentual = v ? o.garantia.valor / v : 0; o.pacoteServicos.percentual = v ? o.pacoteServicos.valor / v : 0; return o; };
+  const junta = (lista, chave) => { const m = new Map(); for (const p of partes) for (const x of p?.[lista] || []) { const k = String(x[chave]).trim(); (m.get(k) || m.set(k, { base: x, xs: [] }).get(k)).xs.push(x); }
+    return [...m.values()].map(({ base, xs }) => ({ ...base, ...soma(xs) })); };
+  return { geral: soma(partes.map((p) => p?.geral)), porRegional: junta("porRegional", "regional"), porLoja: junta("porLoja", "filial") };
+}
 function manha() {
   if (SIMULAR || !portal || mh.rodando || Date.now() - mh.tentou < 3 * 60e3) return;
   let cfg; try { cfg = JSON.parse(fsG.readFileSync("manha.json", "utf8")); } catch { return; }
@@ -376,7 +392,7 @@ function manha() {
     const ult = new Date(Date.UTC(+ontem.slice(0, 4), +ontem.slice(5, 7), 0)).toISOString().slice(0, 10);
     const per = { ontem: [ontem, ontem], mes: [bIni, ontem], cheio: [bIni, ult], anoA: [somaDias(bIni, -364), somaDias(ontem, -364)], mesA: [somaDias(bIni, -28), somaDias(ontem, -28)] };
     const P = {};
-    for (const [k, [i, f]] of Object.entries(per)) P[k] = { ini: i, fim: f, r: await portal.resumo(i, f) };
+    for (const [k, [i, f]] of Object.entries(per)) P[k] = { ini: i, fim: f, r: await resumoSeguro(i, f) };
     if (!P.mes.r?.porLoja?.length || !P.ontem.r?.porLoja?.length) throw new Error("o portal não trouxe as lojas");
     fsG.writeFileSync("/tmp/manha-in.json", JSON.stringify({ P }));
     fsG.rmSync("/tmp/manha", { recursive: true, force: true });
