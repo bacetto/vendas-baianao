@@ -360,8 +360,9 @@ const mh = { rodando: false, tentou: 0, avisou: null, id: {} };
 const somaDias = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 // período longo às vezes estoura o tempo do portal ("Não foi possível conectar ao servidor"): tenta inteiro 2x;
 // se não der, busca em pedaços de até 5 dias e soma (percentuais recalculados do jeito do Universo).
-async function resumoSeguro(ini, fim) {
-  for (let t = 0; t < 2; t++) { try { return await portal.resumo(ini, fim); } catch (e) { await new Promise((r) => setTimeout(r, 4000)); } }
+async function resumoSeguro(ini, fim, pedacos = false) {
+  if (!portal) throw new Error("portal reconectando (tento de novo em 3 min)");
+  if (!pedacos) for (let t = 0; t < 2; t++) { try { return await portal.resumo(ini, fim); } catch (e) { await new Promise((r) => setTimeout(r, 4000)); } }
   const partes = [];
   for (let a = ini; a <= fim; a = somaDias(a, 5)) { const b = somaDias(a, 4) < fim ? somaDias(a, 4) : fim; let r = null;
     for (let t = 0; t < 3 && !r; t++) { try { r = await portal.resumo(a, b); } catch (e) { if (t === 2) throw new Error(`portal não respondeu ${a} a ${b}: ${e.message}`); await new Promise((x) => setTimeout(x, 5000)); } }
@@ -392,7 +393,8 @@ function manha() {
     const ult = new Date(Date.UTC(+ontem.slice(0, 4), +ontem.slice(5, 7), 0)).toISOString().slice(0, 10);
     const per = { ontem: [ontem, ontem], mes: [bIni, ontem], cheio: [bIni, ult], anoA: [somaDias(bIni, -364), somaDias(ontem, -364)], mesA: [somaDias(bIni, -28), somaDias(ontem, -28)] };
     const P = {};
-    for (const [k, [i, f]] of Object.entries(per)) P[k] = { ini: i, fim: f, r: await resumoSeguro(i, f) };
+    // ano/mês passados vão direto em pedaços de 5 dias: consulta inteira pesa no portal e pode derrubar a sessão do robô
+    for (const [k, [i, f]] of Object.entries(per)) P[k] = { ini: i, fim: f, r: await resumoSeguro(i, f, k === "anoA" || k === "mesA") };
     if (!P.mes.r?.porLoja?.length || !P.ontem.r?.porLoja?.length) throw new Error("o portal não trouxe as lojas");
     fsG.writeFileSync("/tmp/manha-in.json", JSON.stringify({ P }));
     fsG.rmSync("/tmp/manha", { recursive: true, force: true });
