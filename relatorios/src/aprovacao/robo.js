@@ -40,6 +40,10 @@ est.solicitados ||= {};
 // 27/11: contagem do dia pro resumo — pedidos "só do Michel" (só Michel aprova ou desconto > 20%) que passaram no Universo e os aprovados pelo robô, por regional
 function diaPedidos() {
   if (est.diaPedidos?.dia === hoje()) return est.diaPedidos;
+  // 16/12: guarda o resumo do dia que acabou (chegaram/aprovados por regional) pra Gestão mostrar qualquer data
+  if (est.diaPedidos?.dia) { const conta = (o) => { const c = {}; for (const r of Object.values(o || {})) c[r] = (c[r] || 0) + 1; return c; };
+    est.diasPedidos ||= {}; est.diasPedidos[est.diaPedidos.dia] = { e: conta(est.diaPedidos.ids), a: conta(est.diaPedidos.aprov) };
+    for (const d of Object.keys(est.diasPedidos).sort().slice(0, -120)) delete est.diasPedidos[d]; }
   const ini = Date.parse(`${hoje()}T03:00:00Z`); // 00h de Salvador
   est.diaPedidos = { dia: hoje(), ids: {}, aprov: {} };
   // começo da contagem no meio do dia: aproveita o que o robô já tinha registrado hoje

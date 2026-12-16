@@ -50,7 +50,7 @@ async function garantirRamo() {
 
 export async function salvar(estado) {
   // histórico curto: últimos 300 eventos / avisos dos últimos 3 dias
-  estado.historico = (estado.historico || []).slice(-300);
+  estado.historico = (estado.historico || []).slice(-3000);   // 16/12: dá pra ver aprovações de qualquer dia na Gestão
   const corte = Date.now() - 3 * 864e5;
   for (const [k, t] of Object.entries(estado.avisados || {})) if (t < corte) delete estado.avisados[k];
   for (let t = 0; t < 3; t++) {

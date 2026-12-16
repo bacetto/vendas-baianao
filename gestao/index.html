@@ -213,21 +213,27 @@ async function robo(){
   const [E,S,L]=await Promise.all([pegaEstado().catch(()=>null),pegaStatus(),regraLivre()]);
   if(!E){$("#robo").innerHTML='<div class="ia"><b>Não consegui abrir os dados do robô agora.</b><p>Tente de novo em instantes.</p></div>';return}
   const vivo=(S?.robo_vivo||[])[0],hojeD=dLoc(Date.now()).toISOString().slice(0,10);
-  const dp=E.diaPedidos&&E.diaPedidos.dia===hojeD?E.diaPedidos:{ids:{},aprov:{}};
-  const entr={},apr={};for(const r of Object.values(dp.ids||{}))entr[r]=(entr[r]||0)+1;for(const r of Object.values(dp.aprov||{}))apr[r]=(apr[r]||0)+1;
+  // 16/12: escolha da data no topo (hoje por padrão)
+  const D0=RB.dia&&RB.dia<=hojeD?RB.dia:hojeD,ehHoje=D0===hojeD,ddm=d=>d.slice(8,10)+"/"+d.slice(5,7),qd=ehHoje?"hoje":"em "+ddm(D0);
+  const hsDia=(E.historico||[]).filter(h=>h.tipo==="APROVADO"&&dLoc(h.t).toISOString().slice(0,10)===D0);
+  let entr={},apr={},semEntr=false;
+  if(ehHoje){const dp=E.diaPedidos&&E.diaPedidos.dia===hojeD?E.diaPedidos:{ids:{},aprov:{}};for(const r of Object.values(dp.ids||{}))entr[r]=(entr[r]||0)+1;for(const r of Object.values(dp.aprov||{}))apr[r]=(apr[r]||0)+1}
+  else if(E.diasPedidos?.[D0]){entr={...E.diasPedidos[D0].e};apr={...E.diasPedidos[D0].a}}
+  else{semEntr=true;const vis=new Set();for(const h of hsDia){if(vis.has(h.pedido))continue;vis.add(h.pedido);apr[h.reg||"?"]=(apr[h.reg||"?"]||0)+1}}
   const tEnt=Object.values(entr).reduce((a,b)=>a+b,0),tApr=Object.values(apr).reduce((a,b)=>a+b,0);
-  const ini={hoje:0,ontem:1,"7d":6}[RB.per],fim=RB.per==="ontem"?1:0;
-  const dia=n=>dLoc(Date.now()-n*864e5).toISOString().slice(0,10);
-  const hs=(E.historico||[]).filter(h=>h.tipo==="APROVADO").filter(h=>{const d=dLoc(h.t).toISOString().slice(0,10);return d>=dia(ini)&&d<=dia(fim)}).sort((a,b)=>b.t-a.t);
+  const hs=hsDia.sort((a,b)=>b.t-a.t);
   const vistos=new Set(),lista=hs.filter(h=>{const k=h.pedido+"|"+dLoc(h.t).toISOString().slice(0,10);if(vistos.has(k))return false;vistos.add(k);return true});
   const regs=["R1","R2","R3","R4"],rg=E.regras||{};
   const f2=v=>typeof v==="number"?v.toLocaleString("pt-BR",{maximumFractionDigits:2})+"%":"—";
   $("#robo").innerHTML=`<div class="ola"><div><h1>🤖 Robô de descontos</h1><p>Aprova sozinho os pedidos que só a gerência geral libera, quando estão dentro das regras. Nunca reprova.</p></div></div>
+  <div class="flt rbData" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 14px"><b style="font-size:14px;color:var(--sub)">Ver o dia:</b>
+    <button data-d="${hojeD}" class="${ehHoje?"on":""}">Hoje</button><button data-d="${dLoc(Date.now()-864e5).toISOString().slice(0,10)}" class="${D0===dLoc(Date.now()-864e5).toISOString().slice(0,10)?"on":""}">Ontem</button>
+    <input type="date" id="rbDia" value="${D0}" max="${hojeD}" style="padding:7px 10px;border:1px solid #d6dbe6;border-radius:10px;font:inherit"></div>
   <div class="kpis">
     <div class="k"><small>Situação</small><b style="color:${vivo?"var(--ok)":"var(--bad)"}">${vivo?"Ligado":"Parado"}</b><div class="s">${vivo?`rodando desde ${hm(vivo.startedAt||vivo.createdAt)}`:"a coleta religa sozinha em até 5 min"}</div></div>
-    <div class="k"><small>Pedidos que chegaram hoje</small><b>${tEnt}</b><div class="s">${regs.map(r=>`${r}: ${entr[r]||0}`).join(" · ")}</div></div>
-    <div class="k"><small>Aprovados pelo robô hoje</small><b style="color:var(--ok)">${tApr}</b><div class="s">${regs.map(r=>`${r}: ${apr[r]||0}`).join(" · ")}</div></div>
-    <div class="k"><small>Não aprovados pelo robô</small><b>${Math.max(0,tEnt-tApr)}</b><div class="s">ficaram pra gerência (fora das regras ou dado faltando) ou ainda em análise</div></div>
+    <div class="k"><small>Pedidos que chegaram ${qd}</small><b>${semEntr?"—":tEnt}</b><div class="s">${semEntr?"esse dia é de antes do robô guardar a contagem":regs.map(r=>`${r}: ${entr[r]||0}`).join(" · ")}</div></div>
+    <div class="k"><small>Aprovados pelo robô ${qd}</small><b style="color:var(--ok)">${tApr}</b><div class="s">${regs.map(r=>`${r}: ${apr[r]||0}`).join(" · ")}</div></div>
+    <div class="k"><small>Não aprovados pelo robô</small><b>${semEntr?"—":Math.max(0,tEnt-tApr)}</b><div class="s">ficaram pra gerência (fora das regras ou dado faltando)${ehHoje?" ou ainda em análise":""}</div></div>
   </div>
   <div class="ia"><b>Regra de hoje: ${L?`desconto até ${f2(L.hoje)} aprova direto${L.especial?" (regra especial só de hoje)":""}`:"—"}</b><p>Acima disso, o robô só aprova se o pedido cumprir as 3 regras do regional: margem do regional no dia (M), desconto máximo (D) e serviços sobre a venda do dia (S). O que não passa vai pro grupo DETALHAMENTO com o motivo, pra gerência decidir. Aprovação do robô sai no portal com a descrição "vendaa".</p></div>
   <div class="duas">
@@ -241,10 +247,10 @@ async function robo(){
       <tr><td>4</td><td>Faltou dado ou ficou fora: <b>não mexe</b> no portal e avisa no grupo com o motivo.</td></tr>
       <tr><td>5</td><td>Boletins no WhatsApp: margem e serviços, lojas abaixo de R$ 5 mil e leads, nos horários da Agenda.</td></tr></table></div>
   </div>
-  <h2>Pedidos aprovados pelo robô</h2>
-  <div class="flt">${[["hoje","Hoje"],["ontem","Ontem"],["7d","Últimos 7 dias"]].map(([k,t])=>`<button data-p="${k}" class="${RB.per===k?"on":""}">${t}</button>`).join("")}</div>
-  ${lista.length?`<table class="tb"><tr><th>Quando</th><th>Pedido</th><th>Regional</th><th class="n">Desconto</th></tr>${lista.map(h=>{const d=dLoc(h.t).toISOString();return `<tr><td>${RB.per==="hoje"?"":d.slice(8,10)+"/"+d.slice(5,7)+" "}${d.slice(11,16)}</td><td><b>${esc(h.pedido)}</b></td><td>${esc(h.reg||"—")}</td><td class="n">${f2(Math.round((h.desc||0)*100)/100)}</td></tr>`}).join("")}</table><p style="color:var(--sub);font-size:12px;margin:8px 2px">${lista.length} pedido${lista.length>1?"s":""}${RB.per==="7d"?" (o registro guarda as últimas 300 aprovações)":""}.</p>`:`<div class="ia"><p>Nenhum pedido aprovado pelo robô nesse período.</p></div>`}`;
-  $("#robo .flt").onclick=e=>{const p=e.target.dataset.p;if(p){RB.per=p;robo()}};
+  <h2>Pedidos aprovados pelo robô ${qd}</h2>
+  ${lista.length?`<table class="tb"><tr><th>Quando</th><th>Pedido</th><th>Regional</th><th class="n">Desconto</th></tr>${lista.map(h=>{const d=dLoc(h.t).toISOString();return `<tr><td>${d.slice(11,16)}</td><td><b>${esc(h.pedido)}</b></td><td>${esc(h.reg||"—")}</td><td class="n">${f2(Math.round((h.desc||0)*100)/100)}</td></tr>`}).join("")}</table><p style="color:var(--sub);font-size:12px;margin:8px 2px">${lista.length} pedido${lista.length>1?"s":""}.</p>`:`<div class="ia"><p>Nenhum pedido aprovado pelo robô ${qd}.</p></div>`}`;
+  $("#robo .rbData").onclick=e=>{const d=e.target.dataset.d;if(d){RB.dia=d;robo()}};
+  $("#rbDia").onchange=e=>{if(e.target.value){RB.dia=e.target.value;robo()}};
 }
 
 (async()=>{
