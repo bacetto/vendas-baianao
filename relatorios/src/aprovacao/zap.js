@@ -61,13 +61,23 @@ export async function zap({ pasta = "sessao-aprov", onTexto } = {}) {
   };
 
   let enviando = false;
+  // 16/12: número → o jid de verdade no WhatsApp (em Salvador muita conta é sem o 9: 5571981053362 → 557181053362).
+  // Sem isso a mensagem "vai" pra um jid que não existe e some sem erro.
+  const jids = new Map();
+  async function jidDoNumero(para) {
+    const n = para.replace(/\D/g, "").replace(/^(?!55)/, "55");
+    if (jids.has(n)) return jids.get(n);
+    const vars = [n]; if (/^55\d{2}9\d{8}$/.test(n)) vars.push(n.slice(0, 4) + n.slice(5)); else if (/^55\d{2}\d{8}$/.test(n)) vars.push(n.slice(0, 4) + "9" + n.slice(4));
+    for (const v of vars) { const [r] = (await sock.onWhatsApp(v).catch(() => [])) || []; if (r?.exists && r.jid) { jids.set(n, r.jid); return r.jid; } }
+    console.log(`⚠️ número ${n} não achado no WhatsApp`); return `${n}@s.whatsapp.net`;
+  }
   async function esvaziar() {
     if (enviando) return;
     enviando = true;
     try { while (aberto && fila.length) {
       const { para, texto, citar, ok } = fila[0];
       try {
-        const jid = para === "eu" ? jidNormalizedUser(sock.user.id) : para.includes("@") ? para : `${para.replace(/\D/g, "").replace(/^(?!55)/, "55")}@s.whatsapp.net`;
+        const jid = para === "eu" ? jidNormalizedUser(sock.user.id) : para.includes("@") ? para : await jidDoNumero(para);
         // 12/12: texto OU mensagem pronta (ex.: { image, caption }) — imagens não entram no reenvio automático
         const r = await sock.sendMessage(jid, typeof texto === "string" ? { text: texto } : texto, citar ? { quoted: citar } : undefined);
         if (r?.key?.id) { meus.add(r.key.id); if (para !== "eu" && typeof texto === "string") enviados.set(r.key.id, { t: Date.now(), para, texto, entregue: false }); }
