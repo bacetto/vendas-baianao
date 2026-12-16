@@ -366,6 +366,7 @@ function manha() {
   const teste = cfg.teste?.data === d && cfg.teste?.para && est.manhaTeste !== `${d}|${cfg.teste.para}`;
   const diario = cfg.destino && agoraMin >= ini && agoraMin < ini + 60 && est.manha !== d;
   if (!teste && !diario) return;
+  est.manhaTentou = new Date().toISOString(); sujo = true;
   const para = teste ? String(cfg.teste.para) : String(cfg.destino);
   mh.rodando = true; mh.tentou = Date.now();
   (async () => {
@@ -388,6 +389,7 @@ function manha() {
     console.log(`✅ Relatório da manhã enviado (${teste ? "teste" : "diário"})`);
   })().catch((e) => {
     console.log("⚠️ relatório da manhã falhou:", String(e.message).slice(0, 160));
+    est.manhaErro = `${new Date().toISOString()} ${String(e.message).slice(0, 300)}`; sujo = true;
     const ch = `${d}-${teste ? "t" : "d"}`;
     if ((teste || agoraMin >= ini + 45) && mh.avisou !== ch) { mh.avisou = ch; wa.enviar("eu", `⚠️ *Relatório da manhã* não saiu: ${String(e.message).slice(0, 140)}`); }
   }).finally(() => { mh.rodando = false; });
