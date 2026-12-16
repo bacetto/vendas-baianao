@@ -174,6 +174,7 @@ const r2 = (n) => Math.round(Number(n) * 100) / 100;
 // Como até 20% nunca entra no robô, na prática vale pros pedidos entre 20,01% e 25%.
 // 10/12 10:30 (Gabriel): ATÉ ELE AVISAR, aprova direto até 30% (11:33: subiu pra 35%), sem olhar margem nem serviço (mesmos pedidos de sempre). Pra voltar: 25.
 const LIVRE_PADRAO = 35;
+const LOJA_LIVRE = { 30: 50 };   // loja → % de desconto que aprova direto (16/12: Bonocô 50%)
 export function livreHoje() { const d = LIVRE_DIA[new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)]; return typeof d === "number" ? d : LIVRE_PADRAO; }
 export function regraHoje(regra) {
   const dia = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), x = REGRAS_DIA[dia];
@@ -192,6 +193,9 @@ export function decidir(item, regional, e, base) {
   const regra = regraPedido(regraHoje(e.regras[regional] || {}), item);
   const desc = item?.discountPercentage;
   if (e.pausado) return { acao: "MANUAL", motivo: "robô pausado" };
+  // 16/12 09:50 (Gabriel): SÓ a loja 30 (Bonocô) aprova direto até 50%, sem olhar margem nem serviço — até ele avisar
+  { const lj = Number(String(item?.branchCode || "").trim().slice(-3)), lim = LOJA_LIVRE[lj];
+    if (typeof lim === "number" && ok(desc) && desc >= 0 && r2(desc) <= lim) return { acao: "APROVAR", livre: true, motivo: `desconto ${pct(desc)} (loja ${lj}: até ${lim}% liberado)` }; }
   { const lv = livreHoje(); if (typeof lv === "number" && ok(desc) && desc >= 0 && r2(desc) <= lv) return { acao: "APROVAR", livre: true, motivo: `desconto ${pct(desc)}` }; }
   if (!REGIONAIS.includes(regional)) return { acao: "MANUAL", motivo: `loja sem regional (${regional || "?"})` };
   if (!ok(regra.min) || !ok(regra.max) || !ok(regra.serv)) return { acao: "MANUAL", motivo: `${regional} sem as 3 regras (M, D e S) cadastradas` };
