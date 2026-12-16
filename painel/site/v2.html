@@ -178,7 +178,7 @@ function metaDoDia(dia,reg){const M=(reg?D.diario.porRegional?.[reg]?.meta:D.dia
 const fmtH=m=>`${Math.floor(m/60)}h${m%60?String(m%60).padStart(2,"0"):""}`;
 function colReg(reg){return reg?1+Number(reg.slice(1)):1}
 function graficoDia(dia,reg,nome){
-  const H0=420,H1=1320,W=900,H=250,L=52,R=78,T=14,Bm=26,hist=D.historicoHoras||{};
+  const H0=420,H1=1320,W=900,H=250,L=52,R=150,T=14,Bm=26,hist=D.historicoHoras||{};   // 16/12: margem direita maior pros rótulos
   const k=colReg(reg),A=(hist[dia]||[]).map(p=>[p[0],p[k]||0]),ant=mesAntDe(dia),B=(hist[ant]||[]).map(p=>[p[0],p[k]||0]),sem=semanaAntDe(dia),C=(hist[sem]||[]).map(p=>[p[0],p[k]||0]),md=metaDoDia(dia,reg);
   // meta do dia distribuída por igual das 8h às 20h
   const Mt=md?[[H0,0],[480,0],[1200,md],[H1,md]]:[];
@@ -192,14 +192,29 @@ function graficoDia(dia,reg,nome){
   const ehHoje=dia===D.periodos.hoje.inicio;
   // mesmo dia da semana passada, no mesmo horário da última leitura de hoje
   const ateM=(arr,m)=>{let r=null;for(const p of arr){if(p[0]<=m)r=p;else break}return r},cS=u&&C.length?ateM(C,u[0]):null,vS=cS&&cS[1]?u[1]/cS[1]-1:null;
+  // 16/12: rótulos do fim das linhas na margem direita, um embaixo do outro (sem sobrepor nem cortar)
+  function rotulos(){
+    const ls=[];
+    if(md)ls.push({y:y(md),h:26,t:`<tspan style="fill:var(--meta)">meta do dia</tspan><tspan x="X" dy="13" style="font-weight:700;fill:var(--meta)">${mil(md)}</tspan>`});
+    if(C.length)ls.push({y:y(C[C.length-1][1]),h:14,t:`<tspan style="fill:#c46a10;font-weight:600">${dsem(sem)} ${dd(sem)} · ${mil(C[C.length-1][1])}</tspan>`});
+    if(B.length)ls.push({y:y(B[B.length-1][1]),h:14,t:`<tspan style="fill:#7d859b">${dd(ant)} · ${mil(B[B.length-1][1])}</tspan>`});
+    let fora="";
+    if(A.length){const t=`${fmtH(u[0])} · ${mil(u[1])}`;if(x(u[0])>W-R-40)ls.push({y:y(u[1]),h:14,t:`<tspan style="font-weight:700;fill:var(--ink)">${t}</tspan>`});
+      else fora=`<text x="${x(u[0])+9}" y="${Math.min(H-Bm-4,y(u[1])+16)}" style="font-weight:700;fill:var(--ink)">${t}</text>`;}
+    ls.sort((a,b)=>a.y-b.y);let ult=T+2;
+    for(const l of ls){l.yy=Math.max(l.y+4,ult+11);ult=l.yy+l.h-11;}
+    const sob=ult-(H-Bm);if(sob>0)for(const l of ls)l.yy-=sob;
+    const X=W-R+8;
+    return fora+ls.map(l=>`<text x="${X}" y="${l.yy.toFixed(1)}" style="font-size:11.5px">${l.t.replace(/x="X"/g,`x="${X}"`)}</text>`).join("");
+  }
   return `<b>${ehHoje?"Hoje":dd(dia)} hora a hora · ${nome||"todas as lojas"}${md&&u?` <span style="font-weight:600;color:${cor(q)}">· ${pct(q)} da meta do dia</span>`:""}${vS!=null?` <span style="font-weight:600;color:${vS>=0?"var(--ok,#0e9f6e)":"var(--red)"}">· ${vS>=0?"+":""}${(vS*100).toLocaleString("pt-BR",{maximumFractionDigits:0})}% vs ${dsem(sem)} ${dd(sem)} no mesmo horário</span>`:""}</b>
   <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;margin-top:6px">${grade}${eixo}
-  ${B.length?`<path d="${path(B)}" fill="none" stroke="#9aa1b5" stroke-width="2" stroke-dasharray="5 4"/><text x="${x(B[B.length-1][0])+6}" y="${y(B[B.length-1][1])-6}">${dd(ant)} · ${mil(B[B.length-1][1])}</text>`:""}
-  ${C.length?`<path d="${path(C)}" fill="none" stroke="#f08a24" stroke-width="2.2" stroke-linejoin="round"/><text x="${x(C[C.length-1][0])+6}" y="${y(C[C.length-1][1])+14}" style="fill:#c46a10;font-weight:600">${dsem(sem)} ${dd(sem)} · ${mil(C[C.length-1][1])}</text>`:""}
-  ${Mt.length?`<path d="${path(Mt)}" fill="none" stroke="var(--meta)" stroke-width="2.5"/><text x="${W-R+6}" y="${y(md)-4}" style="fill:var(--meta)">meta do dia</text><text x="${W-R+6}" y="${y(md)+10}" style="font-weight:700;fill:var(--meta)">${mil(md)}</text>`:""}
+  ${B.length?`<path d="${path(B)}" fill="none" stroke="#9aa1b5" stroke-width="2" stroke-dasharray="5 4"/>`:""}
+  ${C.length?`<path d="${path(C)}" fill="none" stroke="#f08a24" stroke-width="2.2" stroke-linejoin="round"/>`:""}
+  ${Mt.length?`<path d="${path(Mt)}" fill="none" stroke="var(--meta)" stroke-width="2.5"/>`:""}
   ${A.length?`<path d="${path(A)}" fill="none" stroke="var(--navy)" stroke-width="3" stroke-linejoin="round"/>
-  <circle cx="${x(u[0])}" cy="${y(u[1])}" r="5" fill="var(--red)" stroke="#fff" stroke-width="2"/>
-  <text x="${x(u[0])+9}" y="${y(u[1])+14}" style="font-weight:700;fill:var(--ink)">${fmtH(u[0])} · ${mil(u[1])}</text>`:""}
+  <circle cx="${x(u[0])}" cy="${y(u[1])}" r="5" fill="var(--red)" stroke="#fff" stroke-width="2"/>`:""}
+  ${rotulos()}
   <rect class="grafHitDia" data-dia="${dia}" data-reg="${reg||""}" data-nome="${esc(nome||"")}" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-Bm}" fill="transparent"/></svg>
   <div class="nota">Venda acumulada do dia, lida a cada 5 min${C.length?` · <b style="color:#c46a10">laranja: ${dsem(sem)} ${dd(sem)} (mesmo dia da semana passada)</b>`:` · o mesmo dia da semana passada aparece quando houver registro dele`}${B.length?` · tracejado: ${dd(ant)} (mesmo dia do mês passado)`:` · o mesmo dia do mês passado aparece quando houver registro dele (começou em ${dd(diasHist().slice(-1)[0]||dia)})`}${md?" · meta do dia distribuída por igual das 8h às 20h":""}.</div>`;
 }
@@ -1158,7 +1173,7 @@ function render(){
 }
 
 // versão nova do painel publicada? recarrega sozinho (o navegador guarda a página antiga em cache por alguns minutos)
-const VERSAO="2026-12-13a";
+const VERSAO="2026-12-16a";
 async function confereVersao(){try{const h=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=h.match(/const VERSAO="([^"]+)"/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}}
 setInterval(confereVersao,3*60*1000);setTimeout(confereVersao,5000);
 // 10/12: aba escondida não consulta (economiza o servidor de acesso); ao voltar pra aba, atualiza na hora
