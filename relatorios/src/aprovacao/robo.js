@@ -353,6 +353,46 @@ function produtoDia() {
   }).finally(() => { pd.rodando = false; });
 }
 
+// 16/12 (Gabriel): relatório da manhã — 6 imagens (src/manha.js) com os resumos do Universo (Vendas Lojas) de:
+// ontem, mês até ontem, mês cheio (metas), mesmos dias da semana do ano passado (−364 d) e do mês passado (−28 d).
+// Config: relatorios/manha.json (destino, hora, teste). Uma vez por dia; tenta a cada 3 min por 1h; avisa se falhar.
+const mh = { rodando: false, tentou: 0, avisou: null, id: {} };
+const somaDias = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+function manha() {
+  if (SIMULAR || !portal || mh.rodando || Date.now() - mh.tentou < 3 * 60e3) return;
+  let cfg; try { cfg = JSON.parse(fsG.readFileSync("manha.json", "utf8")); } catch { return; }
+  const b = bahia(), d = hoje(), agoraMin = b.getUTCHours() * 60 + b.getUTCMinutes();
+  const [hh, mm] = String(cfg.hora || "07:40").split(":").map(Number), ini = hh * 60 + mm;
+  const teste = cfg.teste?.data === d && cfg.teste?.para && est.manhaTeste !== `${d}|${cfg.teste.para}`;
+  const diario = cfg.destino && agoraMin >= ini && agoraMin < ini + 60 && est.manha !== d;
+  if (!teste && !diario) return;
+  const para = teste ? String(cfg.teste.para) : String(cfg.destino);
+  mh.rodando = true; mh.tentou = Date.now();
+  (async () => {
+    const dest = /^\d{10,13}$/.test(para) ? para : (mh.id[para] ||= await wa.grupo(para));
+    if (!dest) throw new Error(`não achei o destino "${para}"`);
+    const ontem = somaDias(d, -1), bIni = ontem.slice(0, 8) + "01";
+    const ult = new Date(Date.UTC(+ontem.slice(0, 4), +ontem.slice(5, 7), 0)).toISOString().slice(0, 10);
+    const per = { ontem: [ontem, ontem], mes: [bIni, ontem], cheio: [bIni, ult], anoA: [somaDias(bIni, -364), somaDias(ontem, -364)], mesA: [somaDias(bIni, -28), somaDias(ontem, -28)] };
+    const P = {};
+    for (const [k, [i, f]] of Object.entries(per)) P[k] = { ini: i, fim: f, r: await portal.resumo(i, f) };
+    if (!P.mes.r?.porLoja?.length || !P.ontem.r?.porLoja?.length) throw new Error("o portal não trouxe as lojas");
+    fsG.writeFileSync("/tmp/manha-in.json", JSON.stringify({ P }));
+    fsG.rmSync("/tmp/manha", { recursive: true, force: true });
+    await roda("node", ["src/manha.js", "/tmp/manha-in.json", "/tmp/manha"]);
+    const { legendas } = JSON.parse(fsG.readFileSync("/tmp/manha/manha.json", "utf8"));
+    if (teste) wa.enviar(dest, "🧪 *TESTE — relatório da manhã* (novo formato, 6 imagens)");
+    legendas.forEach((leg, i) => wa.enviar(dest, { image: fsG.readFileSync(`/tmp/manha/manha-${i + 1}.png`), caption: leg }));
+    if (teste) est.manhaTeste = `${d}|${cfg.teste.para}`; else est.manha = d;
+    sujo = true;
+    console.log(`✅ Relatório da manhã enviado (${teste ? "teste" : "diário"})`);
+  })().catch((e) => {
+    console.log("⚠️ relatório da manhã falhou:", String(e.message).slice(0, 160));
+    const ch = `${d}-${teste ? "t" : "d"}`;
+    if ((teste || agoraMin >= ini + 45) && mh.avisou !== ch) { mh.avisou = ch; wa.enviar("eu", `⚠️ *Relatório da manhã* não saiu: ${String(e.message).slice(0, 140)}`); }
+  }).finally(() => { mh.rodando = false; });
+}
+
 async function ciclo() {
   // grupo de avisos criado depois: procura de novo a cada 10 min
   if (!avisosId && Date.now() - avisosEm > 10 * 60e3 && (await acharAvisos())) avisar(`✅ Grupo de avisos conectado.\n\n${textoRegras(est)}\n\nMande *ajuda* pra ver os comandos.`);
@@ -371,6 +411,7 @@ async function ciclo() {
   gestores();
   lideresPrint();
   produtoDia();
+  manha();
   // 24/11 ~17:40: Gabriel pediu pra mandar ao Michel agora a venda do DIA até o momento (uma vez só)
   if (!SIMULAR && !est.ajustes.includes("agora-2026-11-24-dia") && hoje() === "2026-11-24" && est.fotos?.[17] && Object.keys(nomeLoja).length && !jan.agora) {
     jan.agora = true;

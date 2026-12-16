@@ -146,6 +146,8 @@ export async function abrirPortal() {
     },
     // histórico (já decididos) de um número de pedido
     historico: async (pedido) => (await chamar("get", `/regras-desconto/historico-orcamentos?aba=analisados&page=1&pageSize=10&search=${encodeURIComponent(pedido)}`)).items || [],
+    // 16/12: resumo da tela Vendas Lojas de um período qualquer (relatório da manhã)
+    resumo: async (ini, fim) => { const r = await chamar("get", `/vendas-lojas/resumo?dataInicio=${ini}&dataFim=${fim}`); return r?.data ?? r; },
     // 14/12 (Gabriel): print da tela Vendas Lojas (cartões do topo + "Resultado por Regional") do dia de hoje,
     // numa aba à parte (mesmo login) pra não mexer na aba que o robô usa pra aprovar. Devolve o PNG (Buffer).
     printRegional: async (dia) => {
