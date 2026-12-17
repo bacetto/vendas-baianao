@@ -334,6 +334,8 @@ function lideresPrint() {
 // o texto é montado por src/produto-dia.js (SO_TEXTO=1) com o dados.enc do painel. Uma vez por hora, até :40.
 const pd = { rodando: false, tentou: 0, avisou: null };
 function produtoDia() {
+  if (!SIMULAR && wa && !est.grupoAutoAvisado) { est.grupoAutoAvisado = Date.now(); sujo = true;
+    wa.enviar("eu", "✅ *Automações Baianão* — daqui pra frente os avisos, relatórios e a Quarta Dobrada que iam pro WhatsApp do Michel chegam aqui neste grupo."); }
   if (SIMULAR || pd.rodando || Date.now() - pd.tentou < 2 * 60e3) return;
   let cfg; try { cfg = JSON.parse(fsG.readFileSync("produto-dia.json", "utf8")); } catch { return; }
   const b = bahia(), h = b.getUTCHours(), min = b.getUTCMinutes(), d = hoje();

@@ -64,6 +64,17 @@ export async function zap({ pasta = "sessao-aprov", onTexto } = {}) {
   // 16/12: número → o jid de verdade no WhatsApp (em Salvador muita conta é sem o 9: 5571981053362 → 557181053362).
   // Sem isso a mensagem "vai" pra um jid que não existe e some sem erro.
   const jids = new Map();
+  const GRUPO_AUTO = process.env.GRUPO_AUTOMACOES || "AUTOMAÇÕES BAIANÃO";
+  const numED = (process.env.EDNILSON_NUM || "").replace(/\D/g, "").replace(/^(?!55)/, "55");
+  let grupoAuto = undefined;
+  async function paraGrupo(para) {
+    const d = String(para).replace(/\D/g, "").replace(/^(?!55)/, "55");
+    if (!(para === "eu" || (numED.length > 4 && !String(para).includes("@") && d === numED))) return null;
+    if (grupoAuto === undefined) { try { const n = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+      const gs = Object.values(await sock.groupFetchAllParticipating()); grupoAuto = gs.find((g) => n(g.subject) === n(GRUPO_AUTO))?.id || null; } catch { return null; }
+      console.log(grupoAuto ? `✅ grupo ${GRUPO_AUTO} achado` : `⚠️ grupo ${GRUPO_AUTO} não achado — mando como antes`); }
+    return grupoAuto;
+  }
   async function jidDoNumero(para) {
     const n = para.replace(/\D/g, "").replace(/^(?!55)/, "55");
     if (jids.has(n)) return jids.get(n);
@@ -77,7 +88,9 @@ export async function zap({ pasta = "sessao-aprov", onTexto } = {}) {
     try { while (aberto && fila.length) {
       const { para, texto, citar, ok } = fila[0];
       try {
-        const jid = para === "eu" ? jidNormalizedUser(sock.user.id) : para.includes("@") ? para : await jidDoNumero(para);
+        // 17/12 (Gabriel): o que ia pro próprio WhatsApp do robô ("eu") ou pro Michel (EDNILSON_NUM) vai pro grupo AUTOMAÇÕES BAIANÃO
+        const pg = await paraGrupo(para);
+        const jid = pg || (para === "eu" ? jidNormalizedUser(sock.user.id) : para.includes("@") ? para : await jidDoNumero(para));
         // 12/12: texto OU mensagem pronta (ex.: { image, caption }) — imagens não entram no reenvio automático
         const r = await sock.sendMessage(jid, typeof texto === "string" ? { text: texto } : texto, citar ? { quoted: citar } : undefined);
         if (r?.key?.id) { meus.add(r.key.id); if (para !== "eu" && typeof texto === "string") enviados.set(r.key.id, { t: Date.now(), para, texto, entregue: false }); }
