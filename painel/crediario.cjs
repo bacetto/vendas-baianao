@@ -24,7 +24,7 @@ async function coletarCrediario(lista) {
   let api = null; try { if (req(64665)?.x1?.get) api = req(64665).x1; } catch (e) {}
   if (!api) for (const m of Object.values(req.c || {})) { const x = m?.exports?.x1; if (x?.get && x?.post) { api = x; break; } }
   if (!api) throw new Error("cliente de API do portal não encontrado");
-  const out = [], t0 = Date.now();
+  const out = (self.__crediario = []), t0 = Date.now();   // o que já chegou fica visível pro coletor, se ele não puder esperar o resto
   for (const p of lista) {
     if (Date.now() - t0 > 25e3) break;
     let relogio;

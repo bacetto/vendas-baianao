@@ -174,7 +174,10 @@ try {
   }
   // fica na base (raw), que é guardada: se a coleta reiniciar, os períodos já lidos continuam
   try {
-    const lidos = await credLido;
+    // o painel não espera pelo crediário: depois da leitura principal, no máximo 8 s; aí segue com o que já chegou
+    let relogio;
+    const lidos = await Promise.race([credLido, new Promise((ok) => { relogio = setTimeout(() => ok(page.evaluate(() => self.__crediario || [])), 8e3); })]);
+    clearTimeout(relogio);
     for (const l of lidos) if (l.erro) console.log(`⚠️ crediário (${l.k}):`, l.erro.slice(0, 80));
     raw.crediario = juntar(base?.crediario, lidos, raw.filiais);
     if (raw.crediario.periodos.hoje) { fs.writeFileSync("saida/crediario.json", JSON.stringify(raw.crediario)); console.log(`✅ crediário: ${lidos.filter((l) => l.r).map((l) => l.k).join(", ") || "nada novo"}`); }

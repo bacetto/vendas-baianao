@@ -18,4 +18,4 @@ const g = juntar(null, [{ k: "mes", ...P.mes, erro: "x" }, { k: "mesAteOntem", .
 a.deepEqual(ks(g, 1).slice(1), ["mesAntParcial", "ontem"]);                                  // período que falha não trava os outros
 a.ok(!pendentes(periodosPainel(Date.parse("2026-12-01T12:00:00Z")), null).some((x) => x.k === "mesAteOntem")); // dia 1: sem dia fechado
 globalThis.self = { webpackChunk_N_E: { push: ([, , fn]) => fn(Object.assign(() => ({ x1: { get: async (u) => { if (/12-01/.test(u)) throw new Error("fora do ar"); return r; } } }), { c: {} })) } };
-coletarCrediario(pendentes(P, null, t0)).then((l) => { a.deepEqual(l.map((x) => [x.k, !!x.r]), [["hoje", true], ["mes", false], ["mesAteOntem", false]]); console.log("ok"); });
+coletarCrediario(pendentes(P, null, t0)).then((l) => { a.equal(self.__crediario, l); a.deepEqual(l.map((x) => [x.k, !!x.r]), [["hoje", true], ["mes", false], ["mesAteOntem", false]]); console.log("ok"); });
