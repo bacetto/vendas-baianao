@@ -50,10 +50,11 @@ th,th:first-child{background:var(--gray-benefit);padding:0}
 th button{all:unset;box-sizing:border-box;width:100%;min-width:76px;white-space:normal;line-height:1.3;padding:9px 10px;cursor:pointer;font:600 12px Poppins,sans-serif;color:var(--ink)}
 th button:focus-visible{outline:3px solid #7f9bd6;outline-offset:-3px}
 tbody tr:hover td{background:#f4f6fa}tfoot td{font-weight:600}td.p{font-weight:600;color:var(--blue-deep)}
+#faixa{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 0 6px}#faixa label{font-weight:500}.aviso{color:var(--red-topo);font-weight:600}
 #dica{position:fixed;display:none;pointer-events:none;background:var(--ink);color:#fff;padding:8px 12px;border-radius:8px;font-size:13px;z-index:9}
 .msg{padding:60px 0;text-align:center}
 @media(max-width:800px){header{position:static}.top,main{padding:12px 16px}.dois{grid-template-columns:1fr}.hero{display:grid;grid-template-columns:1fr 1fr;gap:16px}.hero>:first-child{grid-column:1/-1}.fato{padding:0}.fato b{font-size:18px}.tabs{margin:0;overflow-x:auto;width:100%;padding:3px}.barra{grid-template-columns:1fr auto;gap:4px 12px}.trilho{grid-column:1/-1;grid-row:2}.cab h2{width:100%}.cab input{flex:1;min-width:0}.grafico{overflow-x:auto}.grafico svg{min-width:680px}}
-@media print{header{position:static}.tabs,.cab input,.cab select,.pill{display:none}}
+@media print{header{position:static}.tabs,#faixa,.cab input,.cab select,.pill{display:none}}
 </style>
 <script src="/vendas-baianao/porteiro.js"></script>
 </head>
@@ -70,7 +71,7 @@ const pc=v=>((v||0)*100).toLocaleString("pt-BR",{minimumFractionDigits:1,maximum
 const dm=d=>d.slice(8,10)+"/"+d.slice(5,7);
 const MES=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
 const hojeBA=()=>new Date(Date.now()-3*36e5).toISOString().slice(0,10);
-let D=null,SHA="",CHAVE="",per="mes",fin="",reg="",busca="",ord={k:"cred",asc:false},linhas=[];
+let D=null,SHA="",CHAVE="",per="mes",fin="",reg="",busca="",ci="",cf="",DIAS=null,DIAS_DE="",ord={k:"cred",asc:false},linhas=[];
 const forma=s=>D.formas[s]||[s,"Outros"],ehCred=s=>forma(s)[1]==="Crediário",sel=s=>fin?s===fin:ehCred(s);
 const sinal=v=>(v>=0?"▲ +":"▼ ")+pc(v),nomeFin=()=>fin?forma(fin)[0]:"Crediário";
 
@@ -93,7 +94,7 @@ async function carrega(){
       if(r.ok)c=await abre(await r.json(),CHAVE);
       else{r=await fetch(base+"dados.enc");if(!r.ok)throw 0;c=(await abre(await r.json(),CHAVE)).crediario} // coleta de antes do arquivo próprio
       if(!c?.periodos?.hoje)throw 0;
-      const mudou=JSON.stringify(c)!==JSON.stringify(D);D=c;SHA=u.sha;if(mudou){const e=document.activeElement,digitando=e?.id==="busca"&&e.selectionStart;render();if(digitando!==false){$("#busca").focus({preventScroll:true});$("#busca").setSelectionRange(digitando,digitando)}}
+      const mudou=JSON.stringify(c)!==JSON.stringify(D);D=c;SHA=u.sha;await carregaDias();if(mudou&&!document.activeElement?.closest("#faixa")){const e=document.activeElement,digitando=e?.id==="busca"&&e.selectionStart;render();if(digitando!==false){$("#busca").focus({preventScroll:true});$("#busca").setSelectionRange(digitando,digitando)}}
     }
   }catch(e){if(!D)$("#app").innerHTML='<p class="msg">Os dados do crediário ainda não chegaram. A página tenta de novo sozinha a cada minuto.</p>'}
   if(D)relogio();
@@ -101,11 +102,44 @@ async function carrega(){
 setInterval(()=>{if(!escondida())carrega()},60e3);
 document.addEventListener("visibilitychange",()=>{if(!escondida())carrega()});
 
-const atual=()=>D.periodos[per]?per:"hoje";
+// dia a dia: arquivo maior, só baixa quando alguém escolhe as datas (e de novo se o dia virou ou se ainda falta dia no período)
+async function carregaDias(){
+  if(per!=="custom"||!SHA||(DIAS&&DIAS_DE===D.periodos.hoje.inicio&&!periodoCustom().faltam))return;
+  try{const r=await fetch(`https://raw.githubusercontent.com/bacetto/vendas-baianao/${SHA}/crediario-dias.enc`);if(r.ok){DIAS=await abre(await r.json(),CHAVE);DIAS_DE=D.periodos.hoje.inicio}}catch(e){}
+}
+const maisDias=(d,n)=>new Date(Date.parse(d+"T12:00:00Z")+n*864e5).toISOString().slice(0,10);
+function faixa(){
+  const hi=D.periodos.hoje.inicio,lo=Object.keys(DIAS||{}).sort()[0]||hi,lim=d=>d<lo?lo:d>hi?hi:d,b=lim(cf||hi),a=lim(ci||maisDias(hi,-6));
+  return a>b?[b,a,lo,hi]:[a,b,lo,hi];
+}
+function periodoCustom(){
+  const [ini,fim,,hi]=faixa(),H=D.periodos.hoje,p={inicio:ini,fim,lidoEm:H.lidoEm,metodos:{},lojas:{},dias:[],faltam:0};
+  for(let d=ini;d<=fim;d=maisDias(d,1)){
+    const x=d===hi?{m:H.metodos,j:H.lojas}:DIAS?.[d];if(!x){p.faltam++;continue}
+    for(const [s,[q,v]] of Object.entries(x.m)){const y=p.metodos[s]||=[0,0];y[0]+=q;y[1]+=v}
+    const f={};let c=0,t=0;
+    for(const [n,m] of Object.entries(x.j)){const l=p.lojas[n]||={};for(const [s,v] of Object.entries(m)){l[s]=(l[s]||0)+v;t+=v;if(ehCred(s)){c+=v;f[s]=(f[s]||0)+v}}}
+    p.dias.push([d,c,t,f]);
+  }
+  return p;
+}
+function barraFaixa(p){
+  const [a,b,lo,hi]=faixa();
+  return `<div id="faixa"><label>De <input type="date" id="ci" value="${a}" min="${lo}" max="${hi}"></label><label>até <input type="date" id="cf" value="${b}" min="${lo}" max="${hi}"></label><button class="pill" data-n="0">Só o dia ${dm(a)}</button>${[7,15,30].map(n=>`<button class="pill" data-n="${n}">Últimos ${n} dias</button>`).join("")}</div>
+  <p class="sub${p.faltam?" aviso":""}" role="status">${!DIAS?"Buscando o histórico por dia. Se ele ainda não foi publicado, a página tenta de novo a cada minuto.":p.faltam?`Falta${p.faltam>1?"m":""} ${p.faltam} dia${p.faltam>1?"s":""} neste período: o robô ainda está buscando no portal, os valores abaixo estão incompletos.`:`Dá pra escolher de ${dm(lo)}/${lo.slice(0,4)} até hoje.${lo>hi.slice(0,4)+"-01-01"?" Os dias mais antigos, até janeiro, ainda estão sendo buscados.":""}`}</p>`;
+}
+function ligaFaixa(){
+  // data pela metade (digitando o ano) ou fora do limite não recarrega a tela
+  const muda=e=>{const i=$("#ci"),f=$("#cf");if(!i.value||!f.value||!i.checkValidity()||!f.checkValidity())return;ci=i.value;cf=f.value;if(ci>cf)e.target===i?cf=ci:ci=cf;trocaFaixa(e.target.id)};
+  $("#ci").onchange=$("#cf").onchange=muda;
+  $("#faixa").onclick=e=>{const n=e.target.dataset.n;if(n==null)return;if(+n){cf=D.periodos.hoje.inicio;ci=maisDias(cf,1-n)}else{ci=faixa()[0];cf=ci}trocaFaixa()};
+}
+async function trocaFaixa(foco){render();relogio();if(foco)$("#"+foco).focus();if(!DIAS||periodoCustom().faltam){await carregaDias();if(per==="custom"){render();if(foco)$("#"+foco).focus()}}}
+const atual=()=>per==="custom"||D.periodos[per]?per:"hoje",periodo=k=>k==="custom"?periodoCustom():D.periodos[k];
 function relogio(){
-  const k=atual(),p=D.periodos[k],lido=new Date(p.lidoEm),min=Math.max(0,Math.floor((Date.now()-lido)/6e4));
+  const k=atual(),p=periodo(k),lido=new Date(p.lidoEm),min=Math.max(0,Math.floor((Date.now()-lido)/6e4));
   const h=lido.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Bahia"});
-  const vivo=k==="hoje"||k==="mes",velho=vivo&&(min>20||p.fim!==hojeBA());
+  const vivo=k==="hoje"||k==="mes"||(k==="custom"&&p.fim===D.periodos.hoje.inicio),velho=vivo&&(min>20||p.fim!==hojeBA());
   $("#vivo").className="vivo"+(velho?" velho":"");
   $("#vivo").textContent=velho?`Atrasado: última leitura em ${dm(new Date(lido-3*36e5).toISOString())} às ${h}`:vivo?`Ao vivo · lido às ${h}${min?`, há ${min} min`:", agora"}`:`Período fechado · lido às ${h}`;
 }
@@ -116,10 +150,10 @@ const comparar=()=>{const a=D.periodos.mesAteOntem,b=D.periodos.mesAntParcial;re
 const daLoja=m=>Object.entries(m||{}).reduce((t,[s,v])=>sel(s)?t+v:t,0);
 
 function render(){
-  const P=D.periodos,nomeMes=d=>MES[+d.slice(5,7)-1],k=atual(),p=P[k],C=comparar();
-  const abas=[["hoje",P.hoje.inicio===hojeBA()?"Hoje":dm(P.hoje.inicio)],["ontem",P.ontem&&(P.hoje.inicio===hojeBA()?"Ontem":dm(P.ontem.inicio))],["mes",P.mes&&nomeMes(P.mes.inicio)],["mesAnt",P.mesAnt&&nomeMes(P.mesAnt.inicio)]].filter(a=>a[1]);
+  const P=D.periodos,nomeMes=d=>MES[+d.slice(5,7)-1],k=atual(),p=periodo(k),C=comparar();
+  const abas=[["hoje",P.hoje.inicio===hojeBA()?"Hoje":dm(P.hoje.inicio)],["ontem",P.ontem&&(P.hoje.inicio===hojeBA()?"Ontem":dm(P.ontem.inicio))],["mes",P.mes&&nomeMes(P.mes.inicio)],["mesAnt",P.mesAnt&&nomeMes(P.mesAnt.inicio)],["custom","Escolher período"]].filter(a=>a[1]);
   $("#tabs").innerHTML=abas.map(([x,t])=>`<button class="pill" data-k="${x}" aria-pressed="${x===k}">${t}</button>`).join("");
-  $("#tabs").onclick=e=>{const x=e.target.dataset.k;if(x){per=x;render();relogio();$(`#tabs [data-k=${x}]`).focus()}};
+  $("#tabs").onclick=e=>{const x=e.target.dataset.k;if(x){per=x;if(x==="custom")trocaFaixa();else{render();relogio()}$(`#tabs [data-k=${x}]`).focus()}};
   if(fin&&!p.metodos[fin])fin="";
   const c=total(p,sel),t=total(p,()=>true),cr=total(p,ehCred),fins=Object.entries(p.metodos).filter(([s])=>ehCred(s)).sort((a,b)=>b[1][1]-a[1][1]);
   const gr={};for(const [s,[,v]] of Object.entries(p.metodos))gr[forma(s)[1]]=(gr[forma(s)[1]]||0)+v;
@@ -131,13 +165,14 @@ function render(){
   }
   if(k==="hoje"&&P.ontem)fatos.push([brl(total(P.ontem,sel).v),"foi ontem, o dia inteiro"]);
   const varFin=s=>{if(!C)return"";const [a,b]=C.map(x=>x.metodos[s]?.[1]||0);return`<small>${b?sinal(a/b-1)+" contra mês passado":"sem venda no mês passado"}</small>`};
-  $("#app").innerHTML=`<div class="hero"><div><div class="sub">${esc(nomeFin())} ${p.inicio===p.fim?"em "+dm(p.inicio):`de ${dm(p.inicio)} a ${dm(p.fim)}`}</div><div class="v">${brl(c.v)}</div></div>${fatos.map(([v,x])=>`<div class="fato"><b>${v}</b><span class="sub">${x}</span></div>`).join("")}</div>
+  $("#app").innerHTML=`${k==="custom"?barraFaixa(p):""}<div class="hero"><div><div class="sub">${esc(nomeFin())} ${p.inicio===p.fim?"em "+dm(p.inicio):`de ${dm(p.inicio)} a ${dm(p.fim)}`}</div><div class="v">${brl(c.v)}</div></div>${fatos.map(([v,x])=>`<div class="fato"><b>${v}</b><span class="sub">${x}</span></div>`).join("")}</div>
   <section class="dois"><div><h2>Por financeira</h2><div class="sub">${fin?`Mostrando só ${esc(nomeFin())}. Clique nela de novo para ver todas.`:"Clique em uma para filtrar a página toda."}</div><div id="fins">${fins.map(([s,[,v]])=>barra(forma(s)[0],v,fins[0][1][1],pc(cr.v?v/cr.v:0)+varFin(s),fin?"apaga":"",s)).join("")||'<p class="sub">Nenhuma venda no crediário neste período ainda.</p>'}</div></div>
    <div><h2>Crediário e as outras formas</h2><div class="sub">Tudo o que foi vendido no período.</div>${grs.map(([g,v])=>barra(g,v,grs[0][1],pc(t.v?v/t.v:0),g!=="Crediário"?"outra":"")).join("")}</div></section>
   ${p.dias.length>1?`<section><h2>${esc(nomeFin())} por dia</h2><div class="grafico">${grafico(p.dias.map(([d,x,y,m])=>[d,fin?m?.[fin]||0:x,y]))}</div></section>`:""}
   ${C?movimentos(C):""}
   <section id="lojas"><div class="cab"><h2>Por loja</h2><input id="busca" type="search" placeholder="Buscar loja" aria-label="Buscar loja" value="${esc(busca)}"><select id="reg" aria-label="Regional"></select><button class="pill" id="csv">Baixar planilha</button></div><div class="tw"></div></section>
   <p class="sub">Fonte: Universo Baianão, Modalidade de Recebimento. Valor bruto no topo e por financeira; líquido por dia e por loja, por isso as somas diferem um pouco. O total vendido soma mercadoria e serviços e deixa de fora os lançamentos NCC, CR e "Não informado".</p>`;
+  if(k==="custom")ligaFaixa();
   $("#fins").onclick=e=>{const b=e.target.closest("button");if(b){fin=fin===b.dataset.s?"":b.dataset.s;render();$(`#fins [data-s="${b.dataset.s}"]`).focus({preventScroll:true})}};
   const regs=[...new Set(Object.keys(p.lojas).map(n=>D.lojas[n]?.regional).filter(Boolean))].sort();if(!regs.includes(reg))reg="";
   $("#reg").innerHTML='<option value="">Todas as regionais</option>'+regs.map(r=>`<option value="${esc(r)}" ${r===reg?"selected":""}>Regional ${esc(r)}</option>`).join("");
@@ -152,11 +187,11 @@ function movimentos(C){
 }
 function grafico(dias){
   const W=1180,H=230,L=64,B=26,T=10,max=Math.max(...dias.map(d=>d[1]),1),bruto=max/4,m=10**Math.floor(Math.log10(bruto)),passo=[1,2,2.5,5,10].find(x=>x*m>=bruto)*m,topo=Math.ceil(max/passo)*passo;
-  const y=v=>T+(H-T-B)*(1-v/topo),cw=(W-L)/dias.length,bw=Math.min(24,cw-2);let s="";
+  const y=v=>T+(H-T-B)*(1-v/topo),cw=(W-L)/dias.length,bw=Math.max(1,Math.min(24,cw-2));let s="";
   for(let v=0;v<=topo+1e-6;v+=passo)s+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#E4E8EF"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${(v/1e3).toLocaleString("pt-BR",{maximumFractionDigits:1})} mil</text>`;
   dias.forEach(([d,c,t],i)=>{const x=L+i*cw,h=Math.max(0,y(0)-y(c)),txt=`${dm(d)}: ${brl(c)}, ${pc(t?c/t:0)} do vendido`;
     s+=`<g class="col" tabindex="0" role="img" aria-label="${txt}" data-d="${txt}"><rect x="${x}" y="${T}" width="${cw}" height="${H-T-B}" fill="transparent"/><rect class="b" x="${x+(cw-bw)/2}" y="${y(0)-h}" width="${bw}" height="${h}" rx="${Math.min(4,h/2)}"/></g>`;
-    if(i%(dias.length>16?3:1)===0)s+=`<text x="${x+cw/2}" y="${H-6}" text-anchor="middle">${dm(d)}</text>`});
+    if(i%(dias.length>16?Math.ceil(dias.length/11):1)===0)s+=`<text x="${x+cw/2}" y="${H-6}" text-anchor="middle">${dm(d)}</text>`});
   return `<svg viewBox="0 0 ${W} ${H}" aria-label="Crediário por dia">${s}</svg>`;
 }
 function dicas(){

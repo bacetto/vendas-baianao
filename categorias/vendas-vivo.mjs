@@ -11,6 +11,11 @@ const novo = !(fs.existsSync(marca) && Date.now() - Number(fs.readFileSync(marca
 if (novo) try { gerar(); } catch (e) { console.log("⚠️ vendas ao vivo:", String(e.message).slice(0, 100)); }
 // 22/12: crediário ao vivo num arquivo pequeno (a página abre rápido, até no celular)
 if (fs.existsSync("saida/crediario.json")) try { cifra(JSON.parse(fs.readFileSync("saida/crediario.json", "utf8")), chave, `${dir}/crediario.enc`); } catch (e) { console.log("⚠️ crediário não publicado:", String(e.message).slice(0, 80)); }
+if (fs.existsSync("saida/crediario-dias.json")) try {   // só recifra quando entrou dia novo
+  const j = "saida/crediario-dias.json", e = "saida/crediario-dias.enc";
+  if (!fs.existsSync(e) || fs.statSync(e).mtimeMs < fs.statSync(j).mtimeMs) cifra(JSON.parse(fs.readFileSync(j, "utf8")), chave, e);
+  fs.copyFileSync(e, `${dir}/crediario-dias.enc`);
+} catch (e) { console.log("⚠️ crediário por dia não publicado:", String(e.message).slice(0, 80)); }
 if (fs.existsSync(cache)) for (const a of fs.readdirSync(cache)) if (a.endsWith(".enc")) fs.copyFileSync(`${cache}/${a}`, `${dir}/${a}`);
 
 function gerar() {

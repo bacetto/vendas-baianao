@@ -180,7 +180,12 @@ try {
     clearTimeout(relogio);
     for (const l of lidos) if (l.erro) console.log(`⚠️ crediário (${l.k}):`, l.erro.slice(0, 80));
     raw.crediario = juntar(base?.crediario, lidos, raw.filiais);
-    if (raw.crediario.periodos.hoje) { fs.writeFileSync("saida/crediario.json", JSON.stringify(raw.crediario)); console.log(`✅ crediário: ${lidos.filter((l) => l.r).map((l) => l.k).join(", ") || "nada novo"}`); }
+    if (raw.crediario.periodos.hoje) { 
+      const { dias, ...c } = raw.crediario, DF = "saida/crediario-dias.json";   // o dia a dia vai num arquivo à parte, que a página só baixa quando alguém escolhe as datas
+      fs.writeFileSync("saida/crediario.json", JSON.stringify(c));
+      if (!fs.existsSync(DF) || lidos.some((l) => l.r && (l.k === "ontem" || l.k === l.inicio))) fs.writeFileSync(DF, JSON.stringify(dias));
+      console.log(`✅ crediário: ${lidos.filter((l) => l.r).map((l) => l.k).join(", ") || "nada novo"} | ${Object.keys(dias).length} dias guardados`);
+    }
   } catch (e) { console.log("⚠️ crediário:", String(e.message).slice(0, 80)); }
   { const h = raw.__hist; delete raw.__hist; fs.writeFileSync(RAW, JSON.stringify(raw)); raw.__hist = h; }
   await ctx.storageState({ path: ESTADO }).catch(() => {});

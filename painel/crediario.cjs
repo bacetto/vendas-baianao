@@ -15,7 +15,13 @@ function pendentes(P, atual, agora = Date.now()) {
   const lido = (k) => { const a = atual?.periodos?.[k]; return a && a.inicio === P[k].inicio && a.fim === P[k].fim ? a : null; };
   const ks = Object.keys(VALIDADE).filter((k) => k !== "hoje" && P[k]), faltam = ks.some((k) => !lido(k));
   const venc = ks.filter((k) => !lido(k) || agora - Date.parse(lido(k).lidoEm) >= VALIDADE[k]).sort((a, b) => (atual?.tentou?.[a] || 0) - (atual?.tentou?.[b] || 0));
-  return ["hoje", ...venc.slice(0, faltam ? 2 : 1)].map((k) => ({ k, inicio: P[k].inicio, fim: P[k].fim }));
+  return ["hoje", ...venc.slice(0, faltam ? 2 : 1)].map((k) => ({ k, inicio: P[k].inicio, fim: P[k].fim })).concat(diasQueFaltam(P, atual));
+}
+// dia a dia (escolher o período na página): de anteontem até 1º de janeiro, 4 por leitura; ontem vem do período "ontem", que é relido
+function diasQueFaltam(P, atual) {
+  const f = [];
+  for (let t = Date.parse(P.ontem.inicio + "T12:00:00Z") - 864e5; ; t -= 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (d < P.hoje.inicio.slice(0, 4) + "-01-01") break; if (!atual?.dias?.[d]) f.push(d); }
+  return f.sort((a, b) => (atual?.tentou?.[a] || 0) - (atual?.tentou?.[b] || 0) || (a < b ? 1 : -1)).slice(0, 4).map((d) => ({ k: d, inicio: d, fim: d }));
 }
 
 // roda DENTRO da página do portal (logada), igual às funções de coleta-pagina.cjs. Nunca passa de ~50 s
@@ -51,10 +57,16 @@ function resumir({ inicio, fim, r }, agora) {
 // junta o que acabou de ser lido com o que já estava guardado; período que falhou mantém a última leitura boa
 function juntar(atual, lidos, filiais, agora = new Date().toISOString()) {
   const periodos = Object.fromEntries(Object.entries(atual?.periodos || {}).filter(([k]) => k in VALIDADE)), tentou = { ...atual?.tentou };
+  const dias = { ...atual?.dias }, velho = new Date(Date.parse(agora) - 400 * 864e5).toISOString().slice(0, 10);
   for (const l of lidos) tentou[l.k] = Date.parse(agora);
-  for (const l of lidos) if (Array.isArray(l.r?.porMetodo) && Array.isArray(l.r?.porLoja) && Array.isArray(l.r?.porDia)) periodos[l.k] = resumir(l, agora);
+  for (const l of lidos) if (Array.isArray(l.r?.porMetodo) && Array.isArray(l.r?.porLoja) && Array.isArray(l.r?.porDia)) {
+    const x = resumir(l, agora);
+    if (l.k in VALIDADE) periodos[l.k] = x; else delete tentou[l.k];
+    if (l.k === "ontem" || !(l.k in VALIDADE)) dias[l.inicio] = { m: x.metodos, j: x.lojas };
+  }
+  for (const d of Object.keys(dias)) if (d < velho) delete dias[d];
   const lojas = {};
   for (const f of filiais || []) { const c = String(f.codigoProtheus || "").trim(); if (/^001\d{4}$/.test(c)) lojas[Number(c.slice(3))] = { nome: String(f.tradeName || f.name || "").trim(), regional: String(f.regional || "").trim() }; }
-  return { formas: FORMAS, lojas: Object.keys(lojas).length ? lojas : atual?.lojas || {}, periodos, tentou };
+  return { formas: FORMAS, lojas: Object.keys(lojas).length ? lojas : atual?.lojas || {}, periodos, tentou, dias };
 }
 module.exports = { FORMAS, pendentes, coletarCrediario, juntar };
