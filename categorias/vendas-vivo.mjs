@@ -9,6 +9,8 @@ const [, , fr, dir] = process.argv, chave = process.env.SENHA, cache = "saida/vi
 if (!chave) throw new Error("Falta SENHA");
 const novo = !(fs.existsSync(marca) && Date.now() - Number(fs.readFileSync(marca, "utf8")) < 110e3);
 if (novo) try { gerar(); } catch (e) { console.log("⚠️ vendas ao vivo:", String(e.message).slice(0, 100)); }
+// 22/12: crediário ao vivo num arquivo pequeno (a página abre rápido, até no celular)
+if (fs.existsSync("saida/crediario.json")) try { cifra(JSON.parse(fs.readFileSync("saida/crediario.json", "utf8")), chave, `${dir}/crediario.enc`); } catch (e) { console.log("⚠️ crediário não publicado:", String(e.message).slice(0, 80)); }
 if (fs.existsSync(cache)) for (const a of fs.readdirSync(cache)) if (a.endsWith(".enc")) fs.copyFileSync(`${cache}/${a}`, `${dir}/${a}`);
 
 function gerar() {

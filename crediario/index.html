@@ -12,42 +12,48 @@
 :root{--blue-deep:#00388A;--blue-cta:#0B30B4;--red-topo:#CE1818;--gray-benefit:#E4E8EF;--ink:#1b2233;--mut:#586176}
 *{box-sizing:border-box}
 body{margin:0;background:#fff;color:var(--ink);font:400 14px/1.5 Poppins,system-ui,sans-serif}
-header{border-bottom:4px solid var(--red-topo)}
-.top,main{max-width:1240px;margin:0 auto;padding:14px 20px}
-.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.top img{height:46px;width:auto}
-h1{font-size:20px;line-height:1.2;margin:0;color:var(--blue-deep);font-weight:700}
-h2{font-size:16px;margin:0;color:var(--blue-deep);font-weight:600}
+header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:4px solid var(--red-topo)}
+.top,main{max-width:1240px;margin:0 auto;padding:12px 20px}
+.top{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
+.top img{height:42px;width:auto}
+h1{font-size:19px;line-height:1.2;margin:0;color:var(--blue-deep);font-weight:700}
+h2{font-size:16px;margin:0 0 6px;color:var(--blue-deep);font-weight:600}
+h3{font-size:14px;margin:0 0 4px;font-weight:600}
 .vivo{font-weight:500;color:var(--mut);font-size:13px}
 .vivo.velho{color:var(--red-topo);font-weight:600}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
-.tabs button{border:1px solid var(--blue-cta);background:#fff;color:var(--blue-cta);border-radius:100px;padding:9px 20px;font:600 14px Poppins,sans-serif;cursor:pointer}
-.tabs button[aria-pressed=true]{background:var(--blue-cta);color:#fff}
-button:focus-visible,select:focus-visible,.col:focus-visible{outline:3px solid #7f9bd6;outline-offset:2px}
-.hero{display:flex;flex-wrap:wrap;gap:16px 48px;align-items:flex-end;padding:12px 0 24px}
-.hero .v{font-size:clamp(34px,6vw,54px);line-height:1.1;font-weight:700;color:var(--blue-deep);white-space:nowrap}
-.fato b{display:block;font-size:22px;font-weight:600;line-height:1.3}
+.tabs{display:flex;gap:8px;margin-left:auto}
+.pill{border:1px solid var(--blue-cta);background:#fff;color:var(--blue-cta);border-radius:100px;padding:9px 20px;font:600 14px Poppins,sans-serif;cursor:pointer;white-space:nowrap}
+.pill:hover{background:#eef2fb}.pill[aria-pressed=true]{background:var(--blue-cta);color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible,.col:focus-visible{outline:3px solid #7f9bd6;outline-offset:2px}
+.hero{display:flex;gap:18px 32px;align-items:flex-start;padding:14px 0 24px}.hero>:first-child{flex:none}.fato{flex:1;padding-top:16px}.fato .sub{display:block;line-height:1.4}
+.hero .v{font-size:clamp(34px,5vw,52px);line-height:1.1;font-weight:700;color:var(--blue-deep);white-space:nowrap}
+.fato b{display:block;font-size:21px;font-weight:600;line-height:1.3;white-space:nowrap}
 .sub{color:var(--mut);font-size:13px}
 section{border-top:1px solid var(--gray-benefit);padding:22px 0}
-.dois{display:grid;grid-template-columns:1fr 1fr;gap:0 48px}
-.barra{display:grid;grid-template-columns:minmax(120px,190px) 1fr auto;gap:12px;align-items:center;padding:7px 0}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:28px 48px}
+.barra{display:grid;grid-template-columns:minmax(120px,190px) 1fr auto;gap:12px;align-items:center;padding:7px 8px;margin:0 -8px;width:calc(100% + 16px);border:0;border-radius:8px;background:none;font:inherit;color:inherit;text-align:left}
+button.barra{cursor:pointer}button.barra:hover{background:#f4f6fa}button.barra[aria-pressed=true]{background:var(--gray-benefit)}
+button.barra[aria-pressed=false].apaga i{background:#a9b4c8}
 .trilho{height:14px}.trilho i{display:block;height:100%;min-width:2px;background:var(--blue-deep);border-radius:0 4px 4px 0}
 .barra.outra i{background:#a9b4c8}
-.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.barra .num b{font-weight:600}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.num b{font-weight:600}.num small{display:block;font-size:12px;color:var(--mut)}
+.mov{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--gray-benefit)}
 svg{width:100%;height:auto;display:block;margin-top:10px}svg text{font:500 12px Poppins,sans-serif;fill:var(--mut)}
 .col rect.b{fill:var(--blue-deep)}.col:hover rect.b,.col:focus rect.b{fill:var(--blue-cta)}
-.cab{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
-select{font:500 14px Poppins,sans-serif;padding:9px 16px;border:1px solid #aeb8ca;border-radius:100px;background:#fff;color:var(--ink)}
-.tw{overflow-x:auto}table{border-collapse:collapse;width:100%}
-th,td{padding:9px 10px;border-bottom:1px solid var(--gray-benefit);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
-th{background:var(--gray-benefit);padding:0}td{font-size:13px}th button{all:unset;box-sizing:border-box;width:100%;min-width:72px;white-space:normal;line-height:1.3;padding:9px 10px;cursor:pointer;font:600 12px Poppins,sans-serif;color:var(--ink)}
-th button:focus-visible{outline:3px solid #7f9bd6}
-tfoot td{font-weight:600}td.p{font-weight:600;color:var(--blue-deep)}
+.cab{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.cab h2{margin:0 auto 0 0}
+select,input{font:500 14px Poppins,sans-serif;padding:9px 16px;border:1px solid #8b97ad;border-radius:100px;background:#fff;color:var(--ink);max-width:100%}
+.tw{overflow-x:auto}table{border-collapse:separate;border-spacing:0;width:100%}
+th,td{border-bottom:1px solid var(--gray-benefit);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td{padding:9px 10px;font-size:13px}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#fff}
+th,th:first-child{background:var(--gray-benefit);padding:0}
+th button{all:unset;box-sizing:border-box;width:100%;min-width:76px;white-space:normal;line-height:1.3;padding:9px 10px;cursor:pointer;font:600 12px Poppins,sans-serif;color:var(--ink)}
+th button:focus-visible{outline:3px solid #7f9bd6;outline-offset:-3px}
+tbody tr:hover td{background:#f4f6fa}tfoot td{font-weight:600}td.p{font-weight:600;color:var(--blue-deep)}
 #dica{position:fixed;display:none;pointer-events:none;background:var(--ink);color:#fff;padding:8px 12px;border-radius:8px;font-size:13px;z-index:9}
 .msg{padding:60px 0;text-align:center}
-@media(max-width:800px){.dois{grid-template-columns:1fr}.tabs{margin-left:0}.barra{grid-template-columns:1fr auto}.trilho{grid-column:1/-1;grid-row:2}}
+@media(max-width:800px){header{position:static}.top,main{padding:12px 16px}.dois{grid-template-columns:1fr}.hero{display:grid;grid-template-columns:1fr 1fr;gap:16px}.hero>:first-child{grid-column:1/-1}.fato{padding:0}.fato b{font-size:18px}.tabs{margin:0;overflow-x:auto;width:100%;padding:3px}.barra{grid-template-columns:1fr auto;gap:4px 12px}.trilho{grid-column:1/-1;grid-row:2}.cab h2{width:100%}.cab input{flex:1;min-width:0}.grafico{overflow-x:auto}.grafico svg{min-width:680px}}
+@media print{header{position:static}.tabs,.cab input,.cab select,.pill{display:none}}
 </style>
 <script src="/vendas-baianao/porteiro.js"></script>
 </head>
@@ -64,8 +70,9 @@ const pc=v=>((v||0)*100).toLocaleString("pt-BR",{minimumFractionDigits:1,maximum
 const dm=d=>d.slice(8,10)+"/"+d.slice(5,7);
 const MES=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
 const hojeBA=()=>new Date(Date.now()-3*36e5).toISOString().slice(0,10);
-let D=null,SHA="",CHAVE="",per="mes",reg="",ord={k:"cred",asc:false};
-const forma=s=>D.formas[s]||[s,"Outros"],ehCred=s=>forma(s)[1]==="Crediário";
+let D=null,SHA="",CHAVE="",per="mes",fin="",reg="",busca="",ord={k:"cred",asc:false},linhas=[];
+const forma=s=>D.formas[s]||[s,"Outros"],ehCred=s=>forma(s)[1]==="Crediário",sel=s=>fin?s===fin:ehCred(s);
+const sinal=v=>(v>=0?"▲ +":"▼ ")+pc(v),nomeFin=()=>fin?forma(fin)[0]:"Crediário";
 
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function abre(enc,senha){
@@ -74,54 +81,74 @@ async function abre(enc,senha){
   const zip=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(enc.iv)},k,b64(enc.dados));
   return JSON.parse(await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
 }
+const escondida=()=>{try{return document.hidden||!!(window.frameElement&&!window.frameElement.offsetParent)}catch(e){return document.hidden}};
 async function carrega(){
   try{
     if(!CHAVE)CHAVE=await Porteiro.chave();if(!CHAVE)return;
     const u=await fetch(`${WK}/ultimo?sha=1&ramo=dados&arq=dados.enc`,{cache:"no-store"}).then(r=>r.ok?r.json():null);
     if(!u?.sha)throw 0;
     if(u.sha!==SHA){
-      const r=await fetch(`https://raw.githubusercontent.com/bacetto/vendas-baianao/${u.sha}/dados.enc`);if(!r.ok)throw 0;
-      const c=(await abre(await r.json(),CHAVE)).crediario;if(!c?.periodos?.hoje)throw 0;
-      D=c;SHA=u.sha;render();
+      const base=`https://raw.githubusercontent.com/bacetto/vendas-baianao/${u.sha}/`;
+      let r=await fetch(base+"crediario.enc"),c;
+      if(r.ok)c=await abre(await r.json(),CHAVE);
+      else{r=await fetch(base+"dados.enc");if(!r.ok)throw 0;c=(await abre(await r.json(),CHAVE)).crediario} // coleta de antes do arquivo próprio
+      if(!c?.periodos?.hoje)throw 0;
+      const mudou=JSON.stringify(c)!==JSON.stringify(D);D=c;SHA=u.sha;if(mudou){const e=document.activeElement,digitando=e?.id==="busca"&&e.selectionStart;render();if(digitando!==false){$("#busca").focus({preventScroll:true});$("#busca").setSelectionRange(digitando,digitando)}}
     }
   }catch(e){if(!D)$("#app").innerHTML='<p class="msg">Os dados do crediário ainda não chegaram. A página tenta de novo sozinha a cada minuto.</p>'}
   if(D)relogio();
 }
-setInterval(()=>{if(!document.hidden)carrega()},60e3);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)carrega()});
+setInterval(()=>{if(!escondida())carrega()},60e3);
+document.addEventListener("visibilitychange",()=>{if(!escondida())carrega()});
 
+const atual=()=>D.periodos[per]?per:"hoje";
 function relogio(){
-  const p=D.periodos[per]||D.periodos.hoje,lido=new Date(p.lidoEm),min=(Date.now()-lido)/6e4;
+  const k=atual(),p=D.periodos[k],lido=new Date(p.lidoEm),min=Math.max(0,Math.floor((Date.now()-lido)/6e4));
   const h=lido.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Bahia"});
-  const vivo=per==="hoje"||per==="mes",velho=vivo&&(min>20||p.fim!==hojeBA());
+  const vivo=k==="hoje"||k==="mes",velho=vivo&&(min>20||p.fim!==hojeBA());
   $("#vivo").className="vivo"+(velho?" velho":"");
-  $("#vivo").textContent=velho?`Atrasado: última leitura em ${dm(new Date(lido-3*36e5).toISOString())} às ${h}`:vivo?`Ao vivo, lido no portal às ${h}`:`Período fechado, lido às ${h}`;
+  $("#vivo").textContent=velho?`Atrasado: última leitura em ${dm(new Date(lido-3*36e5).toISOString())} às ${h}`:vivo?`Ao vivo · lido às ${h}${min?`, há ${min} min`:", agora"}`:`Período fechado · lido às ${h}`;
 }
 const total=(p,f)=>Object.entries(p.metodos).reduce((t,[s,[q,v]])=>f(s)?{q:t.q+q,v:t.v+v}:t,{q:0,v:0});
-const barra=(n,v,max,parte,outra)=>`<div class="barra${outra?" outra":""}"><span>${esc(n)}</span><div class="trilho"><i style="width:${max?Math.max(0,v/max*100):0}%"></i></div><span class="num"><b>${brl(v)}</b> · ${pc(parte)}</span></div>`;
+const barra=(n,v,max,extra,cls="",s="")=>{const t=s?"button":"div";return `<${t} class="barra ${cls}"${s?` data-s="${esc(s)}" aria-pressed="${s===fin}"`:""}><span>${esc(n)}</span><span class="trilho"><i style="width:${max?Math.max(0,v/max*100):0}%"></i></span><span class="num"><b>${brl(v)}</b> · ${extra}</span></${t}>`};
+// comparação só com dias fechados: dia 1 até ontem x os mesmos dias do mês passado
+const comparar=()=>{const a=D.periodos.mesAteOntem,b=D.periodos.mesAntParcial;return per==="mes"&&D.periodos.mes&&a&&b&&a.inicio===D.periodos.mes.inicio&&a.fim.slice(8)===b.fim.slice(8)?[a,b]:null};
+const daLoja=m=>Object.entries(m||{}).reduce((t,[s,v])=>sel(s)?t+v:t,0);
 
 function render(){
-  const P=D.periodos,nomeMes=d=>MES[+d.slice(5,7)-1];
-  const abas=[["hoje",P.hoje&&(P.hoje.inicio===hojeBA()?"Hoje":dm(P.hoje.inicio))],["ontem",P.ontem&&(P.hoje?.inicio===hojeBA()?"Ontem":dm(P.ontem.inicio))],["mes",P.mes&&nomeMes(P.mes.inicio)],["mesAnt",P.mesAnt&&nomeMes(P.mesAnt.inicio)]].filter(a=>a[1]);
-  if(!P[per])per=abas[0][0];
-  $("#tabs").innerHTML=abas.map(([k,t])=>`<button data-k="${k}" aria-pressed="${k===per}">${t}</button>`).join("");
-  $("#tabs").onclick=e=>{const k=e.target.dataset.k;if(k){per=k;render();relogio()}};
-  const p=P[per],c=total(p,ehCred),t=total(p,()=>true);
-  const fin=Object.entries(p.metodos).filter(([s])=>ehCred(s)).sort((a,b)=>b[1][1]-a[1][1]);
+  const P=D.periodos,nomeMes=d=>MES[+d.slice(5,7)-1],k=atual(),p=P[k],C=comparar();
+  const abas=[["hoje",P.hoje.inicio===hojeBA()?"Hoje":dm(P.hoje.inicio)],["ontem",P.ontem&&(P.hoje.inicio===hojeBA()?"Ontem":dm(P.ontem.inicio))],["mes",P.mes&&nomeMes(P.mes.inicio)],["mesAnt",P.mesAnt&&nomeMes(P.mesAnt.inicio)]].filter(a=>a[1]);
+  $("#tabs").innerHTML=abas.map(([x,t])=>`<button class="pill" data-k="${x}" aria-pressed="${x===k}">${t}</button>`).join("");
+  $("#tabs").onclick=e=>{const x=e.target.dataset.k;if(x){per=x;render();relogio();$(`#tabs [data-k=${x}]`).focus()}};
+  if(fin&&!p.metodos[fin])fin="";
+  const c=total(p,sel),t=total(p,()=>true),cr=total(p,ehCred),fins=Object.entries(p.metodos).filter(([s])=>ehCred(s)).sort((a,b)=>b[1][1]-a[1][1]);
   const gr={};for(const [s,[,v]] of Object.entries(p.metodos))gr[forma(s)[1]]=(gr[forma(s)[1]]||0)+v;
-  const grs=Object.entries(gr).sort((a,b)=>b[1]-a[1]);
-  let comp="";
-  if(per==="mes"&&P.mesAntAteHoje){const a=total(P.mesAntAteHoje,ehCred).v;if(a)comp=`<div class="fato"><b>${c.v>=a?"▲ +":"▼ "}${pc(c.v/a-1)}</b><span class="sub">contra ${brl(a)} de ${dm(P.mesAntAteHoje.inicio)} a ${dm(P.mesAntAteHoje.fim)}</span></div>`}
-  if(per==="hoje"&&P.ontem)comp=`<div class="fato"><b>${brl(total(P.ontem,ehCred).v)}</b><span class="sub">foi o crediário de ontem, dia inteiro</span></div>`;
-  $("#app").innerHTML=`<div class="hero"><div><div class="sub">Crediário ${p.inicio===p.fim?"em "+dm(p.inicio):`de ${dm(p.inicio)} a ${dm(p.fim)}`}</div><div class="v">${brl(c.v)}</div></div>
-   <div class="fato"><b>${pc(t.v?c.v/t.v:0)}</b><span class="sub">do total vendido, ${brl(t.v)}</span></div>${comp}
-   <div class="fato"><b>${c.q.toLocaleString("pt-BR")}</b><span class="sub">títulos (não é número de vendas)</span></div></div>
-  <section class="dois"><div><h2>Por financeira</h2>${fin.map(([s,[,v]])=>barra(forma(s)[0],v,fin[0][1][1],c.v?v/c.v:0)).join("")||'<p class="sub">Nenhuma venda no crediário neste período ainda.</p>'}</div>
-   <div><h2>Crediário e as outras formas</h2>${grs.map(([g,v])=>barra(g,v,grs[0][1],t.v?v/t.v:0,g!=="Crediário")).join("")}</div></section>
-  ${p.dias.length>1?`<section><h2>Crediário por dia</h2>${grafico(p.dias)}</section>`:""}
-  <section id="lojas"></section>
-  <p class="sub">Fonte: Universo Baianão, Modalidade de Recebimento. Valor bruto no topo, líquido por dia e por loja. O total vendido soma mercadoria e serviços e deixa de fora os lançamentos NCC, CR e "Não informado".</p>`;
-  tabela(p);dicas();
+  const grs=Object.entries(gr).sort((a,b)=>b[1]-a[1]),fatos=[[pc(t.v?c.v/t.v:0),`do vendido, ${brl(t.v)}`]];
+  if(C){
+    const [a,b]=C.map(x=>total(x,sel).v),dias=+C[0].fim.slice(8),mes=new Date(Date.UTC(+p.fim.slice(0,4),+p.fim.slice(5,7),0)).getUTCDate(),ant=P.mesAnt&&total(P.mesAnt,sel).v;
+    if(b)fatos.push([sinal(a/b-1),`até ontem: ${brl(a)}, contra ${brl(b)} de ${dm(C[1].inicio)} a ${dm(C[1].fim)}`]);
+    fatos.push([brl(a/dias),"por dia, em média"],[brl(a/dias*mes),`até o fim do mês, se mantiver a média${ant?` (${nomeMes(P.mesAnt.inicio).toLowerCase()} fechou ${brl(ant)})`:""}`]);
+  }
+  if(k==="hoje"&&P.ontem)fatos.push([brl(total(P.ontem,sel).v),"foi ontem, o dia inteiro"]);
+  const varFin=s=>{if(!C)return"";const [a,b]=C.map(x=>x.metodos[s]?.[1]||0);return`<small>${b?sinal(a/b-1)+" contra mês passado":"sem venda no mês passado"}</small>`};
+  $("#app").innerHTML=`<div class="hero"><div><div class="sub">${esc(nomeFin())} ${p.inicio===p.fim?"em "+dm(p.inicio):`de ${dm(p.inicio)} a ${dm(p.fim)}`}</div><div class="v">${brl(c.v)}</div></div>${fatos.map(([v,x])=>`<div class="fato"><b>${v}</b><span class="sub">${x}</span></div>`).join("")}</div>
+  <section class="dois"><div><h2>Por financeira</h2><div class="sub">${fin?`Mostrando só ${esc(nomeFin())}. Clique nela de novo para ver todas.`:"Clique em uma para filtrar a página toda."}</div><div id="fins">${fins.map(([s,[,v]])=>barra(forma(s)[0],v,fins[0][1][1],pc(cr.v?v/cr.v:0)+varFin(s),fin?"apaga":"",s)).join("")||'<p class="sub">Nenhuma venda no crediário neste período ainda.</p>'}</div></div>
+   <div><h2>Crediário e as outras formas</h2><div class="sub">Tudo o que foi vendido no período.</div>${grs.map(([g,v])=>barra(g,v,grs[0][1],pc(t.v?v/t.v:0),g!=="Crediário"?"outra":"")).join("")}</div></section>
+  ${p.dias.length>1?`<section><h2>${esc(nomeFin())} por dia</h2><div class="grafico">${grafico(p.dias.map(([d,x,y,m])=>[d,fin?m?.[fin]||0:x,y]))}</div></section>`:""}
+  ${C?movimentos(C):""}
+  <section id="lojas"><div class="cab"><h2>Por loja</h2><input id="busca" type="search" placeholder="Buscar loja" aria-label="Buscar loja" value="${esc(busca)}"><select id="reg" aria-label="Regional"></select><button class="pill" id="csv">Baixar planilha</button></div><div class="tw"></div></section>
+  <p class="sub">Fonte: Universo Baianão, Modalidade de Recebimento. Valor bruto no topo e por financeira; líquido por dia e por loja, por isso as somas diferem um pouco. O total vendido soma mercadoria e serviços e deixa de fora os lançamentos NCC, CR e "Não informado".</p>`;
+  $("#fins").onclick=e=>{const b=e.target.closest("button");if(b){fin=fin===b.dataset.s?"":b.dataset.s;render();$(`#fins [data-s="${b.dataset.s}"]`).focus({preventScroll:true})}};
+  const regs=[...new Set(Object.keys(p.lojas).map(n=>D.lojas[n]?.regional).filter(Boolean))].sort();if(!regs.includes(reg))reg="";
+  $("#reg").innerHTML='<option value="">Todas as regionais</option>'+regs.map(r=>`<option value="${esc(r)}" ${r===reg?"selected":""}>Regional ${esc(r)}</option>`).join("");
+  $("#reg").onchange=e=>{reg=e.target.value;tabela(p,C)};$("#busca").oninput=e=>{busca=e.target.value;tabela(p,C)};$("#csv").onclick=()=>baixar(p);
+  tabela(p,C);dicas();
+}
+const nomeLoja=n=>`${String(n).padStart(2,"0")} ${D.lojas[n]?.nome||""}`;
+function movimentos(C){
+  const [a,b]=C.map(x=>x.lojas),l=[...new Set([...Object.keys(a),...Object.keys(b)])].map(n=>({n,a:daLoja(a[n]),b:daLoja(b[n])})).map(x=>({...x,d:x.a-x.b})).sort((x,y)=>x.d-y.d);
+  const li=(t,xs)=>`<div><h3>${t}</h3>${xs.map(x=>`<div class="mov"><span>${esc(nomeLoja(x.n))}</span><span class="num"><b>${x.d>0?"▲ +":"▼ −"}${brl(Math.abs(x.d))}</b><small>${brl(x.b)} para ${brl(x.a)}</small></span></div>`).join("")||'<p class="sub">Nenhuma.</p>'}</div>`;
+  return `<section><h2>Lojas que mais mudaram</h2><p class="sub">${esc(nomeFin())} de ${dm(C[0].inicio)} a ${dm(C[0].fim)} contra ${dm(C[1].inicio)} a ${dm(C[1].fim)}.</p><div class="dois">${li("Mais caíram",l.filter(x=>x.d<0).slice(0,5))}${li("Mais subiram",l.filter(x=>x.d>0).slice(-5).reverse())}</div></section>`;
 }
 function grafico(dias){
   const W=1180,H=230,L=64,B=26,T=10,max=Math.max(...dias.map(d=>d[1]),1),bruto=max/4,m=10**Math.floor(Math.log10(bruto)),passo=[1,2,2.5,5,10].find(x=>x*m>=bruto)*m,topo=Math.ceil(max/passo)*passo;
@@ -139,18 +166,23 @@ function dicas(){
     g.onmousemove=e=>em(e.clientX,e.clientY);g.onmouseleave=g.onblur=fim;
     g.onfocus=()=>{const r=g.getBoundingClientRect();em(r.left,r.top)}});
 }
-function tabela(p){
-  const cols=Object.keys(D.formas).filter(s=>ehCred(s)&&p.metodos[s]),info=n=>D.lojas[n]||{nome:"",regional:""};
-  const regs=[...new Set(Object.keys(p.lojas).map(n=>info(n).regional).filter(Boolean))].sort();if(reg&&!regs.includes(reg))reg="";
-  const ls=Object.entries(p.lojas).map(([n,m])=>{const cred=cols.reduce((t,s)=>t+(m[s]||0),0),vend=Object.values(m).reduce((t,v)=>t+v,0);return{n:+n,nome:info(n).nome,reg:info(n).regional,...m,cred,vend,part:vend?cred/vend:0}}).filter(l=>!reg||l.reg===reg);
-  ls.sort((a,b)=>{const x=a[ord.k]??0,y=b[ord.k]??0,r=typeof x==="string"?x.localeCompare(y,"pt-BR"):x-y;return ord.asc?r:-r});
-  const C=[["n","Loja"],["reg","Regional"],["cred","Crediário"],["part","% do vendido"],...cols.map(s=>[s,D.formas[s][0]])],sm=k=>ls.reduce((t,l)=>t+(l[k]||0),0);
-  $("#lojas").innerHTML=`<div class="cab"><h2>Por loja</h2><label class="sub">Regional <select id="reg"><option value="">Todas</option>${regs.map(r=>`<option ${r===reg?"selected":""}>${esc(r)}</option>`).join("")}</select></label></div>
-  <div class="tw"><table><thead><tr>${C.map(([k,t])=>`<th aria-sort="${ord.k===k?(ord.asc?"ascending":"descending"):"none"}"><button data-k="${k}">${esc(t)}${ord.k===k?(ord.asc?" ↑":" ↓"):""}</button></th>`).join("")}</tr></thead>
-  <tbody>${ls.map(l=>`<tr><td>${String(l.n).padStart(2,"0")} ${esc(l.nome)}</td><td>${esc(l.reg)}</td><td class="p">${brl(l.cred)}</td><td>${pc(l.part)}</td>${cols.map(s=>`<td>${l[s]?brl(l[s]):"–"}</td>`).join("")}</tr>`).join("")}</tbody>
-  <tfoot><tr><td>Total</td><td></td><td class="p">${brl(sm("cred"))}</td><td>${pc(sm("vend")?sm("cred")/sm("vend"):0)}</td>${cols.map(s=>`<td>${brl(sm(s))}</td>`).join("")}</tr></tfoot></table></div>`;
-  $("#reg").onchange=e=>{reg=e.target.value;tabela(p)};
-  $("#lojas thead").onclick=e=>{const k=e.target.dataset.k;if(k){ord={k,asc:ord.k===k?!ord.asc:k==="n"||k==="reg"};tabela(p);$(`#lojas button[data-k="${k}"]`).focus()}};
+const semAcento=x=>x.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+function colunas(p,C){return[["n","Loja"],["reg","Regional"],["cred",nomeFin()],["part","% do vendido"],...(C?[["varia","Contra o mês passado"]]:[]),...(fin?[]:Object.keys(D.formas).filter(s=>ehCred(s)&&p.metodos[s]).map(s=>[s,forma(s)[0]]))]}
+function tabela(p,C){
+  const q=semAcento(busca.trim()),cols=colunas(p,C),fs=cols.map(c=>c[0]).filter(k=>D.formas[k]),vs=(x,n)=>daLoja(x.lojas[n]);
+  linhas=Object.entries(p.lojas).map(([n,m])=>{const cred=daLoja(m),vend=Object.values(m).reduce((t,v)=>t+v,0),a=C?vs(C[0],n):0,b=C?vs(C[1],n):0;return{...m,n:+n,reg:D.lojas[n]?.regional||"",cred,vend,part:vend?cred/vend:0,a,b,varia:b>0?a/b-1:null}}).filter(l=>(!reg||l.reg===reg)&&semAcento(nomeLoja(l.n)).includes(q));
+  if(!cols.some(c=>c[0]===ord.k))ord={k:"cred",asc:false};
+  linhas.sort((x,y)=>{const a=x[ord.k]??-Infinity,b=y[ord.k]??-Infinity,r=typeof a==="string"?a.localeCompare(b,"pt-BR"):a===b?0:a-b;return ord.asc?r:-r});
+  const sm=k=>linhas.reduce((t,l)=>t+(l[k]||0),0),cel=(k,l)=>k==="n"?`<td>${esc(l.t||nomeLoja(l.n))}</td>`:k==="reg"?`<td>${esc(l.reg)}</td>`:k==="cred"?`<td class="p">${brl(l.cred)}</td>`:k==="part"?`<td>${pc(l.part)}</td>`:k==="varia"?`<td>${l.varia==null?"–":sinal(l.varia)}</td>`:`<td>${l[k]?brl(l[k]):"–"}</td>`;
+  const tot={t:`Total de ${linhas.length} lojas`,reg:"",cred:sm("cred"),part:sm("vend")?sm("cred")/sm("vend"):0,varia:sm("b")>0?sm("a")/sm("b")-1:null,...Object.fromEntries(fs.map(s=>[s,sm(s)]))};
+  $("#lojas .tw").innerHTML=linhas.length?`<table><thead><tr>${cols.map(([k,t])=>`<th scope="col" aria-sort="${ord.k===k?(ord.asc?"ascending":"descending"):"none"}"><button data-k="${k}">${esc(t)}${ord.k===k?(ord.asc?" ↑":" ↓"):""}</button></th>`).join("")}</tr></thead>
+  <tbody>${linhas.map(l=>`<tr>${cols.map(([k])=>cel(k,l)).join("")}</tr>`).join("")}</tbody><tfoot><tr>${cols.map(([k])=>cel(k,tot)).join("")}</tr></tfoot></table>`:'<p class="sub">Nenhuma loja encontrada com esse filtro.</p>';
+  const th=$("#lojas thead");if(th)th.onclick=e=>{const k=e.target.dataset.k;if(k){ord={k,asc:ord.k===k?!ord.asc:k==="n"||k==="reg"};tabela(p,C);$(`#lojas button[data-k="${k}"]`).focus()}};
+}
+function baixar(p){
+  const cols=colunas(p,comparar()),v=(k,l)=>k==="n"?nomeLoja(l.n):k==="reg"?l.reg:l[k]==null?"":(k==="part"||k==="varia"?(l[k]*100).toFixed(1)+"%":l[k].toFixed(2)).replace(".",",");
+  const csv="\ufeff"+[cols.map(c=>c[1]),...linhas.map(l=>cols.map(([k])=>v(k,l)))].map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(";")).join("\r\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`crediario-${p.inicio}-a-${p.fim}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3);
 }
 carrega();
 </script>

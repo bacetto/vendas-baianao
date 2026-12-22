@@ -110,6 +110,8 @@ try {
   // LEVE=1: só hoje · LEVE=2: só hoje + reconferência de ONTEM · LEVE=0 (ou sem base de hoje): leitura completa
   // 03/12: base sem o campo novo (cliente embaralhado / local de saída) → uma leitura completa pra montar a aba Devoluções
   const leve = (process.env.LEVE === "1" || process.env.LEVE === "2") && base && base.periodos?.hoje?.inicio === P.hoje.inicio && base.versao === 3;
+  // 22/12: crediário ao vivo (página crediario/), lido junto com o resto pra não atrasar o ciclo. Se falhar, o painel segue normal
+  const credLido = page.evaluate(coletarCrediario, pendentes(P, base?.crediario)).catch((e) => { console.log("⚠️ crediário não lido:", String(e.message).slice(0, 80)); return []; });
   let raw;
   if (leve) {
     const l = await page.evaluate(coletarRawLeve, P);
@@ -170,16 +172,14 @@ try {
     }
     raw.__hist = hist;
   }
-  { const h = raw.__hist; delete raw.__hist; fs.writeFileSync(RAW, JSON.stringify(raw)); raw.__hist = h; }
-  // 22/12: crediário ao vivo (página crediario/). Com tempo máximo: se falhar, o painel segue normal
+  // fica na base (raw), que é guardada: se a coleta reiniciar, os períodos já lidos continuam
   try {
-    const CF = "saida/crediario.json"; let cred = null;
-    try { cred = JSON.parse(fs.readFileSync(CF, "utf8")); } catch (e) {}
-    let relogio;
-    const lidos = await Promise.race([page.evaluate(coletarCrediario, pendentes(P, cred)), new Promise((_, no) => { relogio = setTimeout(() => no(new Error("demorou mais de 40 s")), 40e3); })]).finally(() => clearTimeout(relogio));
+    const lidos = await credLido;
     for (const l of lidos) if (l.erro) console.log(`⚠️ crediário (${l.k}):`, l.erro.slice(0, 80));
-    if (lidos.some((l) => l.r)) { fs.writeFileSync(CF, JSON.stringify(juntar(cred, lidos, raw.filiais))); console.log("✅ crediário lido"); }
-  } catch (e) { console.log("⚠️ crediário não lido:", String(e.message).slice(0, 80)); }
+    raw.crediario = juntar(base?.crediario, lidos, raw.filiais);
+    if (raw.crediario.periodos.hoje) { fs.writeFileSync("saida/crediario.json", JSON.stringify(raw.crediario)); console.log(`✅ crediário: ${lidos.filter((l) => l.r).map((l) => l.k).join(", ") || "nada novo"}`); }
+  } catch (e) { console.log("⚠️ crediário:", String(e.message).slice(0, 80)); }
+  { const h = raw.__hist; delete raw.__hist; fs.writeFileSync(RAW, JSON.stringify(raw)); raw.__hist = h; }
   await ctx.storageState({ path: ESTADO }).catch(() => {});
   const dados = agregarPainel(raw);
   dados.historicoHoras = await historicoHoras(dados);
@@ -195,7 +195,6 @@ try {
   { const ia = ultimaAnalise(dados.periodos.hoje.inicio); if (ia) dados.ia = ia; } // a IA roda em paralelo (painel/ia-run.mjs)
   // 03/12: detalhe dia a dia (período personalizado) vai num arquivo à parte, que o painel só baixa quando alguém escolhe as datas
   if (dados.diasDet) { fs.writeFileSync("saida/dias.json", JSON.stringify(dados.diasDet)); delete dados.diasDet; }
-  try { dados.crediario = JSON.parse(fs.readFileSync("saida/crediario.json", "utf8")); } catch (e) {}   // 22/12: sem leitura ainda, a página avisa
   fs.writeFileSync("saida/dados.json", JSON.stringify(dados));
   const m = dados.periodos.mes, h = dados.periodos.hoje;
   // registro público: sem valores de venda
