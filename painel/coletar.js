@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { agregarPainel, periodosPainel, resumoSlim, linhasPorDia } = require("./agregar.cjs");
 const { coletarRawPainel, coletarRawLeve, coletarRawOntem, coletarDias, coletarEstoque } = require("./coleta-pagina.cjs");
+const { pendentes, coletarCrediario, juntar } = require("./crediario.cjs");
 import { coletarZep } from "./zep.mjs";
 import { ultimaAnalise } from "./ia.mjs";
 
@@ -170,6 +171,15 @@ try {
     raw.__hist = hist;
   }
   { const h = raw.__hist; delete raw.__hist; fs.writeFileSync(RAW, JSON.stringify(raw)); raw.__hist = h; }
+  // 22/12: crediário ao vivo (página crediario/). Com tempo máximo: se falhar, o painel segue normal
+  try {
+    const CF = "saida/crediario.json"; let cred = null;
+    try { cred = JSON.parse(fs.readFileSync(CF, "utf8")); } catch (e) {}
+    let relogio;
+    const lidos = await Promise.race([page.evaluate(coletarCrediario, pendentes(P, cred)), new Promise((_, no) => { relogio = setTimeout(() => no(new Error("demorou mais de 40 s")), 40e3); })]).finally(() => clearTimeout(relogio));
+    for (const l of lidos) if (l.erro) console.log(`⚠️ crediário (${l.k}):`, l.erro.slice(0, 80));
+    if (lidos.some((l) => l.r)) { fs.writeFileSync(CF, JSON.stringify(juntar(cred, lidos, raw.filiais))); console.log("✅ crediário lido"); }
+  } catch (e) { console.log("⚠️ crediário não lido:", String(e.message).slice(0, 80)); }
   await ctx.storageState({ path: ESTADO }).catch(() => {});
   const dados = agregarPainel(raw);
   dados.historicoHoras = await historicoHoras(dados);
@@ -185,6 +195,7 @@ try {
   { const ia = ultimaAnalise(dados.periodos.hoje.inicio); if (ia) dados.ia = ia; } // a IA roda em paralelo (painel/ia-run.mjs)
   // 03/12: detalhe dia a dia (período personalizado) vai num arquivo à parte, que o painel só baixa quando alguém escolhe as datas
   if (dados.diasDet) { fs.writeFileSync("saida/dias.json", JSON.stringify(dados.diasDet)); delete dados.diasDet; }
+  try { dados.crediario = JSON.parse(fs.readFileSync("saida/crediario.json", "utf8")); } catch (e) {}   // 22/12: sem leitura ainda, a página avisa
   fs.writeFileSync("saida/dados.json", JSON.stringify(dados));
   const m = dados.periodos.mes, h = dados.periodos.hoje;
   // registro público: sem valores de venda

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crediário ao vivo · Baianão</title>
+<link rel="icon" href="https://baianao.com.br/cdn/shop/files/logo.png?v=1746114362">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--blue-deep:#00388A;--blue-cta:#0B30B4;--red-topo:#CE1818;--gray-benefit:#E4E8EF;--ink:#1b2233;--mut:#586176}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:400 14px/1.5 Poppins,system-ui,sans-serif}
+header{border-bottom:4px solid var(--red-topo)}
+.top,main{max-width:1240px;margin:0 auto;padding:14px 20px}
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.top img{height:46px;width:auto}
+h1{font-size:20px;line-height:1.2;margin:0;color:var(--blue-deep);font-weight:700}
+h2{font-size:16px;margin:0;color:var(--blue-deep);font-weight:600}
+.vivo{font-weight:500;color:var(--mut);font-size:13px}
+.vivo.velho{color:var(--red-topo);font-weight:600}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.tabs button{border:1px solid var(--blue-cta);background:#fff;color:var(--blue-cta);border-radius:100px;padding:9px 20px;font:600 14px Poppins,sans-serif;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--blue-cta);color:#fff}
+button:focus-visible,select:focus-visible,.col:focus-visible{outline:3px solid #7f9bd6;outline-offset:2px}
+.hero{display:flex;flex-wrap:wrap;gap:16px 48px;align-items:flex-end;padding:12px 0 24px}
+.hero .v{font-size:clamp(34px,6vw,54px);line-height:1.1;font-weight:700;color:var(--blue-deep);white-space:nowrap}
+.fato b{display:block;font-size:22px;font-weight:600;line-height:1.3}
+.sub{color:var(--mut);font-size:13px}
+section{border-top:1px solid var(--gray-benefit);padding:22px 0}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:0 48px}
+.barra{display:grid;grid-template-columns:minmax(120px,190px) 1fr auto;gap:12px;align-items:center;padding:7px 0}
+.trilho{height:14px}.trilho i{display:block;height:100%;min-width:2px;background:var(--blue-deep);border-radius:0 4px 4px 0}
+.barra.outra i{background:#a9b4c8}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.barra .num b{font-weight:600}
+svg{width:100%;height:auto;display:block;margin-top:10px}svg text{font:500 12px Poppins,sans-serif;fill:var(--mut)}
+.col rect.b{fill:var(--blue-deep)}.col:hover rect.b,.col:focus rect.b{fill:var(--blue-cta)}
+.cab{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+select{font:500 14px Poppins,sans-serif;padding:9px 16px;border:1px solid #aeb8ca;border-radius:100px;background:#fff;color:var(--ink)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th,td{padding:9px 10px;border-bottom:1px solid var(--gray-benefit);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th{background:var(--gray-benefit);padding:0}td{font-size:13px}th button{all:unset;box-sizing:border-box;width:100%;min-width:72px;white-space:normal;line-height:1.3;padding:9px 10px;cursor:pointer;font:600 12px Poppins,sans-serif;color:var(--ink)}
+th button:focus-visible{outline:3px solid #7f9bd6}
+tfoot td{font-weight:600}td.p{font-weight:600;color:var(--blue-deep)}
+#dica{position:fixed;display:none;pointer-events:none;background:var(--ink);color:#fff;padding:8px 12px;border-radius:8px;font-size:13px;z-index:9}
+.msg{padding:60px 0;text-align:center}
+@media(max-width:800px){.dois{grid-template-columns:1fr}.tabs{margin-left:0}.barra{grid-template-columns:1fr auto}.trilho{grid-column:1/-1;grid-row:2}}
+</style>
+<script src="/vendas-baianao/porteiro.js"></script>
+</head>
+<body>
+<header><div class="top"><img src="https://baianao.com.br/cdn/shop/files/logo.png?v=1746114362" alt="Baianão"><div><h1>Crediário ao vivo</h1><div class="vivo" id="vivo" role="status"></div></div><div class="tabs" id="tabs"></div></div></header>
+<main id="app"><p class="msg">Carregando…</p></main>
+<div id="dica"></div>
+<script>
+const WK="https://porteiro-baianao.gabriel-bacetto.workers.dev";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const brl=v=>"R$ "+Math.round(v||0).toLocaleString("pt-BR");
+const pc=v=>((v||0)*100).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+"%";
+const dm=d=>d.slice(8,10)+"/"+d.slice(5,7);
+const MES=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+const hojeBA=()=>new Date(Date.now()-3*36e5).toISOString().slice(0,10);
+let D=null,SHA="",CHAVE="",per="mes",reg="",ord={k:"cred",asc:false};
+const forma=s=>D.formas[s]||[s,"Outros"],ehCred=s=>forma(s)[1]==="Crediário";
+
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function abre(enc,senha){
+  const k0=await crypto.subtle.importKey("raw",new TextEncoder().encode(senha),"PBKDF2",false,["deriveKey"]);
+  const k=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(enc.salt),iterations:enc.iter,hash:"SHA-256"},k0,{name:"AES-GCM",length:256},false,["decrypt"]);
+  const zip=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(enc.iv)},k,b64(enc.dados));
+  return JSON.parse(await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+}
+async function carrega(){
+  try{
+    if(!CHAVE)CHAVE=await Porteiro.chave();if(!CHAVE)return;
+    const u=await fetch(`${WK}/ultimo?sha=1&ramo=dados&arq=dados.enc`,{cache:"no-store"}).then(r=>r.ok?r.json():null);
+    if(!u?.sha)throw 0;
+    if(u.sha!==SHA){
+      const r=await fetch(`https://raw.githubusercontent.com/bacetto/vendas-baianao/${u.sha}/dados.enc`);if(!r.ok)throw 0;
+      const c=(await abre(await r.json(),CHAVE)).crediario;if(!c?.periodos?.hoje)throw 0;
+      D=c;SHA=u.sha;render();
+    }
+  }catch(e){if(!D)$("#app").innerHTML='<p class="msg">Os dados do crediário ainda não chegaram. A página tenta de novo sozinha a cada minuto.</p>'}
+  if(D)relogio();
+}
+setInterval(()=>{if(!document.hidden)carrega()},60e3);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)carrega()});
+
+function relogio(){
+  const p=D.periodos[per]||D.periodos.hoje,lido=new Date(p.lidoEm),min=(Date.now()-lido)/6e4;
+  const h=lido.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Bahia"});
+  const vivo=per==="hoje"||per==="mes",velho=vivo&&(min>20||p.fim!==hojeBA());
+  $("#vivo").className="vivo"+(velho?" velho":"");
+  $("#vivo").textContent=velho?`Atrasado: última leitura em ${dm(new Date(lido-3*36e5).toISOString())} às ${h}`:vivo?`Ao vivo, lido no portal às ${h}`:`Período fechado, lido às ${h}`;
+}
+const total=(p,f)=>Object.entries(p.metodos).reduce((t,[s,[q,v]])=>f(s)?{q:t.q+q,v:t.v+v}:t,{q:0,v:0});
+const barra=(n,v,max,parte,outra)=>`<div class="barra${outra?" outra":""}"><span>${esc(n)}</span><div class="trilho"><i style="width:${max?Math.max(0,v/max*100):0}%"></i></div><span class="num"><b>${brl(v)}</b> · ${pc(parte)}</span></div>`;
+
+function render(){
+  const P=D.periodos,nomeMes=d=>MES[+d.slice(5,7)-1];
+  const abas=[["hoje",P.hoje&&(P.hoje.inicio===hojeBA()?"Hoje":dm(P.hoje.inicio))],["ontem",P.ontem&&(P.hoje?.inicio===hojeBA()?"Ontem":dm(P.ontem.inicio))],["mes",P.mes&&nomeMes(P.mes.inicio)],["mesAnt",P.mesAnt&&nomeMes(P.mesAnt.inicio)]].filter(a=>a[1]);
+  if(!P[per])per=abas[0][0];
+  $("#tabs").innerHTML=abas.map(([k,t])=>`<button data-k="${k}" aria-pressed="${k===per}">${t}</button>`).join("");
+  $("#tabs").onclick=e=>{const k=e.target.dataset.k;if(k){per=k;render();relogio()}};
+  const p=P[per],c=total(p,ehCred),t=total(p,()=>true);
+  const fin=Object.entries(p.metodos).filter(([s])=>ehCred(s)).sort((a,b)=>b[1][1]-a[1][1]);
+  const gr={};for(const [s,[,v]] of Object.entries(p.metodos))gr[forma(s)[1]]=(gr[forma(s)[1]]||0)+v;
+  const grs=Object.entries(gr).sort((a,b)=>b[1]-a[1]);
+  let comp="";
+  if(per==="mes"&&P.mesAntAteHoje){const a=total(P.mesAntAteHoje,ehCred).v;if(a)comp=`<div class="fato"><b>${c.v>=a?"▲ +":"▼ "}${pc(c.v/a-1)}</b><span class="sub">contra ${brl(a)} de ${dm(P.mesAntAteHoje.inicio)} a ${dm(P.mesAntAteHoje.fim)}</span></div>`}
+  if(per==="hoje"&&P.ontem)comp=`<div class="fato"><b>${brl(total(P.ontem,ehCred).v)}</b><span class="sub">foi o crediário de ontem, dia inteiro</span></div>`;
+  $("#app").innerHTML=`<div class="hero"><div><div class="sub">Crediário ${p.inicio===p.fim?"em "+dm(p.inicio):`de ${dm(p.inicio)} a ${dm(p.fim)}`}</div><div class="v">${brl(c.v)}</div></div>
+   <div class="fato"><b>${pc(t.v?c.v/t.v:0)}</b><span class="sub">do total vendido, ${brl(t.v)}</span></div>${comp}
+   <div class="fato"><b>${c.q.toLocaleString("pt-BR")}</b><span class="sub">títulos (não é número de vendas)</span></div></div>
+  <section class="dois"><div><h2>Por financeira</h2>${fin.map(([s,[,v]])=>barra(forma(s)[0],v,fin[0][1][1],c.v?v/c.v:0)).join("")||'<p class="sub">Nenhuma venda no crediário neste período ainda.</p>'}</div>
+   <div><h2>Crediário e as outras formas</h2>${grs.map(([g,v])=>barra(g,v,grs[0][1],t.v?v/t.v:0,g!=="Crediário")).join("")}</div></section>
+  ${p.dias.length>1?`<section><h2>Crediário por dia</h2>${grafico(p.dias)}</section>`:""}
+  <section id="lojas"></section>
+  <p class="sub">Fonte: Universo Baianão, Modalidade de Recebimento. Valor bruto no topo, líquido por dia e por loja. O total vendido soma mercadoria e serviços e deixa de fora os lançamentos NCC, CR e "Não informado".</p>`;
+  tabela(p);dicas();
+}
+function grafico(dias){
+  const W=1180,H=230,L=64,B=26,T=10,max=Math.max(...dias.map(d=>d[1]),1),bruto=max/4,m=10**Math.floor(Math.log10(bruto)),passo=[1,2,2.5,5,10].find(x=>x*m>=bruto)*m,topo=Math.ceil(max/passo)*passo;
+  const y=v=>T+(H-T-B)*(1-v/topo),cw=(W-L)/dias.length,bw=Math.min(24,cw-2);let s="";
+  for(let v=0;v<=topo+1e-6;v+=passo)s+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#E4E8EF"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${(v/1e3).toLocaleString("pt-BR",{maximumFractionDigits:1})} mil</text>`;
+  dias.forEach(([d,c,t],i)=>{const x=L+i*cw,h=Math.max(0,y(0)-y(c)),txt=`${dm(d)}: ${brl(c)}, ${pc(t?c/t:0)} do vendido`;
+    s+=`<g class="col" tabindex="0" role="img" aria-label="${txt}" data-d="${txt}"><rect x="${x}" y="${T}" width="${cw}" height="${H-T-B}" fill="transparent"/><rect class="b" x="${x+(cw-bw)/2}" y="${y(0)-h}" width="${bw}" height="${h}" rx="${Math.min(4,h/2)}"/></g>`;
+    if(i%(dias.length>16?3:1)===0)s+=`<text x="${x+cw/2}" y="${H-6}" text-anchor="middle">${dm(d)}</text>`});
+  return `<svg viewBox="0 0 ${W} ${H}" aria-label="Crediário por dia">${s}</svg>`;
+}
+function dicas(){
+  const t=$("#dica"),fim=()=>t.style.display="none";
+  document.querySelectorAll(".col").forEach(g=>{
+    const em=(x,y)=>{t.textContent=g.dataset.d;t.style.display="block";t.style.left=Math.min(x+12,innerWidth-t.offsetWidth-8)+"px";t.style.top=y+14+"px"};
+    g.onmousemove=e=>em(e.clientX,e.clientY);g.onmouseleave=g.onblur=fim;
+    g.onfocus=()=>{const r=g.getBoundingClientRect();em(r.left,r.top)}});
+}
+function tabela(p){
+  const cols=Object.keys(D.formas).filter(s=>ehCred(s)&&p.metodos[s]),info=n=>D.lojas[n]||{nome:"",regional:""};
+  const regs=[...new Set(Object.keys(p.lojas).map(n=>info(n).regional).filter(Boolean))].sort();if(reg&&!regs.includes(reg))reg="";
+  const ls=Object.entries(p.lojas).map(([n,m])=>{const cred=cols.reduce((t,s)=>t+(m[s]||0),0),vend=Object.values(m).reduce((t,v)=>t+v,0);return{n:+n,nome:info(n).nome,reg:info(n).regional,...m,cred,vend,part:vend?cred/vend:0}}).filter(l=>!reg||l.reg===reg);
+  ls.sort((a,b)=>{const x=a[ord.k]??0,y=b[ord.k]??0,r=typeof x==="string"?x.localeCompare(y,"pt-BR"):x-y;return ord.asc?r:-r});
+  const C=[["n","Loja"],["reg","Regional"],["cred","Crediário"],["part","% do vendido"],...cols.map(s=>[s,D.formas[s][0]])],sm=k=>ls.reduce((t,l)=>t+(l[k]||0),0);
+  $("#lojas").innerHTML=`<div class="cab"><h2>Por loja</h2><label class="sub">Regional <select id="reg"><option value="">Todas</option>${regs.map(r=>`<option ${r===reg?"selected":""}>${esc(r)}</option>`).join("")}</select></label></div>
+  <div class="tw"><table><thead><tr>${C.map(([k,t])=>`<th aria-sort="${ord.k===k?(ord.asc?"ascending":"descending"):"none"}"><button data-k="${k}">${esc(t)}${ord.k===k?(ord.asc?" ↑":" ↓"):""}</button></th>`).join("")}</tr></thead>
+  <tbody>${ls.map(l=>`<tr><td>${String(l.n).padStart(2,"0")} ${esc(l.nome)}</td><td>${esc(l.reg)}</td><td class="p">${brl(l.cred)}</td><td>${pc(l.part)}</td>${cols.map(s=>`<td>${l[s]?brl(l[s]):"–"}</td>`).join("")}</tr>`).join("")}</tbody>
+  <tfoot><tr><td>Total</td><td></td><td class="p">${brl(sm("cred"))}</td><td>${pc(sm("vend")?sm("cred")/sm("vend"):0)}</td>${cols.map(s=>`<td>${brl(sm(s))}</td>`).join("")}</tr></tfoot></table></div>`;
+  $("#reg").onchange=e=>{reg=e.target.value;tabela(p)};
+  $("#lojas thead").onclick=e=>{const k=e.target.dataset.k;if(k){ord={k,asc:ord.k===k?!ord.asc:k==="n"||k==="reg"};tabela(p);$(`#lojas button[data-k="${k}"]`).focus()}};
+}
+carrega();
+</script>
+</body>
+</html>
