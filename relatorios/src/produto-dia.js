@@ -4,7 +4,8 @@
 // Config: relatorios/produto-dia.json. Etapas: PASSO=ver (decide se manda) | PASSO=enviar
 import fs from "node:fs"; import zlib from "node:zlib"; import crypto from "node:crypto";
 
-const CFG = JSON.parse(fs.readFileSync(new URL("../produto-dia.json", import.meta.url), "utf8"));
+// 23/12: o robô descobre o produto da quarta no site (baianao.com.br/pages/quarta-dobrada) e passa em PRODUTO_AUTO
+const CFG = { ...JSON.parse(fs.readFileSync(new URL("../produto-dia.json", import.meta.url), "utf8")), ...(process.env.PRODUTO_AUTO ? JSON.parse(process.env.PRODUTO_AUTO) : {}) };
 const MARCAS = "sessao/enviados.txt";
 const out = (k, v) => fs.appendFileSync(process.env.GITHUB_OUTPUT || "/dev/null", `${k}=${v}\n`);
 const agora = new Date(Date.now() - 3 * 3600e3);

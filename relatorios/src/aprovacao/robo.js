@@ -333,6 +333,49 @@ function lideresPrint() {
 // 16/12: "Produto do dia" (Quarta Dobrada) pelo WhatsApp do robô. Config em relatorios/produto-dia.json (lida a cada vez);
 // o texto é montado por src/produto-dia.js (SO_TEXTO=1) com o dados.enc do painel. Uma vez por hora, até :40.
 const pd = { rodando: false, tentou: 0, avisou: null };
+// 23/12 (Gabriel): "toda quarta o produto correto entra em baianao.com.br/pages/quarta-dobrada" — o robô lê o 1º produto
+// da página, pega o nome/modelo/kit e acha os códigos do Universo pelo nome (linhas de venda da coleta). Se não achar, usa o
+// produto-dia.json e avisa no grupo.
+const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+async function quartaDoSite() {
+  const pg = await (await fetch("https://baianao.com.br/pages/quarta-dobrada", { headers: { "user-agent": "Mozilla/5.0" } })).text();
+  const h = (pg.match(/\/products\/([a-z0-9-]+)\?variant=/) || pg.match(/\/products\/([a-z0-9-]+)/) || [])[1];
+  if (!h) throw new Error("não achei produto na página da Quarta Dobrada");
+  const pr = await (await fetch(`https://baianao.com.br/products/${h}.js`, { headers: { "user-agent": "Mozilla/5.0" } })).json();
+  const titulo = String(pr.title || h), skus = (pr.variants || []).map((v) => v.sku).filter(Boolean);
+  const desc = String(pr.description || "").replace(/<[^>]+>/g, " ");
+  const modelo = norm((desc.match(/Modelo:\s*([A-Za-zÀ-ú0-9 ]{3,30}?)(?:\s{2,}|\s*(?:Cor|Marca|Dimens|Material|Medida|Linha)\b|$)/i) || [])[1] || "").trim();
+  const porKit = Number((titulo.match(/^\s*kit\s*(?:com\s*)?(\d+)/i) || [])[1]) || 1;
+  const fora = new Set(["KIT", "COM", "PARA", "PORTA", "PORTAS", "MOVEIS", "MOVEL", "UNIDADES", "UNIDADE", "GAVETA", "GAVETAS", ...norm(pr.vendor).split(/\W+/)]);
+  const toks = norm(titulo).split(/[^A-Z0-9]+/).filter((w) => w.length >= 4 && !fora.has(w) && w !== modelo && !/^\d+$/.test(w)).map((w) => w.replace(/S$/, ""));
+  await roda("git", ["fetch", "-q", "--depth", "1", "origin", "dados-raw"], { cwd: ".." });
+  fsG.writeFileSync("/tmp/raw.enc", await roda("git", ["show", "FETCH_HEAD:raw.enc"], { cwd: "..", maxBuffer: 200e6 }));
+  await roda("node", ["src/ler-raw.js", "/tmp/raw.enc", "/tmp/raw.json"], { env: { ...process.env, SENHA: process.env.DADOS_CHAVE || process.env.SENHA } });
+  const raw = JSON.parse(fsG.readFileSync("/tmp/raw.json", "utf8")), nomes = new Map();
+  for (const k of Object.keys(raw.dados || {})) for (const l of raw.dados[k] || []) { const [c, ...n] = String(l.produto).split(" - "); if (/^\d{6}$/.test(c.trim())) nomes.set(c.trim(), norm(n.join(" - "))); }
+  // pontua cada produto pelas palavras do título/modelo, valendo mais as palavras raras (o modelo: "CALIFORNIA")
+  const pals = [...new Set([...toks, ...modelo.split(/[^A-Z0-9]+/).filter((w) => w.length >= 3)])], N = nomes.size || 1;
+  const peso = Object.fromEntries(pals.map((w) => { let f = 0; for (const n of nomes.values()) if (n.includes(w)) f++; return [w, f ? Math.log(N / f) : 0]; }));
+  const nota = (n) => pals.reduce((a, w) => a + (n.includes(w) ? peso[w] : 0), 0);
+  const notas = [...nomes].map(([c, n]) => [c, nota(n)]).filter(([, v]) => v > 0), max = Math.max(0, ...notas.map(([, v]) => v));
+  let cods = notas.filter(([, v]) => v >= max * 0.85).map(([c]) => c);
+  if (!max || cods.length > 6) cods = []; // ambíguo demais: melhor avisar que chutar
+  return { titulo: `QUARTA DOBRADA — ${titulo}${skus.length ? ` (${skus.join("/")})` : ""}${porKit > 1 ? ` · pague 1 leve ${porKit}` : ""}`, codigos: cods, porKit, handle: h, modelo };
+}
+const qa = { em: 0 };
+async function quartaAtual(d) {
+  if (Date.now() - qa.em < 50 * 60e3 && qa.d === d) return est.quartaAuto?.data === d ? est.quartaAuto : null;
+  qa.em = Date.now(); qa.d = d;
+  try {
+    const q = await quartaDoSite();
+    if (!q.codigos.length) { if (est.quartaAvisou !== d) { est.quartaAvisou = d; wa.enviar("eu", `⚠️ *Quarta Dobrada:* li no site "${q.titulo}", mas não achei os códigos no Universo. Vou usar o produto-dia.json — confere.`); } return null; }
+    const mudou = est.quartaAuto?.data !== d || est.quartaAuto.codigos.join() !== q.codigos.join();
+    est.quartaAuto = { data: d, ...q }; sujo = true;
+    if (mudou) console.log(`✅ Quarta Dobrada do site: ${q.titulo} → ${q.codigos.join(", ")}`);
+    return est.quartaAuto;
+  } catch (e) { console.log("⚠️ site da Quarta Dobrada:", String(e.message).slice(0, 120)); return est.quartaAuto?.data === d ? est.quartaAuto : null; }
+}
+
 function produtoDia() {
   if (!SIMULAR && wa && !est.grupoAutoAvisado) { est.grupoAutoAvisado = Date.now(); sujo = true;
     wa.enviar("eu", "✅ *Automações Baianão* — daqui pra frente os avisos, relatórios e a Quarta Dobrada que iam pro WhatsApp do Michel chegam aqui neste grupo."); }
@@ -347,7 +390,8 @@ function produtoDia() {
   (async () => {
     const para = /^ed(nilson)?$/i.test(cfg.destino || "ED") ? (ED || "eu") : await wa.grupo(cfg.destino);
     if (!para) throw new Error(`não achei o destino "${cfg.destino}"`);
-    await roda("node", ["src/produto-dia.js"], { env: { ...process.env, SO_TEXTO: "1", LOG_TEXTO: "/tmp/produto-dia.txt", SENHA: process.env.DADOS_CHAVE || process.env.SENHA, REPO: process.env.GITHUB_REPOSITORY || "bacetto/vendas-baianao", EDNILSON_NUM: ED || "x" } });
+    const auto = new Date(d + "T12:00:00Z").getUTCDay() === 3 ? await quartaAtual(d) : null;
+    await roda("node", ["src/produto-dia.js"], { env: { ...process.env, ...(auto ? { PRODUTO_AUTO: JSON.stringify({ titulo: auto.titulo, codigos: auto.codigos, porKit: auto.porKit, nomeContem: [] }) } : {}), SO_TEXTO: "1", LOG_TEXTO: "/tmp/produto-dia.txt", SENHA: process.env.DADOS_CHAVE || process.env.SENHA, REPO: process.env.GITHUB_REPOSITORY || "bacetto/vendas-baianao", EDNILSON_NUM: ED || "x" } });
     const t = fsG.readFileSync("/tmp/produto-dia.txt", "utf8");
     if (!t.trim()) throw new Error("texto vazio");
     wa.enviar(para, t);
