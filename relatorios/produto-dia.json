@@ -2,10 +2,10 @@
   "_como_usar": "Produto do dia (Quarta Dobrada). Envia TODA QUARTA (diaSemana 3) e também na 'data' avulsa, se tiver. Toda semana troque só 'titulo' e 'codigos' pelo produto da oferta. Se o produto é vendido em kit (ex.: kit 2 camas = 2 unidades no sistema), ponha 'porKit': 2; senão tire ou ponha 1. Desde 16/12 quem manda é o ROBÔ (WhatsApp já conectado), não o workflow 'Produto do dia'.",
   "diaSemana": 3,
   "data": "",
-  "titulo": "QUARTA DOBRADA NATALZÃO — Armário Multiuso 2 Portas MTU 040 Peroba (KIT221 · compre 1 leve 2)",
+  "titulo": "QUARTA DOBRADA — Kit 2 Armários Aéreo 3 Portas Califórnia Rei Móveis (KIT209/KIT210 · pague 1 leve 2)",
   "codigos": [
-    "006843",
-    "006844"
+    "006789",
+    "006790"
   ],
   "nomeContem": [],
   "destino": "ED",
