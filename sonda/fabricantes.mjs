@@ -14,8 +14,9 @@ const enc = await (await fetch(`https://raw.githubusercontent.com/${REPO}/dados/
 const k = crypto.pbkdf2Sync(SENHA, Buffer.from(enc.salt, "base64"), enc.iter, 32, "sha256"), b = Buffer.from(enc.dados, "base64");
 const dc = crypto.createDecipheriv("aes-256-gcm", k, Buffer.from(enc.iv, "base64")); dc.setAuthTag(b.subarray(-16));
 const D = JSON.parse(zlib.gunzipSync(Buffer.concat([dc.update(b.subarray(0, -16)), dc.final()])));
-const porMarcaPainel = (ps) => { const m = {}; for (const v of ps || []) { const x = (v.marca || "").trim() || "Sem fabricante"; m[x] = (m[x] || 0) + v.valor; } return m; };
-const P = D.periodos, pOntem = porMarcaPainel(P.ontem.produtos), pMes = porMarcaPainel(P.mes.produtos), pHoje = porMarcaPainel(P.hoje.produtos);
+// igual à página (29/12b): só as lojas do resumo oficial (Vendas Lojas)
+const porMarcaPainel = (ps, per) => { const ofi = new Set((per?.resumo?.lojas || []).map((l) => l.cod)); const m = {}; for (const v of ps || []) { if (ofi.size && !ofi.has(v.loja)) continue; const x = (v.marca || "").trim() || "Sem fabricante"; m[x] = (m[x] || 0) + v.valor; } return m; };
+const P = D.periodos, pOntem = porMarcaPainel(P.ontem.produtos, P.ontem), pMes = porMarcaPainel(P.mes.produtos, P.mes), pHoje = porMarcaPainel(P.hoje.produtos, P.hoje);
 const pMesAteOntem = {}; for (const [x, v] of Object.entries(pMes)) pMesAteOntem[x] = v - (pHoje[x] || 0);
 for (const x of Object.keys(pHoje)) if (!(x in pMesAteOntem)) pMesAteOntem[x] = -pHoje[x];
 
@@ -45,15 +46,17 @@ const U = await page.evaluate(async ({ INI, ONTEM, HOJE }) => {
   const linhas = async (i, f) => { const ls = []; for (let a = i; a <= f; a = addD(a, 4)) { const b = addD(a, 3) > f ? f : addD(a, 3); const r = await g(`/analise-dinamica-produto/dados?dataInicio=${a}&dataFim=${b}`); out.chavesResposta = Object.keys(r || {}); ls.push(...(r.linhas || [])); } return ls; };
   const limpa = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
   const out = { campos: [], extras: {} };
-  const ag = (ls, chave) => { const m = {}; for (const l of ls) { const x = limpa(l[chave]) || "Sem fabricante"; m[x] = (m[x] || 0) + (l.valorTotal || 0); } return m; };
+  let OFI = null;
+  const ag = (ls, chave, so) => { if (so) ls = ls.filter((l) => OFI.has(String(l.loja))); const m = {}; for (const l of ls) { const x = limpa(l[chave]) || "Sem fabricante"; m[x] = (m[x] || 0) + (l.valorTotal || 0); } return m; };
   for (const [nome, i, f] of [["ontem", ONTEM, ONTEM], ["mesAteOntem", INI, ONTEM]]) {
     if (f < i) continue;
+    const res = await g(`/vendas-lojas/resumo?dataInicio=${i}&dataFim=${f}`).catch((e) => ({ ERRO: String(e.message) }));
+    OFI = new Set((res?.porLoja || []).map((l) => String(l.filial || l.loja)));
     const ls = await linhas(i, f);
     out.campos = Object.keys(ls[0] || {});
-    out[nome] = { n: ls.length, porMarca: ag(ls, "marca"), tipos: {}, total: ls.reduce((a, l) => a + (l.valorTotal || 0), 0) };
+    out[nome] = { n: ls.length, porMarca: ag(ls, "marca", true), porMarcaTodas: ag(ls, "marca"), tipos: {}, total: ls.reduce((a, l) => a + (l.valorTotal || 0), 0) };
     for (const l of ls) out[nome].tipos[l.tipo] = (out[nome].tipos[l.tipo] || 0) + (l.valorTotal || 0);
     for (const c of out.campos.filter((c) => /fornec|fabric|forn/i.test(c))) out[nome]["por_" + c] = ag(ls, c);
-    const res = await g(`/vendas-lojas/resumo?dataInicio=${i}&dataFim=${f}`).catch((e) => ({ ERRO: String(e.message) }));
     out[nome].resumoGeral = res?.geral || res?.ERRO;
     out[nome].resumoLojas = Object.fromEntries((res?.porLoja || []).map((l) => [String(l.filial || l.loja), [l.mercantil?.venda, l.regional]]));
     out[nome].linhasLoja = ag(ls, "loja"); out[nome].linhasGrupo = ag(ls, "grupo"); out[nome].linhasLocal = ag(ls, "localSaida");
@@ -75,6 +78,7 @@ for (const [nome, painel] of [["ontem", pOntem], ["mesAteOntem", pMesAteOntem]])
   rel[nome] = { linhas: u.n, totalUniversoLinhas: r2(u.total), totalPainel: r2(tp), porTipo: u.tipos, resumoGeral: u.resumoGeral, ...c,
     resumoLojas: u.resumoLojas, linhasLoja: u.linhasLoja, linhasGrupo: u.linhasGrupo, linhasLocal: u.linhasLocal, resumoChaves: u.resumoChaves, geralChaves: u.geralChaves, universo: Object.fromEntries(Object.entries(u.porMarca).map(([x, v]) => [x, r2(v)])), outrasChaves: Object.fromEntries(Object.entries(u).filter(([x]) => x.startsWith("por_"))) };
   // registro público: só se bateu (nada de nomes nem valores)
+  console.log(`✅ ${nome} (aba Fabricantes): soma dos fabricantes / Venda do Universo (Vendas Lojas) = ${(tp / (u.resumoGeral?.mercantil?.venda || 1) * 100).toFixed(4)}%`);
   console.log(`✅ ${nome}: ${c.marcas} fabricantes, ${c.comDiferenca} com diferença; total painel/linhas Universo = ${(tp / (u.total || 1) * 100).toFixed(3)}%; linhas/resumo = ${u.resumoGeral?.mercantil?.venda ? (u.total / u.resumoGeral.mercantil.venda * 100).toFixed(3) + "%" : "?"}`);
 }
 console.log("✅ campos das linhas:", JSON.stringify(U.campos));

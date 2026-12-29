@@ -362,7 +362,10 @@ function linhas(p){
   }
   // 29/12 (Gabriel): participação de cada fabricante/fornecedor (marca do produto no Universo) no vendido
   if(S.aba==="fab"){
-    const m={};let tot=0;for(const v of p.produtos){if(!okLoja(v.loja))continue;const k=(v.marca||"").trim()||"Sem fabricante";m[k]??={cod:"",nome:k,valor:0,qtd:0,ps:new Set(),ls:new Set()};const x=m[k];x.valor+=v.valor;x.qtd+=v.qtd;x.ps.add(v.cod);x.ls.add(v.loja);tot+=v.valor}
+    // conferido com o Universo em 29/12: por loja e por fabricante bate centavo a centavo; só a filial 0010091, que fica fora do
+    // "Vendas Lojas" do portal, entrava a mais — agora conta só as lojas do resumo oficial, e o total bate com a Venda do Universo
+    const ofi=new Set((p.resumo?.lojas||[]).map(l=>l.cod)),ofiOk=c=>!ofi.size||ofi.has(c);
+    const m={};let tot=0;for(const v of p.produtos){if(!okLoja(v.loja)||!ofiOk(v.loja))continue;const k=(v.marca||"").trim()||"Sem fabricante";m[k]??={cod:"",nome:k,valor:0,qtd:0,ps:new Set(),ls:new Set()};const x=m[k];x.valor+=v.valor;x.qtd+=v.qtd;x.ps.add(v.cod);x.ls.add(v.loja);tot+=v.valor}
     return Object.values(m).filter(x=>x.valor||x.qtd).map(x=>({cod:"",nome:x.nome,valor:x.valor,qtd:x.qtd,np:x.ps.size,nl:x.ls.size,part:tot?x.valor/tot:0})).filter(x=>bate(x.nome));
   }
   const m={};for(const v of p.produtos){if(!okLoja(v.loja))continue;m[v.cod]??={cod:v.cod,nome:v.nome,grupo:v.grupo,marca:v.marca,qtd:0,valor:0,nl:0};const x=m[v.cod];x.qtd+=v.qtd;x.valor+=v.valor;x.nl++}
@@ -1191,7 +1194,7 @@ function render(){
 }
 
 // versão nova do painel publicada? recarrega sozinho (o navegador guarda a página antiga em cache por alguns minutos)
-const VERSAO="2026-12-29a";
+const VERSAO="2026-12-29b";
 async function confereVersao(){try{const h=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=h.match(/const VERSAO="([^"]+)"/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}}
 setInterval(confereVersao,3*60*1000);setTimeout(confereVersao,5000);
 // 10/12: aba escondida não consulta (economiza o servidor de acesso); ao voltar pra aba, atualiza na hora
