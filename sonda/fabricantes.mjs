@@ -55,6 +55,9 @@ const U = await page.evaluate(async ({ INI, ONTEM, HOJE }) => {
     for (const c of out.campos.filter((c) => /fornec|fabric|forn/i.test(c))) out[nome]["por_" + c] = ag(ls, c);
     const res = await g(`/vendas-lojas/resumo?dataInicio=${i}&dataFim=${f}`).catch((e) => ({ ERRO: String(e.message) }));
     out[nome].resumoGeral = res?.geral || res?.ERRO;
+    out[nome].resumoLojas = Object.fromEntries((res?.porLoja || []).map((l) => [String(l.filial || l.loja), [l.mercantil?.venda, l.regional]]));
+    out[nome].linhasLoja = ag(ls, "loja"); out[nome].linhasGrupo = ag(ls, "grupo"); out[nome].linhasLocal = ag(ls, "localSaida");
+    out[nome].resumoChaves = Object.keys(res || {}); out[nome].geralChaves = Object.keys(res?.geral || {});
   }
   return out;
 }, { INI, ONTEM, HOJE });
@@ -70,7 +73,7 @@ for (const [nome, painel] of [["ontem", pOntem], ["mesAteOntem", pMesAteOntem]])
   const u = U[nome]; if (!u) continue;
   const c = cmp(u.porMarca, painel), tp = Object.values(painel).reduce((a, v) => a + v, 0);
   rel[nome] = { linhas: u.n, totalUniversoLinhas: r2(u.total), totalPainel: r2(tp), porTipo: u.tipos, resumoGeral: u.resumoGeral, ...c,
-    universo: Object.fromEntries(Object.entries(u.porMarca).map(([x, v]) => [x, r2(v)])), outrasChaves: Object.fromEntries(Object.entries(u).filter(([x]) => x.startsWith("por_"))) };
+    resumoLojas: u.resumoLojas, linhasLoja: u.linhasLoja, linhasGrupo: u.linhasGrupo, linhasLocal: u.linhasLocal, resumoChaves: u.resumoChaves, geralChaves: u.geralChaves, universo: Object.fromEntries(Object.entries(u.porMarca).map(([x, v]) => [x, r2(v)])), outrasChaves: Object.fromEntries(Object.entries(u).filter(([x]) => x.startsWith("por_"))) };
   // registro público: só se bateu (nada de nomes nem valores)
   console.log(`✅ ${nome}: ${c.marcas} fabricantes, ${c.comDiferenca} com diferença; total painel/linhas Universo = ${(tp / (u.total || 1) * 100).toFixed(3)}%; linhas/resumo = ${u.resumoGeral?.mercantil?.venda ? (u.total / u.resumoGeral.mercantil.venda * 100).toFixed(3) + "%" : "?"}`);
 }
