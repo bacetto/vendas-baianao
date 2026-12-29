@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       chave: { description: "chave pública (base64) pra cifrar o relatório", required: true }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   conferir:
     runs-on: ubuntu-24.04
@@ -21,5 +21,8 @@ jobs:
           CHAVE_PUB: ${{ inputs.chave }}
           REPO: ${{ github.repository }}
         run: timeout 900 node sonda/fabricantes.mjs 2>&1 | grep -vE "^\s*$" | cut -c1-420
-      - uses: actions/upload-artifact@v4
-        with: { name: relatorio, path: relatorio.enc, retention-days: 1 }
+      - name: Guardar relatório cifrado (ramo conferencia)
+        run: |
+          mkdir /tmp/c && cp relatorio.enc /tmp/c/ && cd /tmp/c && git init -q -b conferencia && git add . \
+            && git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "relatório cifrado" \
+            && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" conferencia
