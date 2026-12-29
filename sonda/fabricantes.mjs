@@ -40,14 +40,16 @@ const U = await page.evaluate(async ({ INI, ONTEM, HOJE }) => {
   let req; self.webpackChunk_N_E.push([[Symbol()], {}, (x) => { req = x; }]);
   let api = null; try { if (req(64665)?.x1?.get) api = req(64665).x1; } catch {}
   if (!api) for (const m of Object.values(req.c || {})) { const x = m?.exports?.x1; if (x?.get && x?.post) { api = x; break; } }
-  const g = async (u) => { const j = await api.get(u); return j?.data ?? j; };
+  const g = async (u) => { let e; for (let t = 0; t < 4; t++) { try { const j = await api.get(u); return j?.data ?? j; } catch (x) { e = x; await new Promise((ok) => setTimeout(ok, 8000)); } } throw e; };
+  const addD = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const linhas = async (i, f) => { const ls = []; for (let a = i; a <= f; a = addD(a, 4)) { const b = addD(a, 3) > f ? f : addD(a, 3); const r = await g(`/analise-dinamica-produto/dados?dataInicio=${a}&dataFim=${b}`); out.chavesResposta = Object.keys(r || {}); ls.push(...(r.linhas || [])); } return ls; };
   const limpa = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
   const out = { campos: [], extras: {} };
   const ag = (ls, chave) => { const m = {}; for (const l of ls) { const x = limpa(l[chave]) || "Sem fabricante"; m[x] = (m[x] || 0) + (l.valorTotal || 0); } return m; };
   for (const [nome, i, f] of [["ontem", ONTEM, ONTEM], ["mesAteOntem", INI, ONTEM]]) {
     if (f < i) continue;
-    const r = await g(`/analise-dinamica-produto/dados?dataInicio=${i}&dataFim=${f}`), ls = r.linhas || [];
-    out.campos = Object.keys(ls[0] || {}); out.chavesResposta = Object.keys(r || {});
+    const ls = await linhas(i, f);
+    out.campos = Object.keys(ls[0] || {});
     out[nome] = { n: ls.length, porMarca: ag(ls, "marca"), tipos: {}, total: ls.reduce((a, l) => a + (l.valorTotal || 0), 0) };
     for (const l of ls) out[nome].tipos[l.tipo] = (out[nome].tipos[l.tipo] || 0) + (l.valorTotal || 0);
     for (const c of out.campos.filter((c) => /fornec|fabric|forn/i.test(c))) out[nome]["por_" + c] = ag(ls, c);
